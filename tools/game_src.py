@@ -7,7 +7,7 @@ Both are 32 bits on Windows, but C++ treats them as different types, so SDK call
 match. So `prepare` rewrites `long` to `int` (not `long long` or `long double`) in
 the game folders of src/ and include/ (game_dirs). The size parameters of `operator new` and `operator delete` become the
 host's size_t, as C++ requires. GameCube size checks are
-switched off. Line numbers don't change, but for a check written over several lines.
+switched off, and member functions defined `inline` in a source file lose the word (EMIT_INLINE). Line numbers don't change, but for a check written over several lines.
 
 Changes only the PC needs live in pc/patches/, one patch per file, made against the
 rewritten copy. The decomp itself is never changed by this tool.
@@ -56,7 +56,18 @@ TOKEN = re.compile(r"""
 SIZE_CHECK = re.compile(r"(\btypedef\s+(?:unsigned\s+)?char\s+\w+)\s*\[[^;]*\?\s*1\s*:\s*-\s*1\s*\)?\s*\]\s*;")
 
 
-def rewrite(text):
+# `inline` on a member function defined outside its class in a source file: the original's compiler emitted it in that
+# file for the others to call (#pragma implementation), as clang doesn't.
+EMIT_INLINE = re.compile(r"(?m)^([ \t]*)inline\b(?=[^;{]*?::~?[\w ]+\s*\()")
+# Stand-ins the decomp has for functions the original's linker dropped. Nothing calls them, and several files use the
+# same names: file-local here.
+REMOVED = re.compile(r"(?m)^(?!static\b)(?=[A-Za-z][\w \*&]*[ \*&]RemovedFunction\d*\([^;{]*\{)")
+
+# Headers that hold such functions for one source file, which alone includes them.
+EMITTED_HEADERS = {"SoldierInlines.h", "TevStageInlines.h"}
+
+
+def rewrite(text, source=False):
     """`long` as `int`, outside comments, strings, `long long` and `long double`."""
     def sub(m):
         if m.group("new"):  # C++ requires size_t, which is 64 bits on the host
@@ -70,6 +81,8 @@ def rewrite(text):
         if m.lastgroup == "num" and "ll" not in m.group().lower():
             return re.sub("[lL]", "", m.group())
         return m.group()
+    if source:
+        text = REMOVED.sub("static ", EMIT_INLINE.sub(r"\1", text))
     return SIZE_CHECK.sub(r"\1[1]; /* GameCube layout check */", TOKEN.sub(sub, text))
 
 
@@ -82,7 +95,7 @@ def pristine_files(decomp):
     for d in game_dirs(decomp):
         for f in sorted((decomp / d).rglob("*") if (decomp / d).is_dir() else [decomp / d]):
             if f.is_file() and (f.suffix in SUFFIXES or not f.suffix):
-                yield str(f.relative_to(decomp)), rewrite(f.read_text(encoding="latin-1"))
+                yield str(f.relative_to(decomp)), rewrite(f.read_text(encoding="latin-1"), f.suffix == ".cpp" or f.name in EMITTED_HEADERS)
 
 
 def patch_path(patches, rel):

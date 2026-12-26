@@ -49,7 +49,7 @@
      }
  }
  
--inline EAGLAnim::MemoryPoolManager::~MemoryPoolManager() {}
+- EAGLAnim::MemoryPoolManager::~MemoryPoolManager() {}
 +// PC: MemoryPoolManager.cpp has the destructor; a second copy would clash with it in the link.
  
  namespace EALA {

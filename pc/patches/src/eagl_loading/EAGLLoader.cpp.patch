@@ -1,6 +1,23 @@
 --- a/src/eagl_loading/EAGLLoader.cpp
 +++ b/src/eagl_loading/EAGLLoader.cpp
-@@ -51,8 +51,8 @@
+@@ -16,6 +16,8 @@
+ 
+ extern const char *SHAPE_SYMBOLPREFIX; // "shape_". In this file's .data, behind failed_shape.
+ 
++extern unsigned char failed_shape[16464]; // The texture drawn for a missing one: artwork, so not in the source. PC: read from the disc (pc/main/original_data.cpp), so not in the namespace below
++
+ namespace {
+ struct Compare : public _STL::binary_function<_STL::string, _STL::string, bool> {
+     bool operator()(const _STL::string &a, const _STL::string &b) const { return a.compare(b) < 0; }
+@@ -24,7 +26,6 @@
+ typedef _STL::map<const void *, EALA::EAGLLoader *> PointerMap;
+ 
+ static EAGLInitMap *g_pEAGLInitMap = 0;
+-extern unsigned char failed_shape[16464]; // The texture drawn for a missing one: artwork, so not in the source.
+ static FilenameMap g_mapByFilename;
+ static PointerMap g_mapByPointer;
+ static Constructor oldTARConstructor;
+@@ -51,8 +52,8 @@
      unsigned int unknown00;
      char code[4];
      unsigned char unknown08[20];
@@ -11,7 +28,7 @@
      unsigned char unknown28[48];
  };
  typedef char StoredTarSize[1]; /* GameCube layout check */
-@@ -92,9 +92,9 @@
+@@ -92,9 +93,9 @@
      else
          new (tar) TAR(MissingShape());
      tar->GetShape();
@@ -24,7 +41,7 @@
  }
  
  } // namespace
-@@ -124,12 +124,12 @@
+@@ -124,12 +125,12 @@
              }
          }
          if (shapes) {

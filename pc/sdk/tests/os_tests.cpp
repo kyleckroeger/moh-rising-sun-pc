@@ -114,6 +114,29 @@ TEST(os, cancel_waiting_thread) {
   CHECK(logIs({"sleeping"}));
 }
 
+TEST(os, exit_thread_ends_it_mid_call) {
+  OSCreateThread(&g_a, [](void*) -> void* {
+    note("a");
+    OSExitThread(nullptr);
+    note("must not run");
+    return nullptr;
+  }, nullptr, test::stack[0] + 4096, 4096, 10, 0);
+  OSResumeThread(&g_a);
+  CHECK(OSIsThreadTerminated(&g_a));
+  CHECK(logIs({"a"}));
+}
+
+TEST(os, raising_a_priority_preempts) {
+  OSCreateThread(&g_a, [](void*) -> void* { note("a"); return nullptr; }, nullptr, test::stack[0] + 4096, 4096, 20, 0);
+  OSResumeThread(&g_a);  // below the main thread's 16
+  note("main");
+  CHECK(OSGetThreadPriority(&g_a) == 20);
+  CHECK(!OSSetThreadPriority(&g_a, 32));
+  CHECK(OSSetThreadPriority(&g_a, 10));
+  note("main again");
+  CHECK(logIs({"main", "a", "main again"}));
+}
+
 TEST(os, current_thread) {
   OSThread* main = OSGetCurrentThread();
   CHECK(main != nullptr);

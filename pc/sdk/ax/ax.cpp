@@ -37,6 +37,8 @@
 #include <condition_variable>
 #include <cstring>
 #include <mutex>
+#include <cstdlib>
+#include <cstdio>
 #include <thread>
 
 #include "../internal.hpp"
@@ -554,6 +556,14 @@ void AXQuit(void) {
 }
 
 void AXSetMode(u32 mode) { outputMode = mode; }
+
+// The DSP's limiter on the output, which the game turns off: the mixer has none.
+void AXSetCompressor(u32 enable) {
+  if (enable != 0) {
+    std::fputs("AXSetCompressor: the mixer has no compressor\n", stderr);
+    std::abort();
+  }
+}
 
 void AXRegisterAuxACallback(void (*callback)(void*, void*), void* context) {
   NoInterrupts off;

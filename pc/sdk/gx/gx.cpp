@@ -35,6 +35,15 @@ GXBreakPtCallback GXSetBreakPtCallback(GXBreakPtCallback cb) {
   return std::exchange(callback, cb);
 }
 
+// Aurora has no draw sync interrupt: the game's frame end calls the callback itself (src/eagl/rendercontext.cpp).
+GXDrawSyncCallback GXSetDrawSyncCallback(GXDrawSyncCallback cb) {
+  static GXDrawSyncCallback callback;
+  return std::exchange(callback, cb);
+}
+
+// Only the restart calls it, after which nothing of what was sent is drawn or read.
+void GXAbortFrame(void) {}
+
 // Fog uses a pixel's depth; the table has how much longer the line of sight is than the depth, at every 32 pixels from
 // the centre, as 4.8 fixed point.
 void GXInitFogAdjTable(GXFogAdjTable* table, u16 width, const f32 projmtx[4][4]) {

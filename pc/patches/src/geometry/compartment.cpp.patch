@@ -265,9 +265,9 @@
 +    int **slots; // PC: the 32-bit pointers in the records.
  };
  
--inline int VariableMap::capacity() const { return count * 8; }
-+inline int VariableMap::capacity() const { return count * 2 * sizeof(*slots); } // PC
- inline int VariableMap::index(int item, int side) { return item * 2 + side; }
+- int VariableMap::capacity() const { return count * 8; }
++ int VariableMap::capacity() const { return count * 2 * sizeof(*slots); } // PC
+  int VariableMap::index(int item, int side) { return item * 2 + side; }
  
  static VariableMap *g_pGeomExtMap = 0;
  

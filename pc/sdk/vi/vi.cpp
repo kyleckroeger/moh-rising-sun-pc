@@ -37,6 +37,7 @@ namespace {
 u32 retraceCount;
 OSThreadQueue retraceQueue;
 VIRetraceCallback preCB;
+VIRetraceCallback postCB;
 void* frameBuffer;
 bool black = true;  // VIInit starts the picture black
 
@@ -62,6 +63,10 @@ void retraceHandler(void*) {
   retraceAt = OSGetTime();
   if (preCB != nullptr) {
     preCB(retraceCount);
+  }
+  // On the GameCube the picture's registers change between the two.
+  if (postCB != nullptr) {
+    postCB(retraceCount);
   }
   OSWakeupThread(&retraceQueue);
   pc::si::retrace();
@@ -157,6 +162,20 @@ VIRetraceCallback VISetPreRetraceCallback(VIRetraceCallback cb) {
   return old;
 }
 
+VIRetraceCallback VISetPostRetraceCallback(VIRetraceCallback cb) {
+  startClock();
+  const BOOL enabled = OSDisableInterrupts();
+  const VIRetraceCallback old = std::exchange(postCB, cb);
+  OSRestoreInterrupts(enabled);
+  return old;
+}
+
+u32 VIGetRetraceCount(void) {
+  startClock();
+  pcOSSafePoint();  // a loop may wait for it to change
+  return retraceCount;
+}
+
 void VISetNextFrameBuffer(void* fb) {
   startClock();
   frameBuffer = fb;
@@ -194,6 +213,7 @@ void pcVIReboot(void) {
   retraceCount = 0;
   retraceQueue = {};
   preCB = nullptr;
+  postCB = nullptr;
   frameBuffer = nullptr;
   black = true;
   retracePending = false;

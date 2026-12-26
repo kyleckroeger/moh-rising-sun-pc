@@ -66,7 +66,7 @@
 +    sizeof(FnDeltaQFast), sizeof(FnDeltaSingleQ), sizeof(FnDeltaF3), sizeof(FnDeltaF1), sizeof(FnStatelessQ),
 +    sizeof(FnStatelessF3), sizeof(FnCsisEventChannel)};
  
- inline FnKeyDeltaChan::FnKeyDeltaChan()
+  FnKeyDeltaChan::FnKeyDeltaChan()
      : mPrevKey(-1), mPrevValues(0), mNumDofs(0), mDofMask(0), mBoneMask(0) {}
 @@ -152,23 +125,23 @@
          *reinterpret_cast<char **>(gMemoryPoolFree) = 0;

@@ -1,14 +1,14 @@
 #ifndef PC_RESTART_H
 #define PC_RESTART_H
 
-/* The module hand-off that LoadElf uses (pc/main/restart.cpp). */
+/* The hand-off between the game's programs that MohLoaderGc::LoadModule uses (pc/main/restart.cpp). */
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* The size of what the GameCube keeps at 0x80003100 (LoadElf.h), rounded up. */
-#define PC_RESTART_BLOCK_SIZE 0x4000
+/* The size of what the GameCube keeps between programs (Moh3.cpp's g_pPersistent: 0x32204 bytes), rounded up. */
+#define PC_RESTART_BLOCK_SIZE 0x34000
 
 void* pcRestartBlock(void);
 

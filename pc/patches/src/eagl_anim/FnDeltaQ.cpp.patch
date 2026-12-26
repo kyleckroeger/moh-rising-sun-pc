@@ -56,7 +56,7 @@
                              *reinterpret_cast<COORD4 *>(&sqt[boneIdxs[ibone] * 12 + 4]));
 @@ -373,6 +373,6 @@
  
- inline DeltaQPhysical *DeltaQ::GetConstPhysical() {
+  DeltaQPhysical *DeltaQ::GetConstPhysical() {
      unsigned char *data = GetConstBoneIdx() + mNumConstBones;
 -    return reinterpret_cast<DeltaQPhysical *>(AlignSize2(reinterpret_cast<unsigned int>(data)));
 +    return reinterpret_cast<DeltaQPhysical *>(AlignAddress(reinterpret_cast<GameAddr>(data), 2));

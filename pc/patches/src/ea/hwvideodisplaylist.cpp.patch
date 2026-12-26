@@ -7,7 +7,7 @@
 +#include <dolphin/gx/GXVert.h>
  #include <dolphin/os/OSCache.h>
  
- inline void *GCHW_VD::operator new(__SIZE_TYPE__ size) { return RCMP::rcmp_sys.Allocate("", size); }
+  void *GCHW_VD::operator new(__SIZE_TYPE__ size) { return RCMP::rcmp_sys.Allocate("", size); }
 @@ -68,29 +69,22 @@
          decoder->ReleaseFrame(frame);
  }

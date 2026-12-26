@@ -43,8 +43,8 @@
  
  // Alloc writes the result into the caller's handle and returns its address.
 -extern "C" CardHandle *AllocateCard(CardHandle *) __asm__("Alloc__11CMemoryCard");
--inline CardHandle::CardHandle(Init) { AllocateCard(this); }
-+inline CardHandle::CardHandle(Init) : card(0) { *this = CMemoryCard::Alloc(); } // PC: called by its C++ name
+- CardHandle::CardHandle(Init) { AllocateCard(this); }
++ CardHandle::CardHandle(Init) : card(0) { *this = CMemoryCard::Alloc(); } // PC: called by its C++ name
  
  // Notes that a card scan reached a file. Its answer isn't read here.
  class OnePassScanTask : public CMemoryCard::ScanTask {

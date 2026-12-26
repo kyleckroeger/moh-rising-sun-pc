@@ -51,6 +51,17 @@ u32 OSGetSoundMode(void) { return g_soundMode; }
 
 void OSSetSoundMode(u32 mode) { g_soundMode = mode == OS_SOUND_MODE_MONO ? OS_SOUND_MODE_MONO : OS_SOUND_MODE_STEREO; }
 
+// --- Language -----------------------------------------------------------------
+
+// The console's menu language, which only PAL consoles have: English, as this game's (USA) consoles answer.
+u8 OSGetLanguage(void) { return 0; }
+
+// --- Virtual memory -------------------------------------------------------------
+
+// The game's window onto ARAM is plain memory here (src/memory/MallocInit.cpp): there are no pages to write back.
+void VMStoreAllPages(void) {}
+void VMQuit(void) {}
+
 // --- Boot ROM font ------------------------------------------------------------
 
 // The font is in the GameCube's boot ROM, not on the disc. Frontline only uses

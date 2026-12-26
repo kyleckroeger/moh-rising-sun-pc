@@ -17,6 +17,15 @@
      volatile int op;
      int file;
      int position;
+@@ -45,7 +46,7 @@
+ // context and are declared rather than defined.
+ extern int numrequests;
+ extern REQUESTQUEUE freequeue;
+-extern int requestidcounter;
++static int requestidcounter; // PC: two variables in the original, one per file
+ static REQUESTSTRUCTtag* request = 0;
+ static MUTEX mutex;
+ 
 @@ -92,7 +93,7 @@
  }
  

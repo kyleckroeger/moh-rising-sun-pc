@@ -818,6 +818,35 @@ extern "C" BOOL OSCreateThread(OSThread* thread, void* (*func)(void*), void* par
   return TRUE;
 }
 
+extern "C" void OSExitThread(void* val) {
+  Lock lk = enter("OSExitThread");
+  System& s = sys();
+  finish(s.current, val);
+  select(s, false);
+  idle(s, lk);
+  park(lk);
+}
+
+extern "C" OSPriority OSGetThreadPriority(OSThread* thread) {
+  Lock lk = enter("OSGetThreadPriority");
+  return threadFor(thread, "OSGetThreadPriority").base;
+}
+
+extern "C" BOOL OSSetThreadPriority(OSThread* thread, OSPriority priority) {
+  if (priority < OS_PRIORITY_MIN || priority > OS_PRIORITY_MAX) {
+    return FALSE;
+  }
+  Lock lk = enter("OSSetThreadPriority");
+  Thread& t = threadFor(thread, "OSSetThreadPriority");
+  if (t.base != priority) {
+    t.base = priority;
+    updatePriority(&t);
+    reschedule(lk);
+  }
+  safePoint(lk);
+  return TRUE;
+}
+
 extern "C" void OSCancelThread(OSThread* thread) {
   Lock lk = enter("OSCancelThread");
   System& s = sys();

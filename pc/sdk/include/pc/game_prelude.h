@@ -96,9 +96,7 @@ static constexpr unsigned int pcCoreClock() { return 486000000u; }
 #define fmod pcMslFmod
 #define floor pcMslFloor
 
-/* The C library's rand and srand: the game's calls go to pc/parity.h's, which give the
- * numbers the GameCube's C library (MSL) gives when --seed or --input-script asks for them,
- * and the host's otherwise. */
+/* The C library's rand and srand: the game gets Newlib's (pc/main/game_functions.cpp), as on the GameCube. */
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -107,6 +105,10 @@ void srand(unsigned int) __asm__("pcGameSRand");
 #ifdef __cplusplus
 }
 #endif
+/* Newlib's largest random number: Windows' is 32767. */
+#include <stdlib.h>
+#undef RAND_MAX
+#define RAND_MAX 0x7fffffff
 
 /* An address held or passed as an integer (e.g. ARQPostRequest's source and destination). The game uses int or
  * unsigned long, too small for a pointer here; port patches make those GameAddr. Aurora takes it too. For a 32-bit

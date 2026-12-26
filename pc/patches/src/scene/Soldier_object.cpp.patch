@@ -35,9 +35,9 @@
      state->SetCullEnable(false);
  }
  
--inline CSoldierObject::Mutex::Mutex() { MUTEX_create(storage); }
+- CSoldierObject::Mutex::Mutex() { MUTEX_create(storage); }
 +static_assert(sizeof(MUTEX) <= sizeof(CSoldierObject::Mutex::storage)); // PC
-+inline CSoldierObject::Mutex::Mutex() { MUTEX_create((MUTEX *)storage); }
++ CSoldierObject::Mutex::Mutex() { MUTEX_create((MUTEX *)storage); }
  
  CSoldierObject::CSoldierObject()
      : constraints(this), aimClient(this), lookAtClient(this),

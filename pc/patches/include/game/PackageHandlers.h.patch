@@ -1,0 +1,31 @@
+--- a/include/game/PackageHandlers.h
++++ b/include/game/PackageHandlers.h
+@@ -29,8 +29,8 @@
+   public:
+     int HandleEvent(unsigned int, FEObject *, unsigned int);
+     int HandleSoundEvent(unsigned int, FEObject *);
+-    virtual char *GetMyString();
+-    virtual int GetStringLength();
++    virtual char *GetMyString() = 0; // PC: pure, as in the original's vtable
++    virtual int GetStringLength() = 0;
+     void ClearStringField();
+     void AddLetterToString(char *, char);
+     void RemovePreviousLetter(char *);
+@@ -184,7 +184,7 @@
+   public:
+     HandlerSaveSlotSelect();
+     ~HandlerSaveSlotSelect();
+-    int HandleEvent(unsigned int, FEObject *, unsigned int);
++    // PC: HandleEvent is the base class's, as the original's vtable says; it was declared here too.
+     static void Push();
+     void OnCancel();
+     void OnAccept();
+@@ -194,7 +194,7 @@
+   public:
+     HandlerLoadSlotSelect();
+     ~HandlerLoadSlotSelect();
+-    int HandleEvent(unsigned int, FEObject *, unsigned int);
++    // PC: HandleEvent is the base class's, as the original's vtable says; it was declared here too.
+     void OnCancel();
+     void OnAccept();
+ };

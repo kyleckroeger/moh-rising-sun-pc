@@ -16,7 +16,13 @@
  };
  
  /* inferred: the chunks buffered for one type */
-@@ -92,16 +94,16 @@
+@@ -87,21 +89,21 @@
+ }
+ 
+ // This file's own small static. The original symbols give it no size, so the build cannot own its storage yet.
+-extern int requestidcounter;
++static int requestidcounter; // PC: two variables in the original, one per file
+ 
  static void restartstream(STREAMHEADERtag* header, int priority);
  static void startnextrequest(STREAMHEADERtag* header, int priority);
  

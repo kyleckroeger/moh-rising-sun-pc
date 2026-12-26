@@ -92,7 +92,12 @@ def compile_args(decomp, game_src=GAME_SRC, c=False):
 
 def cmake_block():
     """The flags as CMake variables, for build/gen/decomp_sources.cmake."""
-    flags = " ".join(f'"{f}"' for f in COMMON)
-    return (f"set(DECOMP_GAME_FLAGS {flags})\n"
+    both = " ".join(f'"{f}"' for f in COMMON if f not in CXX_ONLY)
+    cxx = " ".join(f'"{f}"' for f in (CXX_STD, *(f for f in COMMON if f in CXX_ONLY)))
+    root = Path("${PROJECT_SOURCE_DIR}")
+    dirs = "".join(f'  "{str(d).replace(str(ROOT), str(root))}"\n' for d in include_dirs(None))
+    return (f"set(DECOMP_GAME_FLAGS {both})\n"
+            f"set(DECOMP_GAME_CXX_FLAGS {cxx})  # all but DECOMP_C_SOURCES\n"
+            f'set(DECOMP_GAME_C_FLAGS "-std=gnu99")\n'
             f'set(DECOMP_GAME_PRELUDE "${{PROJECT_SOURCE_DIR}}/pc/sdk/include/pc/game_prelude.h")\n'
-            f'set(DECOMP_GAME_CXX_STD "{CXX_STD}")  # all but DECOMP_C_SOURCES\n')
+            f"set(DECOMP_GAME_INCLUDES\n{dirs})\n")

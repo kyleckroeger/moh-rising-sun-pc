@@ -13,6 +13,7 @@ add_library(pc_sdk STATIC
   ar/ar.cpp
   ax/ax.cpp
   ax/mixer.cpp
+  gba/gba.cpp
   si/si.cpp
   card/card.cpp
   os/game_types.cpp
@@ -39,6 +40,7 @@ if (PC_BUILD_TESTS)
   set(PC_SDK_TESTS
     os.resume_higher_priority_preempts os.resume_lower_priority_waits os.yield_round_robin
     os.suspend_counts os.self_suspend os.thread_return_terminates os.cancel_waiting_thread
+    os.exit_thread_ends_it_mid_call os.raising_a_priority_preempts
     os.current_thread os.mutex_priority_inheritance os.mutex_recursive os.message_queue
     os.interrupts_deferred_while_disabled os.handler_runs_with_interrupts_disabled
     os.interrupt_wakes_idle_thread os.interrupt_preempts_at_safe_point

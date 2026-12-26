@@ -9,7 +9,7 @@
  
  namespace EAGLInternal {
 @@ -91,7 +92,10 @@
- inline void RenderMethod::IncrementArray(GXAttr attr, int count) {
+  void RenderMethod::IncrementArray(GXAttr attr, int count) {
      unsigned char stride = gVertexStrides[attr];
      gVertexArrays[attr] += stride * count;
 -    GXSetArray(attr, gVertexArrays[attr], stride);

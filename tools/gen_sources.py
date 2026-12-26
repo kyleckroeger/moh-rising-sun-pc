@@ -25,6 +25,12 @@ import game_flags  # noqa: E402
 import game_src  # noqa: E402
 
 DECOMP = ROOT / "extern/decomp"
+# The decomp's copies of constructors that the compiler makes here itself, or that do nothing.
+LEFT_OUT = {
+    "src/startup/startup_MessageEntry.cpp",  # calls the constructor of src/eala's Message file
+    "src/startup/SoundDebug.cpp",  # empty
+    "src/startup/SaveSlotPopup.cpp",  # fills g_uSlotLabels, which nothing defines or reads
+}
 
 
 def units(decomp):
@@ -44,7 +50,7 @@ def is_c(unit):
 
 
 def compiled(decomp):
-    return [u for u in units(decomp) if u["source"].endswith((".c", ".cpp"))]
+    return [u for u in units(decomp) if u["source"].endswith((".c", ".cpp")) and u["source"] not in LEFT_OUT]
 
 
 def sources(decomp):

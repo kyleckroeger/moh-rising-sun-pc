@@ -43,9 +43,17 @@ TEST(vi, callbacks_run_as_interrupts_in_order) {
     OSRestoreInterrupts(g_preIrq);
     note("pre");
   });
+  static u32 atPost;
+  VISetPostRetraceCallback([](u32 count) {
+    atPost = count;
+    note("post");
+  });
+  const u32 before = VIGetRetraceCount();
   VIWaitForRetrace();
   note("woken");
-  CHECK(logIs({"pre", "woken"}));
+  CHECK(logIs({"pre", "post", "woken"}));
+  CHECK(atPost == before + 1 && VIGetRetraceCount() == atPost);
+  CHECK(VISetPostRetraceCallback(nullptr) != nullptr);
   CHECK(!g_preIrq);
   CHECK(VISetPreRetraceCallback(nullptr) != nullptr);
 }
