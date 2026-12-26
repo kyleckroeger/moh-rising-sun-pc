@@ -202,3 +202,9 @@ the game's block. The level select leaves the level as the pause screen does and
 - `vc_runtime.cpp` checks for the Visual C++ runtime before the DLLs that need it load, and offers to install it.
 - `tools/soak.py` plays levels and menus at random, headless; `--warp N` moves the player about the level.
 - `tools/package.py` makes the release zips from a build of a committed tree.
+- Sound goes to WASAPI in shared mode (`wasapi_output.cpp`, as in the Frontline port), with SDL's output as the
+  fallback. `--audio-output`, `--audio-buffer` and `--audio-stats` choose and measure it.
+
+Script limits the soak test found: a level's guns and soldiers exist only while their area is loaded, and its pool of
+message records (4000) fills when areas pile up. The original then reads and writes address 0, ordinary memory on the
+GameCube; the port's lookups return nothing instead. Warping gets there; ordinary play hasn't been seen to.

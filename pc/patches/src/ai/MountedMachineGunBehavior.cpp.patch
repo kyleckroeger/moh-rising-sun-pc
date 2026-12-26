@@ -1,6 +1,18 @@
 --- a/src/ai/MountedMachineGunBehavior.cpp
 +++ b/src/ai/MountedMachineGunBehavior.cpp
-@@ -171,13 +171,13 @@
+@@ -115,6 +115,11 @@
+         gunScript = trigger->scriptObject;
+         gunLink = trigger->GetInt("MMGLink");
+         ISceneNode *gun = (ISceneNode *)GetGunByLinkCode(gunLink);
++        if (!gun) { // PC: the gun's area isn't loaded; the original reads address 0
++            gunScript = 0;
++            heuristicScore = 0.0f;
++            return 0;
++        }
+         BSObject *script = (BSObject *)gun->GetScriptObject();
+         maxHorizontalAngle = script->nativeObject->GetFloat("MaxHorizontalAngle");
+         if (!(maxHorizontalAngle <= 45.0f))
+@@ -171,13 +176,13 @@
  };
  
  float GetBestBid(TriggerObject *trigger) {
@@ -16,7 +28,7 @@
      it = g_MMGBidInfoMap.find(trigger);
      return (*it).second->bidder;
  }
-@@ -191,7 +191,7 @@
+@@ -191,7 +196,7 @@
  
  void BidOnMMG(TriggerObject *trigger, CAIObject *object, float bid) {
      if (trigger && object) {
@@ -25,7 +37,7 @@
          it = g_MMGBidInfoMap.find(trigger);
          MMGBidInfo *info = (*it).second;
          if (!(bid <= info->bid)) {
-@@ -253,7 +253,7 @@
+@@ -253,7 +258,7 @@
  }
  
  TriggerObject *CMountedMachineGunBehavior::ChooseMMGPoint() {
@@ -34,7 +46,7 @@
      CAITarget target = aiObject->targeting.GetTarget();
      TriggerObject *chosen = 0;
      float closest = 25.0f;
-@@ -363,13 +363,13 @@
+@@ -363,13 +368,13 @@
  
  void CMountedMachineGunBehavior::RegisterGun(int linkCode, CStaticObject *gun) {
      DwiAllocIdScope scope("RegisterGun");
@@ -50,7 +62,7 @@
      found = g_guns.find(linkCode);
      if (found != g_guns.end())
          g_guns.erase(found);
-@@ -378,7 +378,7 @@
+@@ -378,7 +383,7 @@
  void CMountedMachineGunBehavior::DeregisterAllGuns() { g_guns.clear(); }
  
  CStaticObject *CMountedMachineGunBehavior::GetGunByLinkCode(int linkCode) {
@@ -59,7 +71,7 @@
      found = g_guns.find(linkCode);
      return found == g_guns.end() ? 0 : (*found).second;
  }
-@@ -430,7 +430,7 @@
+@@ -430,7 +435,7 @@
  }
  
  void CMountedMachineGunBehavior::DeregisterMMGTriggers() {
@@ -68,7 +80,7 @@
      for (it = g_MMGBidInfoMap.begin(); it != g_MMGBidInfoMap.end(); ++it)
          delete (*it).second;
      g_MMGBidInfoMap.clear();
-@@ -438,7 +438,7 @@
+@@ -438,7 +443,7 @@
  
  void CMountedMachineGunBehavior::RegisterFeeder(int linkCode, BSObject *feeder) {
      DwiAllocIdScope scope("RegisterFeeder");
@@ -77,7 +89,7 @@
      found = g_MMGFeederMap.find(linkCode);
      g_MMGFeederMap[linkCode] = feeder;
  }
-@@ -446,13 +446,13 @@
+@@ -446,13 +451,13 @@
  void CMountedMachineGunBehavior::DeregisterAllFeeders() { g_MMGFeederMap.clear(); }
  
  int CMountedMachineGunBehavior::GetFeederByLinkCode(int linkCode) {

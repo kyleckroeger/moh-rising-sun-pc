@@ -59,7 +59,15 @@
      virtual void BeginPackageRendering(FEPackage *) = 0;
      virtual void EndPackageRendering(FEPackage *) = 0;
      virtual void GenerateRenderContext(unsigned short, FEObject *) = 0;
-@@ -110,7 +118,7 @@
+@@ -92,6 +100,7 @@
+     }
+     virtual void RenderObject(FEObject *) = 0;
+     virtual void DrawMousePointer(FEMouse &) {}
++    virtual void MenuPoint(float x, float y, float &outX, float &outY) { outX = x; outY = y; }  // PC: to the screen
+     virtual void GetViewTransformation(FEMatrix4 *) = 0;
+     virtual unsigned int GetJoyPadMask(unsigned char) = 0;
+     virtual void GetMouseInfo(FEMouseInfo &) = 0;
+@@ -110,7 +119,7 @@
      int Startup(char *);
      void Draw();
      void DrawUnplugged();
@@ -68,7 +76,15 @@
      int LoadResources(FEPackage *, int, FEResourceRequest *);
      int UnloadResources(FEPackage *, int, FEResourceRequest *);
      void BeginPackageRendering(FEPackage *);
-@@ -162,8 +170,8 @@
+@@ -129,6 +138,7 @@
+     void MoveShellCamera();
+     unsigned int GetCombinedJoyPadActiveMask() const;
+     void GetMouseInfo(FEMouseInfo &);
++    void MenuPoint(float, float, float &, float &);  // PC
+     int CheckIfValidPassword(char *);
+     void DoCoopUnjoin(FEPackage *, signed char);
+     void PlayShellSound(EShellSoundType);
+@@ -162,8 +172,8 @@
      void DoCoopPackageControlMaskUpdating();
      void DoPackageControlMaskUpdating();
      void PerformPostDrawUpdates();
@@ -79,7 +95,7 @@
      void PackageWasLoaded(FEPackage *);
      int PackageWillUnload(FEPackage *);
      void ResetCoopJoinInfoFromPortNum(unsigned char);
-@@ -181,11 +189,7 @@
+@@ -181,11 +191,7 @@
      int unknown_1c; // +0x1c, set to one by Startup.
      int profilesFound;                // +0x20, set by QuickMemcardScan::Execute.
      int selectedLevel;                // +0x24; CGameSettings reads per-level stats at this - 1.

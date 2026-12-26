@@ -49,7 +49,7 @@ set_source_files_properties("${PC_GAME_DIR}/src/game/Moh3.cpp" PROPERTIES COMPIL
 
 add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp frame_dump.cpp keyboard.cpp mouse.cpp menu_mouse.cpp prompts.cpp keycaps.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp
   motion_blur.cpp present_filter.cpp user_settings.cpp settings_overlay.cpp cheats.cpp first_start.cpp focus_pause.cpp window_state.cpp
-  start_level.cpp crash.cpp log_file.cpp console.cpp disc_check.cpp vc_runtime.cpp audio_output.cpp
+  start_level.cpp crash.cpp log_file.cpp console.cpp disc_check.cpp vc_runtime.cpp audio_output.cpp wasapi_output.cpp audio_probe.cpp
   game_memory.cpp game_constructors.cpp original_data.cpp moh_rising_sun.rc)
 set_source_files_properties(moh_rising_sun.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/moh_rising_sun.manifest;${CMAKE_CURRENT_SOURCE_DIR}/common_controls.manifest;${CMAKE_CURRENT_SOURCE_DIR}/moh_rising_sun.ico;${CMAKE_CURRENT_SOURCE_DIR}/version.h")
@@ -62,7 +62,7 @@ add_custom_target(pc_git_version BYPRODUCTS "${_git_version}"
 add_dependencies(moh_rising_sun pc_git_version)
 target_include_directories(moh_rising_sun PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(moh_rising_sun PRIVATE moh_game pc_sdk
-  aurora::core aurora::os aurora::gx aurora::vi aurora::dvd aurora::card aurora::pad aurora::si aurora::mtx imgui dbghelp shell32 bcrypt ole32 uuid version winhttp wintrust crypt32)  # nod comes with aurora::dvd
+  aurora::core aurora::os aurora::gx aurora::vi aurora::dvd aurora::card aurora::pad aurora::si aurora::mtx imgui dbghelp shell32 avrt bcrypt ole32 uuid version winhttp wintrust crypt32)  # nod comes with aurora::dvd
 
 # The DLLs that need the Visual C++ runtime load when first used, not with the .exe, so that vc_runtime.cpp can check
 # for the runtime first (and offer to install it) instead of Windows refusing to start the game. vc_runtime.cpp loads

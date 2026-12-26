@@ -371,15 +371,16 @@
  };
  
  int CPlayerObject::CycleWeapon(int direction, int crc) {
-@@ -2603,6 +2776,7 @@
+@@ -2603,6 +2776,8 @@
  }
  
  void CPlayerObject::SetUsingMountedMachineGun(bool use, CStaticObject *gun) {
 +    pcReportViewCut();  // PC (pc/view.h)
++    if (use && !gun) return; // PC: the gun's area isn't loaded; the original reads address 0
      if (use && !pathBits.meleeImmune && !pathBits.bit11) {
          mountedGun = gun;
          pathBits.bit12 = ((ISceneNode *)gun)->AsHierObject() != 0;
-@@ -2658,9 +2832,9 @@
+@@ -2658,9 +2833,9 @@
              pathBits.bit10 = 0;
              mmgTurnScale = 1.0f;
              if (trigger->GetChildType() == (int)0xf6798fe8)
@@ -391,7 +392,7 @@
          }
  
          mmgSavedProperties = mountedWeapon->properties;
-@@ -2728,11 +2902,11 @@
+@@ -2728,11 +2903,11 @@
              mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
              ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);
          }
