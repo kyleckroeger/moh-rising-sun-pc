@@ -14,6 +14,10 @@
 #include "original_data.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
+#include "draw_tags.hpp"
+#include "object_blend.hpp"
+#include "smooth_view.hpp"
+#include "vertex_blend.hpp"
 #include "wide_pass.hpp"
 #include "widescreen.hpp"
 #include "start_level.hpp"
@@ -27,7 +31,11 @@
 #include <pc/os.h>
 #include <pc/vi.h>
 
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_video.h>
+
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -96,6 +104,55 @@ void initPicture() {
   pc::setHudEdges(pc::settings().get("hud") != "center");
 }
 
+// How many frames a second to present: the setting's number, max (0), or the display's rate.
+int presentRate(int fps, SDL_Window* window) {
+  if (fps == -1) {
+    const std::string text = pc::settings().get("fps");
+    fps = text == "max" ? 0 : std::atoi(text.c_str());
+    if (fps <= 0 && text != "max") {
+      fps = -2;
+    }
+  }
+  if (fps >= 0) {
+    return fps;
+  }
+  const SDL_DisplayMode* mode =
+      window != nullptr ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : nullptr;
+  return mode != nullptr && mode->refresh_rate > 0.0f ? static_cast<int>(std::lround(mode->refresh_rate)) : 60;
+}
+
+// Frames between the game's updates (smooth_view.hpp). Not in runs that must be the same every time.
+void initSmoothMotion(const AuroraInfo& info) {
+  pc::initViewLog(g_options.viewLog);
+  const bool on = g_options.smoothMotion >= 0 ? g_options.smoothMotion != 0
+                                              : pc::settings().get("smooth_motion") != "off";
+  const bool test = !g_options.blendTest.empty();
+  if (!on || (!test && (g_options.headless || g_options.lockstep))) {
+    return;
+  }
+  pc::SmoothOptions options;
+  options.fps = presentRate(g_options.fps, info.window);
+  if (!test && options.fps > 0 && options.fps <= 30) {
+    return;  // the game's own frames only
+  }
+  options.latency = g_options.latency;
+  options.testAlphas = g_options.blendTest;
+  options.testDir = g_options.dumpDir;
+  options.testEvery = g_options.dumpEvery;
+  options.testFrom = g_options.blendTestFrom;
+  pc::initDrawTags(g_options.blendLog);
+  pc::initObjectBlend(false);
+  pc::initVertexBlend();
+  pc::setWideMargin(1.25f);
+  pc::initSmoothView(options);
+}
+
+// While the game waits for its next update: fresh input, for its next read and for frames drawn between updates.
+void hostIdle() {
+  SDL_PumpEvents();
+  pc::updateMouseCapture();
+}
+
 // Other game threads may be parked anywhere, so nothing is unwound.
 [[noreturn]] void quit(int code) {
   std::fflush(nullptr);
@@ -133,6 +190,7 @@ void onFrame(void*, BOOL black) {
   ++g_frames;
   pc::endMouseFrame();
   pc::endWidePassFrame(g_frames);
+  pc::attachFrameView();
   aurora_end_frame();
   pumpEvents();
   if (g_options.exitAfter != 0 && g_frames >= g_options.exitAfter && !pc::frameDumpPending()) {
@@ -187,7 +245,10 @@ int main(int argc, char** argv) {
   pc::loadRestartState(g_options);
   initInput(info);
   initPicture();
-  pc::initFrameDump(g_options.dumpDir, g_options.dumpEvery);
+  if (g_options.blendTest.empty()) {
+    pc::initFrameDump(g_options.dumpDir, g_options.dumpEvery);
+  }
+  initSmoothMotion(info);
   if (g_options.lockstep) {
     pcOSSetLockstep();
   }
@@ -196,6 +257,7 @@ int main(int argc, char** argv) {
   pc::openFirstDisc(g_options);
 
   pcVISetFrameHook(onFrame);
+  pcOSSetHostIdle(hostIdle);
   pcGXSetCopyHook(onDisplayCopy);
   pumpEvents();
   beginFrame();

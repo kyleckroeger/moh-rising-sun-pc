@@ -1,0 +1,42 @@
+// Frames between game updates: the last frame drawn again, with the camera, objects and particles partway to the next
+// (pc/view.h).
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace pc {
+
+struct SmoothOptions {
+  int fps = 0;           // how many frames a second to present at most; 0: as many as the GPU can draw
+  bool latency = false;  // print what was shown every few seconds
+  // --blend-test: instead, redraw every game frame at these alphas, read each back and compare it with the game's
+  // frames, writing testDir/blend_test.csv and, every testEvery frames, the pictures.
+  std::vector<float> testAlphas;
+  std::string testDir;
+  int testEvery = 0;
+  int testFrom = 0;
+};
+
+void initSmoothView(const SmoothOptions& options);
+
+// A new frame limit (0: none).
+void setPresentRate(int fps);
+
+// --view-log: write each game frame's camera, and how well the frame before foresaw it, to `path`. Headless too.
+void initViewLog(const std::string& path);
+
+// Game thread, just before the frame is handed to Aurora: attaches what this update reported to the frame.
+void attachFrameView();
+
+// What a frame carries, for blending its objects: false if it has nothing.
+struct FrameInfo {
+  unsigned frame = 0;       // the game frame's number, from 1
+  bool hasView = false;
+  float view[3][4]{};       // world to eye
+  bool continuous = false;  // the camera moved from the frame before's without a cut or a jump
+  float step = 1.0f;        // the update's steps
+};
+bool frameInfo(const void* user, FrameInfo& out);
+
+}  // namespace pc

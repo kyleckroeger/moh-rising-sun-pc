@@ -7,6 +7,9 @@ namespace pc {
 
 // enabled: whenever aspect = fill widens the view, draw the whole of it (needs game memory write-watched).
 void initWidePass(bool enabled);
+// How much more than the screen the pass draws on each side (1: none): frames between updates show it from a view that
+// has turned since.
+void setWideMargin(float margin);
 // The same, from the settings overlay.
 void setWidePass(bool enabled);
 // What the pass did this frame (--wide-stats).

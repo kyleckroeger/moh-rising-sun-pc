@@ -1,6 +1,14 @@
 --- a/src/particles/particlesystem.cpp
 +++ b/src/particles/particlesystem.cpp
-@@ -292,30 +292,23 @@
+@@ -2,6 +2,7 @@
+ // docs/research/particle-drawing.md. The bounds are adapted from kyleckroeger and contributors' CC0 Frontline
+ // particlesystem.cpp.
+ #pragma implementation "ParticleSystem.h"
++#include <pc/draw_tag.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include <math.h>
+@@ -292,30 +293,23 @@
      }
  }
  
@@ -41,7 +49,71 @@
  }
  
  static inline void Difference(CVector3 &out, const CVector3 &a, const CVector3 &b) {
-@@ -876,7 +869,7 @@
+@@ -578,6 +572,12 @@
+             fade = 1.0f;
+         }
+ 
++        // PC: each particle's corners at the update before too, from the same random numbers (pc/draw_tag.h). A
++        // generation emitted since then has none, and appears where it is.
++        const float pcStep = pcVertexFromOn ? pcParticleStep() : 0.0f;
++        const float pcSeconds = ageSeconds - pcStep * secondsPerTick;
++        const float pcAge = age - pcStep / lifeTicks;
++        const bool pcFrom = pcStep > 0.0f && pcSeconds >= 0.0f;
+         GXBegin(GX_QUADS, GX_VTXFMT0, rate * 4);
+         for (int i = 0; i < rate; ++i) {
+             CVector3 pos, vel;
+@@ -603,7 +603,8 @@
+             center.x = (vel.x * ageSeconds + offset.x) + pos.x + origin.x;
+             center.y = (vel.y * ageSeconds + offset.y) + pos.y + origin.y;
+             center.z = (vel.z * ageSeconds + offset.z) + pos.z + origin.z;
+-            float angle = age * (rot0 + rotDelta * RandomFraction());
++            float pcTurn = rot0 + rotDelta * RandomFraction();  // PC: kept for the update before's angle
++            float angle = age * pcTurn;
+             CVector3 side, top;
+             if (!IsRotating()) {
+                 Scale(side, right, halfSize * size.x);
+@@ -616,6 +617,31 @@
+                 side *= halfSize * size.x;
+                 top *= halfSize * size.y;
+             }
++            if (pcFrom) {  // PC: as above, at the update before's time
++                const float half = (1.0f + growth * pcAge) * 0.5f;
++                CVector3 at, pcSide, pcTop;
++                Scale(at, particleAccel, pcSeconds * pcSeconds);
++                at.x += vel.x * pcSeconds + pos.x + origin.x;
++                at.y += vel.y * pcSeconds + pos.y + origin.y;
++                at.z += vel.z * pcSeconds + pos.z + origin.z;
++                if (!IsRotating()) {
++                    Scale(pcSide, right, half * size.x);
++                    Scale(pcTop, up, half * size.y);
++                } else {
++                    CMatrix rotation;
++                    rotation.BuildRot(forward, pcAge * pcTurn);
++                    TransformDirection(pcSide, right, rotation);
++                    TransformDirection(pcTop, up, rotation);
++                    pcSide *= half * size.x;
++                    pcTop *= half * size.y;
++                }
++                const float corners[12] = {
++                    at.x - pcSide.x + pcTop.x, at.y - pcSide.y + pcTop.y, at.z - pcSide.z + pcTop.z,
++                    at.x + pcSide.x + pcTop.x, at.y + pcSide.y + pcTop.y, at.z + pcSide.z + pcTop.z,
++                    at.x + pcSide.x - pcTop.x, at.y + pcSide.y - pcTop.y, at.z + pcSide.z - pcTop.z,
++                    at.x - pcSide.x - pcTop.x, at.y - pcSide.y - pcTop.y, at.z - pcSide.z - pcTop.z};
++                pcVertexFromQuad(corners);
++            }
+             unsigned char red = (unsigned char)tint.r;
+             unsigned char green = (unsigned char)tint.g;
+             unsigned char blue = (unsigned char)tint.b;
+@@ -642,6 +668,8 @@
+             TexCoord(m_PVerts[3].u, m_PVerts[3].v);
+         }
+         GXEnd();
++        if (pcFrom)
++            pcVertexFromFlush(rate * 4, (unsigned int)tick);  // PC
+         ageSeconds += ageStep;
+         age += fractionStep;
+         birthSeconds += birthStep;
+@@ -876,11 +904,11 @@
          DrawCommand command;
          CVector3 offset;
          SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
@@ -50,3 +122,8 @@
          command.secondKey = 0;
          command.execute = ExecuteDraw;
          command.parameters[0] = this;
+-        context.AddCommand((ERenderBins)9, command);
++        context.AddCommand((ERenderBins)9, command, PC_DRAW_PARTICLES, pcFloatBits(startTicks) /* PC: a pooled system used again is another */);
+     }
+ }
+ 

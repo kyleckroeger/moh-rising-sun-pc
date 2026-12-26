@@ -1,14 +1,15 @@
 --- a/src/game/mainloop.cpp
 +++ b/src/game/mainloop.cpp
-@@ -24,6 +24,7 @@
+@@ -24,6 +24,8 @@
  extern float g_countTickPlayDemoMovie;
  extern int g_bAudioIsDone;
  
++#include <pc/view.h>  // PC
 +#include <pc/widescreen.h>  // PC
  #include "profile.h"
  #include <map>
  #include "DwiContainers.h"
-@@ -689,7 +690,7 @@
+@@ -689,7 +691,7 @@
      for (int i = 0; i < g_NumPlayers; ++i) {
          if (g_pPlayers[i]) {
              // The constructor installs the BSGO_Player vtable at +0x10e0.
@@ -17,7 +18,23 @@
              delete (ISceneNode *)g_pPlayers[i];
              g_pPlayers[i] = 0;
          }
-@@ -936,7 +937,17 @@
+@@ -798,6 +800,7 @@
+ }
+ 
+ void UpdateCameras(float dt) {
++    pcReportUpdate(dt * 0.5f);  // PC: an update is two of the clock's ticks (pc/view.h)
+     for (int i = 0; i < g_NumPlayers; ++i) {
+         CPlayerObject *player = g_scene.GetPlayer(i);
+         CCamera *camera = &player->camera;
+@@ -834,6 +837,7 @@
+ void Gameloop_Restart() {
+     LevelAllocationScope scope("Gameloop_Restart");
+     g_LoopState = 4;
++    pcReportViewCut();  // PC (pc/view.h)
+     CLight::ResetClass();
+     g_scene.Reset();
+     ClearLinks(&g_camera);
+@@ -936,7 +940,17 @@
  }
  
  static inline void PrepareView(CCamera &camera, CViewport &vp) {
@@ -35,7 +52,7 @@
      camera.frustum.Transform(camera.localToWorld);
      g_pDrawContext->SetCamera(camera);
      g_pDrawContext->SetViewport(vp);
-@@ -997,10 +1008,18 @@
+@@ -997,10 +1011,18 @@
          }
      } else {
          CPlayerObject *player = g_scene.GetPlayer(0);

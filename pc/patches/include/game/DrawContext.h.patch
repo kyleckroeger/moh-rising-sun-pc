@@ -1,6 +1,16 @@
 --- a/include/game/DrawContext.h
 +++ b/include/game/DrawContext.h
-@@ -36,7 +36,7 @@
+@@ -16,7 +16,8 @@
+     CDrawContext(const CCamera &, const CViewport &, const CScreen &);
+     void SetCamera(CCamera &);
+     void SetViewport(CViewport &);
+-    void AddCommand(ERenderBins bin, const DrawCommand &command);
++    // PC: pcKind and pcPart: what it draws (PC_DRAW_*, by default the bin's) and what tells it from the object's others.
++    void AddCommand(ERenderBins bin, const DrawCommand &command, unsigned int pcKind = 0, unsigned int pcPart = 0);
+     bool GetFogValue(float distance, float &value);
+     void InitCommands();
+     void ExecCommands();
+@@ -36,7 +37,7 @@
      void *lights;           // +0xf0: the scene's lists of visible lights, shadows and projectors, filled before a draw.
      void *shadows;
      void *projectors;       // +0xf8
@@ -9,7 +19,7 @@
      unsigned int clipFlags; // +0x100, cleared by CVolBox::TestVisibility
      float screenLow[2];     // +0x104, projected bounds from volume visibility
      float screenHigh[2];    // +0x10c
-@@ -52,6 +52,17 @@
+@@ -52,6 +53,17 @@
      virtual bool IsSphereInView(const CVector3 &center, float radius) = 0;
      static int b_ReverseParticleVsTranslucentSorting;
  };

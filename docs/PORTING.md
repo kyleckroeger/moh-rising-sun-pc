@@ -120,3 +120,21 @@ told, and its culling must stay its own: in Frontline, widening it changed what 
 - To check it: `--wide-stats FILE` writes a checksum of game memory for every frame, which must be the same with
   `--wide-pass on` and `off`; `--dump-memory N` writes frame N's memory, to find what differs.
 - Headless runs keep the original shape unless given `--aspect fill`; `--size WxH` sets the picture's size.
+
+## Frames between updates
+
+The game updates and draws 30 times a second. Between two of its frames the last one is drawn again, as often as the
+display (or `fps`) asks, with the camera and what moves placed in between (`--smooth-motion`, `smooth_motion`).
+
+- **The camera** (`smooth_view.cpp`, `pc/view.h`): `UpdateCameras` runs before the scene's update, so on foot a frame's
+  camera is an update behind the player and the next one's is already known. Redraws glide from one to the other. The
+  mouse is added at once, inside the game's own limits; stick turns, recoil and scripts are spread over the update.
+- **Objects** (`object_blend.cpp`): all scene draws go through `CDrawContext`'s queue. `AddCommand` tags each with its
+  scene node (`pc/draw_tag.h`), and matrices with the same tag in two frames are blended. A draw in bin 9 must say what
+  kind it is. Matrices that are sums of several bones aren't rotations, and are blended number by number.
+- **Particles** (`vertex_blend.cpp`): the draw also works out each corner's place an update ago. Tracers and mesh
+  particles aren't blended.
+- A jump of the camera that isn't motion must call `pcReportViewCut`, as respawning and mounted guns do.
+- To check it: `--view-log` (`off_place`, `off_turn` and `off_mouse` should be 0 on foot), `--blend-log` (what was left
+  still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its own).
+  The tags lie in the draw queue in game memory, so `--wide-stats` checksums differ with smoothing on; nothing else may.

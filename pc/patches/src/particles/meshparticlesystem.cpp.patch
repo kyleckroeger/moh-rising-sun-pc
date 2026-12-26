@@ -1,6 +1,13 @@
 --- a/src/particles/meshparticlesystem.cpp
 +++ b/src/particles/meshparticlesystem.cpp
-@@ -137,7 +137,7 @@
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction of meshparticlesystem.cpp from GR8E69; see docs/ParticleRecipes.md.
+ #pragma implementation "MeshParticleSystem.h"
++#include <pc/draw_tag.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "EAGLGCBuffer.h"
+@@ -137,7 +138,7 @@
  }
  
  void MeshParticleSystem::AddParticles(float dt) {
@@ -9,7 +16,7 @@
      unsigned int limit = entries[3]->value;
      float life = entries[6]->scalar;
      float lifeRange = entries[7]->scalar;
-@@ -350,8 +350,6 @@
+@@ -350,8 +351,6 @@
      }
  }
  
@@ -18,7 +25,7 @@
  static inline void ScaleRows(CMatrix &m, float scale) {
      m.row[0].x *= scale;
      m.row[0].y *= scale;
-@@ -381,9 +379,8 @@
+@@ -381,9 +380,8 @@
      void *second[4] = {mesh, (void *)3, movingNode, (void *)1};
      MeshParticleIterator it;
      for (it = system->particles.begin(); it != system->particles.end(); ++it) {
@@ -30,7 +37,7 @@
          rotation.GetMatrix(matrix);
          ScaleRows(matrix, particle->scale);
          matrix.SetPos(particle->position);
-@@ -470,8 +467,8 @@
+@@ -470,11 +468,11 @@
          DrawCommand command;
          CVector3 offset;
          SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
@@ -40,4 +47,8 @@
 +        command.secondKey = pc::stableAddr32(definition->mesh) /* PC */;
          command.execute = DrawParticles;
          command.parameters[0] = this;
-         context.AddCommand((ERenderBins)9, command);
+-        context.AddCommand((ERenderBins)9, command);
++        context.AddCommand((ERenderBins)9, command, PC_DRAW_DECAL /* PC: its meshes have no identity */);
+     }
+ }
+ 

@@ -1,0 +1,13 @@
+--- a/include/game-containers/AlgorithmTypes.h
++++ b/include/game-containers/AlgorithmTypes.h
+@@ -8,8 +8,9 @@
+ struct DrawCommandData {
+     CMatrix transform;
+     DrawCommand command;
++    unsigned long long pcTag; // PC: which object it draws (pc/draw_tag.h)
+     DrawCommandData() {}
+-    DrawCommandData(const DrawCommandData &other) : transform(other.transform), command(other.command) {}
++    DrawCommandData(const DrawCommandData &other) : transform(other.transform), command(other.command), pcTag(other.pcTag) {}
+     bool operator<(const DrawCommandData &other) const { return command < other.command; }
+ };
+ typedef char ScoreInfoStorageCheck[1]; /* GameCube layout check */

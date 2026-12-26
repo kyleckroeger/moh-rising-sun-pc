@@ -1,0 +1,59 @@
+--- a/src/camera/draw_context.cpp
++++ b/src/camera/draw_context.cpp
+@@ -1,5 +1,8 @@
+ // AI-assisted reconstruction from GR8E69: the global colour modifier, the draw context's matrices, fog and queued draws, and
+ // its EAGL version. See docs/Rendering.md.
++#include <dolphin/gx/GXAurora.h>  // PC
++#include <pc/widescreen.h>  // PC
++#include <pc/draw_tag.h>  // PC
+ #include "profile.h"
+ #include <vector>
+ #include "CRC.h"
+@@ -137,8 +140,26 @@
+     }
+ }
+ 
+-void CDrawContext::AddCommand(ERenderBins bin, const DrawCommand &command) {
++// PC: what each bin's commands draw, if they don't say (pc/draw_tag.h).
++static unsigned int PCBinKind(int bin) {
++    switch (bin) {
++    case 0:
++    case 1: return PC_DRAW_SKY;
++    case 3:
++    case 8: return PC_DRAW_WORLD;
++    case 5:
++    case 11: return PC_DRAW_SKINNED;
++    case 7:
++    case 10: return PC_DRAW_DECAL;
++    default: return PC_DRAW_STATIC;
++    }
++}
++
++void CDrawContext::AddCommand(ERenderBins bin, const DrawCommand &command, unsigned int pcKind, unsigned int pcPart) {
+     DrawCommandData data;
++    data.pcTag = pcDrawTag(pcKind ? pcKind : PCBinKind(bin), pc::stableAddr32(command.parameters[0]),
++                           pc::stableAddr32(command.parameters[1]),
++                           pcPart ^ pc::stableAddr32(command.parameters[3]) ^ (unsigned int)bin << 24);  // PC
+     data.command = command;
+     if (modelView)
+         data.transform = *modelView;
+@@ -160,7 +181,19 @@
+         while (!bins[bin].empty()) {
+             const DrawCommandData &next = bins[bin].top();
+             modelView = const_cast<CMatrix *>(&next.transform);
++            // PC: whose draws follow, and how frames between updates move them: the sky only turns, the weapon stays
++            const bool pcShown = pcWideSceneDraw != 2;
++            if (pcShown) {
++                pcDrawSetTag(next.pcTag);
++                AuroraSetViewRotationOnly(bin < 2);
++                AuroraSetViewLocked(bin == 11);
++            }
+             next.command.execute(*this, const_cast<void **>(next.command.parameters));
++            if (pcShown) {
++                pcDrawSetTag(0);
++                AuroraSetViewRotationOnly(false);
++                AuroraSetViewLocked(false);
++            }
+             bins[bin].pop();
+         }
+     }

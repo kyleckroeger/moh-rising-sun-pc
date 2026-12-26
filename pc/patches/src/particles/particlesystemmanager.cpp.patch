@@ -1,0 +1,21 @@
+--- a/src/particles/particlesystemmanager.cpp
++++ b/src/particles/particlesystemmanager.cpp
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction of source/gfx/particlesystemmanager.cpp; see docs/ParticleRecipes.md.
+ #pragma implementation "IParticleSystem.h"
++#include <pc/draw_tag.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "EAGLGCBuffer.h"
+@@ -126,7 +127,10 @@
+     g_particleDefs.clear();
+ }
+ 
+-void CPSManager::Update(float elapsed) { g_numCurrentTicks += elapsed; }
++void CPSManager::Update(float elapsed) {
++    pcParticleUpdate(elapsed);  // PC: for where particles were the update before
++    g_numCurrentTicks += elapsed;
++}
+ float CPSManager::GetCurrentTicks() { return g_numCurrentTicks; }
+ 
+ IParticleSystem *CPSManager::Create(unsigned int crc, bool addToScene, eParticleSystem type) {

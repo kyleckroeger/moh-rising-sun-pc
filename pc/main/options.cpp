@@ -1,5 +1,6 @@
 #include "options.hpp"
 
+#include <sstream>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +32,14 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
                      with a checksum of game memory; --dump-memory N writes frame N's memory to FILE.mem
   --fullscreen       start in full screen
   --no-vsync         don't wait for the display
+  --fps N            show at most N frames a second (display: the display's rate, the default; max: no limit). The
+                     game updates 30 times a second whatever this is; frames between updates move smoothly
+  --smooth-motion on|off  off: show only the game's own 30 frames. Both are in settings.ini too (fps, smooth_motion)
+  --latency          print what was shown every 5 seconds
+  --view-log FILE    for tests: write each game frame's camera, and how well it was foreseen, to FILE as .csv
+  --blend-log FILE   for tests: write what moved between updates in each frame to FILE as .csv
+  --blend-test A,B   for tests: redraw every game frame at these points between updates (0 to 1) and compare them
+                     with the game's frames, in blend_test.csv in --dump-frames' folder; --blend-test-from N
   --headless         draw without a window, and play no sound
   --dump-frames DIR  write frames to DIR as .ppm files
   --dump-every N     write every Nth frame (default 60)
@@ -125,6 +134,31 @@ Options parseOptions(int argc, char** argv) {
       o.headless = true;
     } else if (arg == "--fullscreen") {
       o.fullscreen = true;
+    } else if (arg == "--fps") {
+      const std::string text = value();
+      o.fps = text == "display" ? -2 : text == "max" ? 0 : std::atoi(text.c_str());
+      if (o.fps == 0 && text != "max") {
+        fail("--fps: a number, display or max, not %s", text.c_str());
+      }
+    } else if (arg == "--smooth-motion") {
+      const std::string text = value();
+      if (text != "on" && text != "off") {
+        fail("--smooth-motion: on or off, not %s", text.c_str());
+      }
+      o.smoothMotion = text == "on";
+    } else if (arg == "--latency") {
+      o.latency = true;
+    } else if (arg == "--view-log") {
+      o.viewLog = value();
+    } else if (arg == "--blend-log") {
+      o.blendLog = value();
+    } else if (arg == "--blend-test-from") {
+      o.blendTestFrom = number();
+    } else if (arg == "--blend-test") {
+      std::stringstream list{value()};
+      for (std::string item; std::getline(list, item, ',');) {
+        o.blendTest.push_back(std::strtof(item.c_str(), nullptr));
+      }
     } else if (arg == "--no-vsync") {
       o.vsync = false;
     } else if (arg == "--verbose") {

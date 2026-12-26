@@ -54,6 +54,7 @@ int g_violations = 0;
 // The frame's statistics (--wide-stats).
 pc::WidePassStats g_stats;
 std::FILE* g_statsFile = nullptr;
+float g_margin = 1.0f;
 std::string g_dumpPath;
 int g_dumpMemory = 0;
 LARGE_INTEGER g_frequency;
@@ -135,6 +136,8 @@ void copyGlobals(unsigned char* to, const unsigned char* from, size_t size) {
 
 namespace pc {
 
+void setWideMargin(float margin) { g_margin = margin; }
+
 void initWidePass(bool enabled) {
   QueryPerformanceFrequency(&g_frequency);
   g_enabled = enabled;
@@ -191,8 +194,8 @@ s32 pcWideSceneDraw = 0;
 void pcWideCullScales(f32* x, f32* y) {
   // The window's shape against the game's 640x448: wider sees more to the sides, narrower more above and below.
   const float ratio = AuroraGetWideScale();
-  *x = std::max(ratio, 1.f);
-  *y = std::max(1.f / ratio, 1.f);
+  *x = std::max(ratio, 1.f) * g_margin;
+  *y = std::max(1.f / ratio, 1.f) * g_margin;
 }
 
 BOOL pcWidePassBegin(void) {

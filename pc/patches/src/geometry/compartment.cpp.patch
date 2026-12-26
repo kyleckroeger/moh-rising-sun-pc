@@ -1,6 +1,14 @@
 --- a/src/geometry/compartment.cpp
 +++ b/src/geometry/compartment.cpp
-@@ -78,7 +78,7 @@
+@@ -6,6 +6,7 @@
+ // The symbols name the classes, their functions, the statics and the file's globals. Member names and the static
+ // inline helpers are inferred. See docs/Rendering.md, docs/research/level-setup.md and
+ // docs/research/compartment-instances.md.
++#include <pc/draw_tag.h>  // PC
+ #include "profile.h"
+ #include <ctype.h>
+ #include <stdio.h>
+@@ -78,7 +79,7 @@
      } __attribute__((aligned(16)));
      struct Slot {
          CLightBlock block;
@@ -9,7 +17,7 @@
      };
      static int ms_iCurrSlot, ms_iLastSlot, ms_iCurrFrame;
      static int ms_iUnknown; // A zero after ms_iCurrFrame that nothing reads and the symbol table lacks.
-@@ -86,7 +86,7 @@
+@@ -86,7 +87,7 @@
      static CLightBlock ms_CompartmentLights;
  
      // Makes a slot for the compartment current, the one it already has if it has one this frame.
@@ -18,7 +26,7 @@
          if (ms_iCurrFrame != GetFrameCount()) {
              ms_iCurrFrame = GetFrameCount();
              ms_iCurrSlot = ms_iLastSlot = 0;
-@@ -115,7 +115,7 @@
+@@ -115,7 +116,7 @@
          ms_slots[ms_iCurrSlot].block.AddLight(color, position, radius);
      }
      // Copies the compartment's active lights from its slot.
@@ -27,7 +35,7 @@
          Slot *slot = ms_slots;
          for (int i = 0; i < 4; i++, slot++) {
              if (index == slot->index) {
-@@ -232,7 +232,7 @@
+@@ -232,7 +233,7 @@
      Entry *&Bucket(int key) {
          // A negative remainder addresses the tail of the entry storage.
          int offset = key % 4096 * (int)sizeof(Entry *);
@@ -36,7 +44,7 @@
          return *(Entry **)(base + offset);
      }
      void Insert(int key, Variable *const &v) {
-@@ -274,9 +274,7 @@
+@@ -274,9 +275,7 @@
  static CFrustum *g_pFrustum = 0;
  static int g_SharedCompartmentSize = 0;
  static CCompartment g_GlobalCpt; // The parts that every compartment of the level uses.
@@ -47,7 +55,7 @@
  int CLightCache::ms_iCurrSlot = 0;
  int CLightCache::ms_iLastSlot = 0;
  int CLightCache::ms_iCurrFrame = -1;
-@@ -325,23 +323,11 @@
+@@ -325,23 +324,11 @@
  }
  
  // Inferred: one 128-byte aligned block in the stream; the size is rounded up to the alignment.
@@ -76,7 +84,7 @@
      }
  }
  
-@@ -351,8 +337,8 @@
+@@ -351,8 +338,8 @@
      return padded - padded % align;
  }
  
@@ -87,7 +95,7 @@
          return stream;
      stream.start(files, PadSize(sizeof(CompartmentModelData) + (files->count - 1) * sizeof(CompartmentModelData::Entry), 4), 4);
      CompartmentModelData &table = *files;
-@@ -366,8 +352,8 @@
+@@ -366,8 +353,8 @@
      return stream;
  }
  
@@ -98,7 +106,7 @@
          stream.start(slot, sizeof(MaterialAnim), 4);
          MaterialAnim &m = *slot;
          stream << m.rate << m.mode << m.reverse << m.frame;
-@@ -380,8 +366,8 @@
+@@ -380,8 +367,8 @@
      }
  }
  
@@ -109,7 +117,7 @@
          return stream;
      stream.start(materials, 4 + 4 * materials->count, 4);
      MaterialAnimList &table = *materials;
-@@ -393,8 +379,8 @@
+@@ -393,8 +380,8 @@
      return stream;
  }
  
@@ -120,7 +128,7 @@
          stream.start(slot, sizeof(InstanceDef), 4);
          InstanceDef &def = *slot;
          stream << def.models;
-@@ -406,14 +392,16 @@
+@@ -406,14 +393,16 @@
              stream << m[4] << m[5] << m[6] << m[7];
              stream << m[8] << m[9] << m[10] << m[11];
              stream << m[12] << m[13] << m[14] << m[15];
@@ -139,7 +147,7 @@
          return stream;
      stream.start(instances, 4 + 4 * instances->count, 4);
      CompartmentInstanceTable &table = *instances;
-@@ -425,8 +413,8 @@
+@@ -425,8 +414,8 @@
      return stream;
  }
  
@@ -150,7 +158,7 @@
          return stream;
      // The stream reserves 20 bytes per range but visits pairs of consecutive words.
      stream.start(primers, 12 + 20 * primers->count, 4);
-@@ -447,7 +435,7 @@
+@@ -447,7 +436,7 @@
      stream << header->unknown00;
      stream << header->size;
      stream << header->textureSize;
@@ -159,7 +167,7 @@
      stream << header->unknown10 << header->animated;
      stream << header->unknown18 << header->registered;
      stream << header->unknown20 << header->swaps;
-@@ -457,7 +445,7 @@
+@@ -457,7 +446,7 @@
      stream << header->unknown40;
      stream << header->primers[0];
      stream << header->primers[1];
@@ -168,7 +176,7 @@
      stream << header->detailOffset;
      stream.finish(header);
      stream.ranges = 0;
-@@ -511,7 +499,7 @@
+@@ -511,7 +500,7 @@
      int count = table->count;
      CompartmentModelData::Entry *files = table->entries;
      for (int i = 0; i < count; ++i)
@@ -177,7 +185,7 @@
  }
  
  static inline void GetVariable(EAGL::Model::VariableTable *table, const char *name, void *&value) {
-@@ -560,7 +548,7 @@
+@@ -560,7 +549,7 @@
      for (; found != CompartmentSymbols::Iterator(); ++found) {
          EAGL::Model::Variable *var = found.entry->variable;
          if (strcmp(var->name, name) == 0) {
@@ -186,7 +194,7 @@
              break;
          }
      }
-@@ -593,13 +581,13 @@
+@@ -593,13 +582,13 @@
              CompartmentModelData::Entry &entry = files[i];
              SHAPE_name(entry.data, 0, textureName + 6);
              textureName[10] = 0;
@@ -202,7 +210,7 @@
          }
      }
      if (primerTable->registered) {
-@@ -608,7 +596,7 @@
+@@ -608,7 +597,7 @@
          for (int i = 0; i < count; ++i) {
              SHAPE_name(files[i].data, 0, textureName + 6);
              textureName[10] = 0;
@@ -211,7 +219,7 @@
              SHAPE *first = shapes->Shape(0);
              bool found = false;
              EAGL::DynamicLoader::GetRegisteredVar(textureName, found);
-@@ -643,7 +631,7 @@
+@@ -643,7 +632,7 @@
          }
          InitGeomExt(primerTable->root);
      } else if (primerTable->textures) {
@@ -220,7 +228,7 @@
      }
      if (primerTable->instances)
          InitInstances(file);
-@@ -655,12 +643,12 @@
+@@ -655,12 +644,12 @@
          swapShapes.reserve(count);
          CompartmentModelData::Entry *entries = primerTable->swaps->entries;
          for (int i = 0; i < count; ++i) {
@@ -235,7 +243,7 @@
                  SHAPE_name(source, 0, (char *)&name);
                  if (name == swap->name) {
                      found = true;
-@@ -677,7 +665,7 @@
+@@ -677,7 +666,7 @@
              shape.StepToNextFrame();
              for (unsigned int j = 0; j < models.size(); ++j) {
                  int model = swap->model;
@@ -244,7 +252,7 @@
                  if (model == j) {
                      static const char *tarVarNames[] = {
                          "TAR::VId_0::%s::Texture", "TAR::VId_0::%s::Texture1", "TAR::VId_0::%s::Texture2"
-@@ -727,7 +715,7 @@
+@@ -727,7 +716,7 @@
              for (int j = first; j < end; ++j) {
                  char variable[80];
                  const char *group = models[model]->GroupName(j);
@@ -253,7 +261,7 @@
                  void *data = 0;
                  GetVariableFromSymbolLookup(data, variable, 0, model);
                  primerTable->materialAnims->anims[i]->bindings->push_back(data);
-@@ -758,25 +746,25 @@
+@@ -758,25 +747,25 @@
          slots = 0;
      }
      ~VariableMap() { Free(); }
@@ -285,7 +293,7 @@
  
  void CCompartment::InitGeomExt(PartitionNode *root) {
      int total = models.end() - models.begin();
-@@ -812,9 +800,9 @@
+@@ -812,9 +801,9 @@
                      number *= 10;
                      number += *text++ - '0';
                  }
@@ -297,7 +305,7 @@
                  else
                      *slot = 0;
              }
-@@ -836,15 +824,14 @@
+@@ -836,15 +825,14 @@
      }
      case PartitionNode::Leaf: {
          LeafNode::Table *table = ((LeafNode *)node)->table;
@@ -316,7 +324,7 @@
          }
          break;
      }
-@@ -879,7 +866,7 @@
+@@ -879,7 +867,7 @@
      if (primerTable) {
          if (this != &g_GlobalCpt && primerTable->materialAnims) {
              for (int i = 0; i < primerTable->materialAnims->count; ++i) {
@@ -325,7 +333,7 @@
              }
          }
          if (primerTable) {
-@@ -890,7 +877,7 @@
+@@ -890,7 +878,7 @@
                  RemoveFiles(primerTable->registered);
              }
              if (!primerTable->models && primerTable->textures) {
@@ -334,7 +342,7 @@
              }
              primerTable = 0;
          }
-@@ -950,7 +937,7 @@
+@@ -950,7 +938,7 @@
      int count = table->count;
      if (index >= 0 && index < count) {
          CompartmentModelData::Entry &entry = table->entries[index];
@@ -343,7 +351,7 @@
          if (shape >= 0 && shape < swapShapes.end() - swapShapes.begin()) {
              AnimShape *animShape = &swapShapes[shape];
              if (animShape->state != AnimShape::StateDefault) {
-@@ -965,7 +952,7 @@
+@@ -965,7 +953,7 @@
  void CCompartment::HandleExplosion(const CExplosion &) {}
  
  void CCompartment::BeginUpdate(float elapsed) {
@@ -352,7 +360,7 @@
          shape->Update(elapsed);
      if (primerTable->materialAnims) {
          for (int i = 0; i < primerTable->materialAnims->count; i++)
-@@ -995,8 +982,7 @@
+@@ -995,8 +983,7 @@
              int count = models.end() - models.begin();
              for (int part = 0; part < count; ++part) {
                  // Group pointers follow the table's four-byte count.
@@ -362,7 +370,7 @@
                  EAGL::Model **modelEntry = &models[part];
                  EAGL::Model *model = *modelEntry;
                  if (!group) {
-@@ -1131,8 +1117,7 @@
+@@ -1131,8 +1118,7 @@
              bool show = !(node->flags & PartitionNode::Shown);
              for (int part = 0; part < count; part++) {
                  EAGL::Model *model = models[part];
@@ -372,7 +380,7 @@
                  if (!group) {
                      continue;
                  }
-@@ -1220,15 +1205,15 @@
+@@ -1220,15 +1206,15 @@
  
  void CCompartment::Draw(CDrawContext &context) {
      g_pFrustum = &context.camera->frustum;
@@ -391,7 +399,7 @@
              // The original binds a fixed 16-entry workspace and does not clamp the input.
              CompartmentLight entries[16];
              dwi::fast_vec<CompartmentLight> lights;
-@@ -1267,11 +1252,11 @@
+@@ -1267,11 +1253,11 @@
                  CVector3 point, delta;
                  GetCenter(models[i], point);
                  Delta(delta, point, context.camera->localToWorld.GetPos());
@@ -406,7 +414,7 @@
                  context.AddCommand((ERenderBins)3, command);
              }
          }
-@@ -1297,11 +1282,11 @@
+@@ -1297,13 +1283,13 @@
                  float distance = delta.LengthSquared();
                  EAGL::Model *model = GetInstanceModel(i, j);
                  command.execute = DrawInstance;
@@ -419,9 +427,12 @@
 -                command.parameters[2] = (void *)primerTable->instances->entries[i]->type;
 +                command.parameters[2] = (void *)(GameAddr)primerTable->instances->entries[i]->type; // PC
                  command.parameters[3] = &primerTable->instances->entries[i]->variations[j];
-                 context.AddCommand((ERenderBins)9, command);
+-                context.AddCommand((ERenderBins)9, command);
++                context.AddCommand((ERenderBins)9, command, PC_DRAW_WORLD /* PC */);
              }
-@@ -1311,7 +1296,7 @@
+         }
+         context.modelView = saved;
+@@ -1311,7 +1297,7 @@
  }
  
  void CCompartment::DrawCompartment(CDrawContext &, void **arguments) {

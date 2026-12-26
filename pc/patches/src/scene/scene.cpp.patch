@@ -1,13 +1,16 @@
 --- a/src/scene/scene.cpp
 +++ b/src/scene/scene.cpp
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,9 @@
  // AI-assisted reconstruction from GR8E69 scene.cpp, with Medal of Honor: Frontline (CC0) as a semantic reference. See
  // docs/SceneNode.md and docs/research/scene-constraints.md.
++#include "MatrixProduct.h"  // PC
++#include <pc/view.h>  // PC
++#include <pc/draw_tag.h>  // PC
 +#include <pc/widescreen.h>  // PC
  #include "DwiContainers.h"
  #include "profile.h"
  #include <map>
-@@ -25,7 +26,7 @@
+@@ -25,7 +29,7 @@
  static const float MinTimeStep = 1.0f / 64.0f;
  
  CScene::SExclusionEntry::SExclusionEntry(const ISceneNode *a, const ISceneNode *b, float v) {
@@ -16,7 +19,47 @@
          low = a;
          high = b;
      } else {
-@@ -665,12 +666,18 @@
+@@ -655,7 +659,39 @@
+     queue.count = 0;
+ }
+ 
++// PC: the view this frame is drawn from, and the next one's: UpdateCameras will place the camera where the player is
++// now (pc/view.h). A world-to-eye matrix as GX has it: right, up and back.
++static void PCEyeMatrix(float (*out)[4], const CMatrix &world) {
++    const CVector3 axes[3] = {world.GetRight(), world.GetUp(), world.GetFront()};
++    const CVector3 at = world.GetPos();
++    for (int r = 0; r < 3; ++r) {
++        const float sign = r == 2 ? -1.0f : 1.0f;
++        out[r][0] = sign * axes[r].x;
++        out[r][1] = sign * axes[r].y;
++        out[r][2] = sign * axes[r].z;
++        out[r][3] = -sign * (axes[r].x * at.x + axes[r].y * at.y + axes[r].z * at.z);
++    }
++}
++static void PCReportView(CScene &scene, CCamera &camera) {
++    float view[3][4], next[3][4];
++    PCEyeMatrix(view, camera.localToWorld);
++    CPlayerObject *player = scene.playerCount == 1 ? scene.GetPlayer(0) : 0;
++    if (!player || &camera != &player->camera) {
++        pcReportView(view, view, &camera);
++        return;
++    }
++    CMatrix world, result;
++    ((ISceneNode *)player)->GetTMLocalToWorld(world);
++    MultiplyRows(result.row, player->cameraMatrix, world);
++    result.Orthonormalize();
++    PCEyeMatrix(next, result);
++    pcReportView(view, next, &camera);
++}
++
+ void CScene::Draw(CDrawContext &context, CFog &sceneFog) {
++    if (pcWideSceneDraw != 2)  // PC
++        PCReportView(*this, *camera);
++    pcDrawBegin();  // PC: and which node queues what (pc/draw_tag.h)
+     context.camera = camera;
+     context.fog = &sceneFog;
+     context.lights = &visibleLights;
+@@ -665,21 +701,30 @@
      visibleShadows.clear();
      visibleProjectors.clear();
      for (CLight *light = firstLight; light; light = light->nextLight) {
@@ -37,3 +80,16 @@
      }
      Lock();
      context.InitCommands();
+     if (skyBox)
+         ((ISceneNode *)skyBox)->Draw(context);
+     for (NodeIterator it = GetNodesBegin(); it != GetNodesEnd(); Next(it)) {
+-        if (it.node->IsDrawEnabled() && it.node->IsVisible(context))
++        if (it.node->IsDrawEnabled() && it.node->IsVisible(context)) {
++            pcDrawNode(it.node);  // PC
+             it.node->Draw(context);
++        }
+     }
++    pcDrawNode(0);  // PC
+     world->DrawShadows(context);
+     context.ExecCommands();
+     Unlock();

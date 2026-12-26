@@ -2,6 +2,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace pc {
 
@@ -27,6 +28,13 @@ struct Options {
   bool lockstep = false;  // reproducible runs (pcOSSetLockstep); no sound output
   bool fullscreen = false;
   bool vsync = true;
+  int fps = -1;              // -1: settings.ini's; -2: the display's rate; 0: no limit
+  int smoothMotion = -1;     // -1: settings.ini's
+  bool latency = false;
+  std::string viewLog;       // write each game frame's camera here (smooth_view.hpp)
+  std::string blendLog;      // and what was blended (draw_tags.hpp)
+  std::vector<float> blendTest;  // redraw every frame at these alphas and compare (smooth_view.hpp)
+  int blendTestFrom = 0;
   bool verbose = false;
 };
 
