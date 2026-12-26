@@ -1,6 +1,14 @@
 --- a/src/eagl/tar.cpp
 +++ b/src/eagl/tar.cpp
-@@ -165,9 +165,9 @@
+@@ -1,6 +1,7 @@
+ // EAGL's textures on the GameCube: made from shapes, described by property text, and bound with their palettes. See
+ // docs/Rendering.md.
+ #include "TARExtension.h"
++#include <pc/prompts.h> // PC
+ #include "EAGLMaterial.h"
+ #include "EAGLPropertyParser.h"
+ #include <stdlib.h>
+@@ -165,9 +166,9 @@
      unsigned int unknown00;
      char code[4];
      unsigned char unknown08[20];
@@ -12,7 +20,7 @@
      char clutCode[4];
      unsigned char unknown30[40];
  };
-@@ -247,7 +247,14 @@
+@@ -247,7 +248,14 @@
      extension.InitFromShape(shape);
  }
  
@@ -28,7 +36,7 @@
  
  TAR::~TAR() {}
  
-@@ -261,7 +268,7 @@
+@@ -261,7 +269,7 @@
          mode != 0)
          mode = CM_CLAMP;
      extension.clampU = extension.clampV = (GXTexWrapMode)mode;
@@ -37,7 +45,7 @@
      return true;
  }
  
-@@ -270,7 +277,7 @@
+@@ -270,7 +278,7 @@
      if ((size & (size - 1)) && mode != 0)
          mode = GCCM_CLAMP;
      clampU = (GXTexWrapMode)mode;
@@ -46,7 +54,7 @@
  }
  
  void TARExtension::SetClampModeV(GCClampMode mode) {
-@@ -278,7 +285,7 @@
+@@ -278,7 +286,7 @@
      if ((size & (size - 1)) && mode != 0)
          mode = GCCM_CLAMP;
      clampV = (GXTexWrapMode)mode;
@@ -55,7 +63,7 @@
  }
  
  int TARExtension::InitFromShape(const SHAPE *input) {
-@@ -290,6 +297,7 @@
+@@ -290,6 +298,7 @@
      if (numMipmaps > 1 && ((ShapeHeader(shape).width & (ShapeHeader(shape).width - 1)) ||
                             (ShapeHeader(shape).height & (ShapeHeader(shape).height - 1))))
          numMipmaps = 1;
@@ -63,7 +71,7 @@
      usesPalette = false;
      switch ((unsigned int)ShapeHeader(shape).type) {
      case 16:
-@@ -337,11 +345,11 @@
+@@ -337,11 +346,11 @@
              PrintMessage(0, "EAGL::TARExtension::InitFromShape - Invalid CLUT type in shape");
              return 0;
          }
@@ -79,7 +87,7 @@
      return 1;
  }
  
-@@ -401,14 +409,14 @@
+@@ -401,14 +410,14 @@
      }
      switch (filter) {
      case FM_POINT:
@@ -97,7 +105,7 @@
                          anisotropy);
          break;
      }
-@@ -417,20 +425,21 @@
+@@ -417,20 +426,22 @@
  void TARExtension::Use(GXTexMapID unit, unsigned int paletteId) {
      SetTextureLODStates();
      if (usesPalette) {
@@ -108,6 +116,7 @@
      }
 -    GXLoadTexObj(&texture, unit);
 +    GXLoadTexObj(&gx->tex, unit);
++    pcPromptTexture(unit);  // PC: a key's picture for a button's
      const SHAPE *clut = SHAPE_clut(shape);
      if (clut && ShapeHeader(clut).type == 51) {
 -        GXTlutObj second;
@@ -126,7 +135,7 @@
      }
  }
  
-@@ -490,7 +499,7 @@
+@@ -490,7 +501,7 @@
          }
          unsigned short count = ShapeHeader(clut).width;
          void *pixels = (void *)ShapePixels(clut);
@@ -135,7 +144,7 @@
          return true;
      }
      return false;
-@@ -519,6 +528,7 @@
+@@ -519,6 +530,7 @@
  }
  
  TARExtension::TARExtension() {

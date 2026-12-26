@@ -17,6 +17,7 @@
 #include "options.hpp"
 #include "original_data.hpp"
 #include "present_filter.hpp"
+#include "prompts.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
 #include "settings_overlay.hpp"
@@ -133,6 +134,8 @@ bool applySetting(const std::string& key, const std::string& value) {
     pc::setInvertMouse(on);
   } else if (key == "keyboard_layout") {
     pc::setNoLean(value == "nolean");
+  } else if (key == "button_prompts") {
+    pc::setPromptStyle(value);
   } else if (key == "crouch_mode") {
     pc::setCrouchHold(value == "hold");
   } else if (key == "crosshair") {
@@ -165,7 +168,7 @@ void applySettings() {
   }
   applySetting("aspect", aspect);
   for (const char* key : {"hud", "master_volume", "mouse_sensitivity", "aim_sensitivity", "invert_mouse",
-                          "keyboard_layout", "crouch_mode", "crosshair", "pause_on_focus_loss"}) {
+                          "keyboard_layout", "button_prompts", "crouch_mode", "crosshair", "pause_on_focus_loss"}) {
     applySetting(key, model.get(key));
   }
   if (!g_options.headless) {
@@ -368,8 +371,13 @@ int main(int argc, char** argv) {
   g_window = g_options.headless ? nullptr : info.window;
   pc::initWindow(g_window);
   pc::initMouse(g_window, model.number("mouse_sensitivity"), model.on("invert_mouse"), pc::scriptedInput());
+  pc::initPrompts(g_window != nullptr && !pc::scriptedInput());
   pc::initMenuMouse(pc::scriptedInput() ? nullptr : g_window);
   pc::loadBindings(userPath);
+  if (!g_options.promptTexts.empty()) {
+    pc::printPromptTexts(g_options.promptTexts);
+    quit(0);
+  }
   if (!g_options.headless && !pc::scriptedInput()) {
     pc::initBindings();
   }

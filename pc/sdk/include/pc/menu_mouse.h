@@ -26,6 +26,10 @@ void pcMenuGroup(u32 index, const void* group, u32 parent);
  * for a picture. */
 void pcMenuDrawn(const void* object, const char* name, u32 context, f32 x0, f32 y0, f32 x1, f32 y1, f32 alpha, const char* text);
 
+/* ShellManager::EndPackageRendering: whether "F1 SETTINGS" goes with this package's hints now. A click on what is
+ * reported as "F1" opens the settings. */
+BOOL pcMenuSettingsHint(const char* package);
+
 /* FEngine::Update: a new update, then for each package that has the pad: its buttons that can be chosen, then what the
  * pointer asks. `accepts` is whether the button answers A. pcMenuButtonBox
  * is for the pictures of a button drawn only while it is the current one (the name keyboard's keys, the arrows either

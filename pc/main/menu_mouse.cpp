@@ -12,6 +12,8 @@
 
 #include "menu_mouse.hpp"
 
+#include "settings_overlay.hpp"
+
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_mouse.h>
 #include <pc/menu_mouse.h>
@@ -20,6 +22,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <mutex>
 #include <optional>
@@ -27,6 +30,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace pc {
@@ -37,6 +41,7 @@ constexpr float kGameHeight = 448.0f;
 constexpr float kMargin = 3.0f;       // round a button, that still counts as on it
 constexpr float kLeastAlpha = 0.05f;  // fainter than this isn't seen
 // The game's keys in menus (FengInterface.cpp's padFlags).
+constexpr int kKeySettings = -1;  // not the game's: opens the settings
 constexpr int kKeyStart = 112;
 constexpr int kKeyUp = 114;
 constexpr int kKeyDown = 115;
@@ -109,6 +114,8 @@ const void* g_on = nullptr;     // the button the pointer is on
 std::deque<std::string> g_typed;  // keys typed, not yet pressed
 bool g_typeAccept = false;      // the button of one is the current one now: to press
 int g_typeWait = 0;
+bool g_clicked = false;         // chooses the button the pointer is on, moved or not, in the next update
+bool g_clickedNow = false;
 std::unordered_set<std::string> g_seen;
 int g_sinceButtons = 1000;      // frames drawn since a package reported its buttons
 
@@ -220,7 +227,7 @@ int pictureKey(const std::string& name) {
     const char* name;
     int key;
   } kPictures[] = {{"X_button", kKeyAccept}, {"Tri_button", kKeyBack},  {"Cir_button", kKeyX},   {"Squ_button", kKeyY},
-                   {"Start_button", kKeyStart}, {"Press START Text", kKeyStart}, {"UpArrow", kKeyUp},    {"DownArrow", kKeyDown}, {"arrow_left", kKeyLeft},
+                   {"Start_button", kKeyStart}, {"F1", kKeySettings}, {"Press START Text", kKeyStart}, {"UpArrow", kKeyUp},    {"DownArrow", kKeyDown}, {"arrow_left", kKeyLeft},
                    {"arrow_right", kKeyRight}};
   for (const auto& picture : kPictures) {
     if (name.rfind(picture.name, 0) == 0) {
@@ -390,6 +397,11 @@ int menuMouseKey(bool down) {
     slideFrom = 0.0f;
     slidePressed = false;
     held = tab >= 0 || sliding ? 0 : clickKey(x, y);
+    g_clicked = true;  // it chooses what it is on first: this update's presses come after
+    if (held == kKeySettings) {
+      held = 0;
+      openOverlay();
+    }
     if (g_log) {
       std::fprintf(stderr, "menu: click at %.0f,%.0f: %s %d\n", x, y, tab >= 0 ? "tab" : sliding ? "slider" : "key",
                    tab >= 0 ? tab : held);
@@ -475,11 +487,24 @@ extern "C" void pcMenuDrawn(const void* object, const char* name, u32 context, f
   }
 }
 
+extern "C" BOOL pcMenuSettingsHint(const char* name) {
+  if (name == nullptr || (std::strcmp(name, "Shell.fng") != 0 && std::strcmp(name, "Pause.fng") != 0)) {
+    return FALSE;
+  }
+  // Not on the pause screen's Notes, whose score reaches there.
+  static const std::unordered_set<std::string> kScreens = {
+      "Single_Multiplayer_selection.fng", "MainMenu.fng", "Option_overlay.fng", "ObjectivesOverlay.fng",
+      "Preferences.fng",                  "LoadRestart.fng"};
+  return std::any_of(g_packages.begin(), g_packages.end(),
+                     [](const Package& package) { return kScreens.count(package.name) != 0; });
+}
+
 extern "C" void pcMenuUpdate(const void* engine) {
   if (engine != g_engine) {
     g_on = nullptr;
   }
   g_engine = engine;
+  g_clickedNow = std::exchange(g_clicked, false);
   g_drawn = g_drawnBy[engine].boxes;
   if (!g_typed.empty() && keyboard() == nullptr) {
     g_typed.clear();
@@ -560,8 +585,9 @@ extern "C" const void* pcMenuPointed(void) {
     y = g_y;
     moves = g_moves;
   }
-  unsigned& last = seen[package.package];
-  if (moves == last) {
+  // A pointer resting where a new screen opens chooses nothing until it moves or clicks.
+  unsigned& last = seen.try_emplace(package.package, moves).first->second;
+  if (moves == last && !g_clickedNow) {
     return nullptr;
   }
   last = moves;
@@ -572,7 +598,7 @@ extern "C" const void* pcMenuPointed(void) {
     }
     return nullptr;
   }
-  const bool entered = button->object != g_on;
+  const bool entered = g_clickedNow || button->object != g_on;
   g_on = button->object;
   if (!entered || button->current) {
     return nullptr;

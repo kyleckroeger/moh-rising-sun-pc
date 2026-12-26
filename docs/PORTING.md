@@ -165,3 +165,11 @@ engine's own `SetCurrentButton`; a click is one of the menus' own presses.
 - On the name and password keyboards the real keyboard types. The memory card's messages have an engine of their own.
 - To check: `PC_MENU_MOUSE_LOG=1` (or `2`) lists buttons and choices. `--press` takes `FRAME:point=X/Y`, and
   `@MENU+N:...` for N frames after a menu appears (the memory card takes real time, so frame numbers drift).
+
+## Button prompts
+
+While the keyboard and mouse are in use the menus' hints show keys (`pc/prompts.h`, `prompts.cpp`; the art is drawn by
+`keycaps.cpp`). A hint is a picture named after another console's button ("X_button" is A): the texture its sprite
+loads is replaced as it is drawn. Texts are changed in `CFont::DrawText`: "Press ACTION to..." names the key bound to
+it. The screens about the controller keep its buttons. `--prompt-texts FILE` prints what a file's lines become.
+"F1 SETTINGS" is drawn by the game with the hints' font (`PCSettingsHint` in `shellManager.cpp`).

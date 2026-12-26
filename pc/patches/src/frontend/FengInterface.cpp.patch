@@ -7,15 +7,16 @@
  #include "FEString.h"
  #include "FESimpleImage.h"
  #include "profile.h"
-@@ -14,6 +15,7 @@
+@@ -14,6 +15,8 @@
  #include "FengImage.h"
  #include "Color.h"
  #include "SpriteDraw.h"
 +#include <pc/menu_mouse.h> // PC
++#include <pc/prompts.h> // PC
  #include "Toilet.h"
  
  extern unsigned int g_ScreenWidth, g_ScreenHeight;
-@@ -95,11 +97,11 @@
+@@ -95,11 +98,11 @@
      }
      return 1;
  }
@@ -29,7 +30,7 @@
  }
  static inline void SetVector(FEVector3 &v, float x, float y, float z) {
      v.x = x;
-@@ -142,12 +144,20 @@
+@@ -142,12 +145,20 @@
      GenerateXformMatrix(&contexts[index].transform, (FEObjData *)object->data, object->renderContext);
      contexts[index].color = *(FEColor *)object->data;
      contexts[index].color *= contexts[object->renderContext].color;
@@ -50,7 +51,7 @@
  void CFengInterface::GetViewTransformation(FEMatrix4 *matrix) { matrix->Identify(); }
  void CFengInterface::RenderObject(FEObject *object) {
      switch ((FEObjectKind)object->type) {
-@@ -218,13 +228,13 @@
+@@ -218,13 +229,13 @@
      return mask;
  }
  
@@ -66,15 +67,22 @@
      _STL::set<CUIObject *>::iterator it = uiObjects.begin();
      _STL::set<CUIObject *>::const_iterator end = uiObjects.end();
      for (; it != end; ++it)
-@@ -347,6 +357,7 @@
+@@ -346,7 +357,14 @@
+     ((FengClearMemory)memset)(&corners[3], 0, sizeof(COORD2));
      corners[3].x = data->u0; corners[3].y = data->v1;
      memcpy(uv, corners, sizeof(uv));
++    // PC: a key in place of a button's picture: the whole of its texture.
++    if (pcPromptPicture(image->name)) {
++        COORD2 pcCorners[4] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
++        memcpy(uv, pcCorners, sizeof(uv));
++    }
      sprite->DrawQuad(points, colors, uv);
++    pcPromptPictureDone();  // PC
 +    pcMenuDrawn(image, image->name, image->renderContext, points[0].x, points[0].y, points[2].x, points[2].y, (colors[0].packed & 0xff) / 255.0f, 0);  // PC
  }
  
  void CFengInterface::RenderString(FEString *label) {
-@@ -384,6 +395,11 @@
+@@ -384,6 +402,11 @@
      if (flags & 8) justify |= 4;
      font->SetJustification(justify);
      font->DrawText(point.x, point.y, buffer);

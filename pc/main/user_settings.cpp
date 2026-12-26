@@ -138,6 +138,13 @@ std::vector<SettingInfo> makeInfos() {
        .help = "On: pushing the mouse forward looks down. The game's own look option does this too, so with both "
                "on they cancel out.",
        .type = SettingType::Toggle, .choices = kOnOff, .fallback = "off"});
+  add({.key = "button_prompts", .section = "Controls", .label = "Button prompts",
+       .help = "Which buttons the menus and hints show.", .type = SettingType::Choice,
+       .choices = {{"auto", "Automatic",
+                    "Keys while you play with the keyboard and mouse, the GameCube's buttons once you use a "
+                    "controller."},
+                   {"keyboard", "Keyboard and mouse"}, {"gamecube", "GameCube buttons"}},
+       .fallback = "auto"});
   add({.key = "keyboard_layout", .section = "Layout", .label = "Lean",
        .help = "What moving while you aim does.", .type = SettingType::Choice,
        .choices = {{"classic", "Lean (classic)",

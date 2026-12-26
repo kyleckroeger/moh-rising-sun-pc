@@ -3,14 +3,9 @@
 
 /* PC-only: button prompts that follow the input device (pc/main/prompts.cpp).
  *
- * The menus and hints name GameCube buttons: sprites of the A, B, X and Y
- * buttons and the control pad in the menus' legends and on the pause screen,
- * and text ("Press ACTION to Open Door", "press the A Button to continue").
- * While the player uses the keyboard and mouse, they are drawn as the keys
- * bound to those actions instead. Only drawing changes: the game draws and
- * queues exactly what it always does, and the port swaps a sprite's texture
- * and a text run's characters as they go to the GPU, so game memory is the
- * same whichever prompts show. */
+ * The menus' hints show GameCube buttons as pictures ("(A) CONFIRM") and the hints in a level name the controls in
+ * words ("Press ACTION to Use Machine Gun"). While the player uses the keyboard and mouse, they show the keys bound
+ * to the same actions instead. Only what is drawn changes. */
 
 #include <dolphin/types.h>
 
@@ -18,33 +13,19 @@
 extern "C" {
 #endif
 
-/* CSprite's constructor and destructor: which sprites are prompts. */
-void pcPromptSprite(const void* sprite, const char* name);
-void pcPromptSpriteGone(const void* sprite);
-/* CSprite's constructor, once the sprite's file is loaded: pictures that have
- * buttons painted in them (the journal's pages, the controller layouts) are
- * remade from it, with keys in place of the buttons (pc/main/page_prompts.hpp). */
-void pcPromptSpriteFile(const void* sprite, const void* file, int size);
+/* FEngine::Render: the package drawn next, or null after the last. The screens about the controller keep its buttons. */
+void pcPromptPackage(const char* name);
 
-/* CSprite::Link, after the sprite's own texture is loaded on GX_TEXMAP0: loads
- * the keyboard or mouse picture there instead, if the sprite is a prompt. */
-void pcPromptSpriteLoad(const void* sprite);
+/* RenderImage: before and after the picture `name` is drawn. Between them, the texture the sprite loads is replaced
+ * (pcPromptTexture), if the picture is a button's, or "F1", that key. */
+BOOL pcPromptPicture(const char* name);
+void pcPromptPictureDone(void);
 
-/* Where the next texts drawn are anchored, for a replacement of another width:
- * 0 at their left (the default), 0.5 their centre, 1 their right. */
-void pcPromptSetAlign(float align);
-float pcPromptAlign(void);
+/* TARExtension::Use, after a texture was loaded on `unit`. */
+void pcPromptTexture(u32 unit);
 
-/* CFont::DrawText: the text to show instead of `text`, or null. */
+/* CFont's drawing: the text to draw instead of `text`, or `text`. */
 const char* pcPromptText(const char* text);
-
-/* CFont::DrawText, after the game queued `run` (`size` bytes, the run as
- * CFont::Render copies it) and the port laid out the replacement text as
- * `alt`: CFont::Link shows `alt` wherever it finds those bytes. */
-void pcPromptRun(const void* run, unsigned size, const void* alt, unsigned altSize);
-
-/* CFont::Link: the run to draw instead of `run`, or null. */
-const void* pcPromptRunFor(const void* run, unsigned size);
 
 #ifdef __cplusplus
 }
