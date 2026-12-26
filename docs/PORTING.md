@@ -1,0 +1,50 @@
+# Porting the game's source
+
+How game code from the decompilation is changed to run on 64-bit Windows. The method is moh-frontline-pc's.
+
+## Where to edit
+
+`extern/decomp` is never edited here. `python3 tools/game_src.py prepare` copies its game code to `build/gen/game`
+(`long` becomes `int`, `operator new` and `delete` take `size_t`, GameCube size checks are switched off) and applies
+`pc/patches`. Edit `build/gen/game`, then `python3 tools/game_src.py save src/FOLDER/FILE.cpp` writes the patch.
+`python3 tools/compile_check.py --only src/FOLDER/` checks a folder; files that passed are skipped until something
+they include changes. `tools/error_summary.py` groups errors by cause.
+
+Keep patches small, and mark each change `// PC: why`. The game's behaviour stays the GameCube's.
+
+## Pointers and integers
+
+Never silence a truncating cast. Decide what the 32 bits are:
+
+| The integer or field is | Use |
+|---|---|
+| Scratch arithmetic on an address (alignment, distances) | `GameAddr` (pointer-sized) |
+| A field or slot whose size doesn't matter, in memory only | widen it to `GameAddr` or to a real pointer |
+| A pointer in a loaded file or fixed 32-bit record, always into game memory | `GAME_PTR32(T)`, `GAME_ADDR32(p)`, `GAME_FROM_ADDR32(T, a)`; `pc::BEPtr32<T>` if the word is big-endian |
+| A 32-bit slot that may hold an int, a pointer into game memory or a pointer to anything else (globals, functions) | `pc::ScriptPtr<T>`, `pc::scriptSlot(p)`, `pc::scriptPointer<T>(slot)` |
+| Hashing or ordering by address | `pc::stableAddr32(p)` |
+
+Game memory is one block; a 32-bit address is the distance from its start (`pc/sdk/include/pc/game_types.h`).
+Sizes and offsets written as numbers (`malloc(0x1f20)`, `(char *)this + 0x10d8`, `memset(this, 0, 84)`) are GameCube
+layouts: replace them with `sizeof`, members and `offsetof`.
+
+## Byte order
+
+The GameCube is big-endian, Windows little-endian.
+
+- **EAGL objects** (models in `.cpt` and mesh files, animation banks) are ELF files with little-endian headers, symbols
+  and relocations, which the original swaps on load. On PC those swaps are left out. Every relocated word is a
+  little-endian 32-bit address: declare it `pc::ScriptPtr<T>`. The loader fills it with `pc::scriptSlot`, as a target may
+  be a render method or matrix in the program. The other words of these objects are big-endian: `pc::BE<T>`.
+- **Everything else on the disc** is big-endian unless shown otherwise: `pc::BE<T>` in structs that mirror a file,
+  `pc::readBE<T>(p)` for loose reads.
+- A struct may hold these types only if it really mirrors file bytes. If the same type is also built in memory, that
+  still works: the types convert on access. If you can't tell whether a struct is file data, leave it and note it.
+
+## The rest
+
+- Containers are the host library's (`_STL` is `std`); don't rely on their node layout or on sizes of 12 bytes.
+- GX register and pipe writes (`0xCC008000`, `GXWGFifo`) go through `pcWGPipe`.
+- Inline assembly and paired singles become C++ that computes the same values, in the same order.
+- Where Aurora's or `pc/sdk`'s headers lack an SDK function, declare it once in a `pc/sdk` header, not in a patch.
+- `va_list` tricks of the old compiler (`__va_list_tag`) become `<stdarg.h>`.

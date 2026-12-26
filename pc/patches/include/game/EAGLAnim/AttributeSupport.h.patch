@@ -1,0 +1,11 @@
+--- a/include/game/EAGLAnim/AttributeSupport.h
++++ b/include/game/EAGLAnim/AttributeSupport.h
+@@ -21,7 +21,7 @@
+     bool GetAttribute(AttributeId id, unsigned char &result) const {
+         void *r;
+         if (GetAttribute(id, r)) {
+-            result = static_cast<unsigned char>((reinterpret_cast<unsigned int>(r) & 0xFF000000) >> 24);
++            result = static_cast<unsigned char>(((unsigned int)reinterpret_cast<GameAddr>(r) & 0xFF000000) >> 24);
+             return true;
+         }
+         return false;

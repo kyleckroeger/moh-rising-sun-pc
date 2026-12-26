@@ -1,0 +1,11 @@
+--- a/include/game/EAGLAnim/StatelessF3.h
++++ b/include/game/EAGLAnim/StatelessF3.h
+@@ -31,7 +31,7 @@
+     float *GetConstData(short *data) {
+         int components = mNumKeys * 3;
+         components *= mNumBones;
+-        return reinterpret_cast<float *>(((components * 2) + reinterpret_cast<unsigned>(data) + 3) & ~3);
++        return reinterpret_cast<float *>(((components * 2) + reinterpret_cast<GameAddr>(data) + 3) & ~(GameAddr)3);
+     }
+     unsigned short *GetConstBoneIdx() { return mDofIdxs + mNumBones; }
+     void UnQuantize(const DofInfo &info, const short *frame, COORD3 &result) const {

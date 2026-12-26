@@ -1,0 +1,10 @@
+--- a/include/game/OffsetPtr.h
++++ b/include/game/OffsetPtr.h
+@@ -4,6 +4,6 @@
+ // Rebase a 32-bit pointer that a file stores as an offset. A null offset stays null. See docs/BPD.md.
+ template <class T> void offsetPtr(T *&pointer, int base) {
+     if (pointer)
+-        pointer = (T *)((int)pointer + base);
++        pointer = (T *)((GameAddr)pointer + base);
+ }
+ #endif
