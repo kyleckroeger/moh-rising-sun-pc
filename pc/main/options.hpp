@@ -23,6 +23,7 @@ struct Options {
   int width = 0;             // the window, or the picture with --headless; 0 for the default
   int height = 0;
   int dumpEvery = 60;
+  unsigned long long restartHandover = 0;  // the event the process before waits on to close its window (restart.cpp)
   bool verifyDisc = false;
   int crashTest = 0;             // for tests: crash at this frame
   bool crashTestAbort = false;  // by abort() rather than an access violation

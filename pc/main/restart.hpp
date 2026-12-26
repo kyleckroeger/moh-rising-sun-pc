@@ -16,4 +16,11 @@ void loadRestartState(const Options& options);
 
 void setRestartArguments(int argc, char** argv, const char* userPath);
 
+// A player's level end (not a test run): the process before keeps its window, with the last picture, over this
+// one's until this one has shown its first frames, so the screen never shows the desktop or an empty window between
+// the two. setRestartHandover takes --restart-handover's event at start; restartFramePresented, after each frame
+// presented, tells the process before to close once there have been a few.
+void setRestartHandover(unsigned long long event);
+void restartFramePresented(void* window);
+
 }  // namespace pc

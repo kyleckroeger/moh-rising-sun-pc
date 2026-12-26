@@ -35,6 +35,43 @@ std::string quoted(const std::string& argument) {
   out.append(backslashes, '\\');
   return out + '"';
 }
+
+// A player's next process (restart.hpp): the event it sets once it shows frames, and how many it has presented.
+HANDLE g_handover = nullptr;
+int g_handoverFrames = 0;
+constexpr int kHandoverFrames = 3;  // presented ones: the first may still be on its way to the screen
+constexpr DWORD kHandoverWaitMs = 30000;  // a first run's pipelines can take long; never longer than this
+
+// The process before's side: its window, with the last picture, stays above everything (topmost) while the next
+// process starts, opens its window under it and draws its first frames, then this one ends and shows that window.
+// Without this the screen showed the desktop for the seconds between the two (it looked like the game minimised)
+// and then the next window before its first frame. The next process may take the focus (it would be refused once
+// this one has gone). Messages are answered meanwhile, so Windows never marks the window as not responding.
+void handOver(const PROCESS_INFORMATION& process, HANDLE ready) {
+  AllowSetForegroundWindow(process.dwProcessId);
+  if (HWND window = static_cast<HWND>(pc::windowNativeHandle())) {
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
+  const HANDLE handles[2] = {ready, process.hProcess};  // shown its frames, or gone
+  const ULONGLONG deadline = GetTickCount64() + kHandoverWaitMs;
+  for (;;) {
+    const ULONGLONG now = GetTickCount64();
+    if (now >= deadline) {
+      break;
+    }
+    const DWORD result =
+        MsgWaitForMultipleObjects(2, handles, FALSE, static_cast<DWORD>(deadline - now), QS_ALLINPUT);
+    if (result != WAIT_OBJECT_0 + 2) {
+      break;
+    }
+    MSG message;
+    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+      TranslateMessage(&message);
+      DispatchMessageW(&message);
+    }
+  }
+}
+
 }  // namespace
 
 namespace pc {
@@ -62,9 +99,29 @@ void setRestartArguments(int argc, char** argv, const char* userPath) {
       ++i;
       continue;
     }
+    if (std::strcmp(argv[i], "--restart-handover") == 0) {
+      ++i;
+      continue;
+    }
     g_arguments.emplace_back(argv[i]);
   }
   g_statePath = (std::filesystem::path(userPath) / "restart.bin").string();
+}
+
+void setRestartHandover(unsigned long long event) {
+  g_handover = reinterpret_cast<HANDLE>(static_cast<uintptr_t>(event));
+}
+
+void restartFramePresented(void* window) {
+  if (g_handover == nullptr || ++g_handoverFrames < kHandoverFrames) {
+    return;
+  }
+  if (window != nullptr) {
+    SetForegroundWindow(static_cast<HWND>(window));  // the process before allowed it
+  }
+  SetEvent(g_handover);
+  CloseHandle(g_handover);
+  g_handover = nullptr;
 }
 
 }  // namespace pc
@@ -84,6 +141,16 @@ void pcRestartGame(void) {
   }
   std::vector<std::string> args = g_arguments;
   args.insert(args.begin() + 1, {"--restart-state", g_statePath});
+  // With a window: the next process says when it shows frames (handOver).
+  HANDLE ready = nullptr;
+  if (pc::windowNativeHandle() != nullptr) {
+    SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
+    ready = CreateEventW(&inherit, TRUE, FALSE, nullptr);
+    if (ready != nullptr) {
+      const auto value = static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(ready));
+      args.insert(args.begin() + 1, {"--restart-handover", std::to_string(value)});
+    }
+  }
   std::fflush(nullptr);
   // _execv would split arguments at spaces, and paths have them.
   std::string line;
@@ -112,6 +179,11 @@ void pcRestartGame(void) {
   if (GetModuleFileNameA(nullptr, self, sizeof self) != 0 &&
       CreateProcessA(self, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process)) {
     std::fprintf(stderr, "restarted as process %lu\n", process.dwProcessId);
+    if (ready != nullptr) {
+      const ULONGLONG start = GetTickCount64();
+      handOver(process, ready);
+      std::fprintf(stderr, "the next process shows its picture after %llu ms: closing\n", GetTickCount64() - start);
+    }
     std::fflush(nullptr);
     std::_Exit(0);
   }

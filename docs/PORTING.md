@@ -62,6 +62,8 @@ The GameCube is big-endian, Windows little-endian.
   game goes to its main menu.
 - A level's end restarts the program, which always opens disc 1 first and changes again if the next level needs it.
 
+- The old process keeps its window and last picture over the new one's until that shows its picture, about a second
+  (`handOver` in `restart.cpp`).
 - `disc_check.cpp` finds disc 1 (the command line, `settings.ini`'s `disc`, or a file dialog) and checks its game files'
   hash once per image. `--verify-disc` checks it now.
 

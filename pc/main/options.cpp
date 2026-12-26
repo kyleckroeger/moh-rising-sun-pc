@@ -191,6 +191,8 @@ Options parseOptions(int argc, char** argv) {
       o.vsync = 0;
     } else if (arg == "--verbose") {
       o.verbose = true;
+    } else if (arg == "--restart-handover") {  // internal: restart.cpp passes it to the next process
+      o.restartHandover = std::strtoull(value(), nullptr, 10);
     } else if (arg == "--verify-disc") {
       o.verifyDisc = true;
     } else if (arg == "--crash-test") {

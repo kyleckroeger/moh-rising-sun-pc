@@ -282,6 +282,9 @@ void onFrame(void*, BOOL black) {
   pc::endWidePassFrame(g_frames);
   pc::attachFrameView();
   aurora_end_frame();
+  if (!g_black) {
+    pc::restartFramePresented(pc::windowNativeHandle());
+  }
   pumpEvents();
   if (g_options.exitAfter != 0 && g_frames >= g_options.exitAfter && !pc::frameDumpPending()) {
     std::fprintf(stderr, "stopping after %d frames\n", g_frames);
@@ -400,6 +403,7 @@ int main(int argc, char** argv) {
   const AuroraInfo info = aurora_initialize(argc, argv, &config);
 
   pc::setRestartArguments(argc, argv, info.userPath);
+  pc::setRestartHandover(g_options.restartHandover);
   pc::loadRestartState(g_options);
   g_window = g_options.headless ? nullptr : info.window;
   pc::initWindow(g_window);
