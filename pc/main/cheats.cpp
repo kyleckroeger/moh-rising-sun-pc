@@ -101,7 +101,7 @@ unsigned cheatFlags() { return g_flags; }
 void restoreCheatFlags(unsigned flags) {
   g_flags = flags;
   if (flags != 0) {
-    std::fprintf(stderr, "cheats: on from the last level (0x%x)\n", flags);
+    std::fprintf(stderr, "cheats: on from the start (0x%x)\n", flags);
   }
 }
 

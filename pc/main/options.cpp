@@ -59,6 +59,7 @@ Without either, the game asks once and remembers the image in settings.ini.
   --exit-after N     stop after N frames
   --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 1_11 on the first disc) without the
                      shell; mission 5 is the co-op campaign, which needs a second player and crashes without one
+  --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
   --win-after N      for tests: win each level after N updates, as its script would
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
                      them from one frame through another: FROM-TO:BUTTON
@@ -193,6 +194,8 @@ Options parseOptions(int argc, char** argv) {
       o.verbose = true;
     } else if (arg == "--restart-handover") {  // internal: restart.cpp passes it to the next process
       o.restartHandover = std::strtoull(value(), nullptr, 10);
+    } else if (arg == "--cheats") {
+      o.cheats = static_cast<unsigned>(std::strtoul(value(), nullptr, 16));
     } else if (arg == "--verify-disc") {
       o.verifyDisc = true;
     } else if (arg == "--crash-test") {

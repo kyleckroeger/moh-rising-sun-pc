@@ -4,6 +4,7 @@
 
 #include "audio_output.hpp"
 #include "bindings.hpp"
+#include "cheats.hpp"
 #include "console.hpp"
 #include "crash.hpp"
 #include "log_file.hpp"
@@ -348,6 +349,11 @@ int main(int argc, char** argv) {
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path{userPath}, ec);
   }
+  {
+    // Aurora makes the memory card's folder itself, but not on a network path (a redirected %APPDATA%).
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path{userPath} / "USA" / "Card A", ec);
+  }
   // A player's run, as opposed to a test's: it may take over the screen and ask questions.
   const bool interactive =
       !g_options.headless && !g_options.lockstep && !pc::scriptedInput() && g_options.windowTest == 0;
@@ -404,6 +410,7 @@ int main(int argc, char** argv) {
 
   pc::setRestartArguments(argc, argv, info.userPath);
   pc::setRestartHandover(g_options.restartHandover);
+  pc::restoreCheatFlags(g_options.cheats);
   pc::loadRestartState(g_options);
   g_window = g_options.headless ? nullptr : info.window;
   pc::initWindow(g_window);

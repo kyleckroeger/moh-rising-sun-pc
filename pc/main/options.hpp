@@ -25,6 +25,7 @@ struct Options {
   int dumpEvery = 60;
   unsigned long long restartHandover = 0;  // the event the process before waits on to close its window (restart.cpp)
   bool verifyDisc = false;
+  unsigned cheats = 0;  // for tests
   int crashTest = 0;             // for tests: crash at this frame
   bool crashTestAbort = false;  // by abort() rather than an access violation
   int exitAfter = 0;  // frames; 0 runs until the window closes
