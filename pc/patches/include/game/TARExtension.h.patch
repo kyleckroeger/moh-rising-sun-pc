@@ -1,0 +1,49 @@
+--- a/include/game/TARExtension.h
++++ b/include/game/TARExtension.h
+@@ -4,6 +4,7 @@
+ #include "VerbosityControl.h"
+ #include "EAGLDynamicLoader.h"
+ #include <dolphin/gx/GXTexture.h>
++#include <pc/gx_data.h>
+ #include "EAShape.h"
+ static inline const EAShapeChunk &ShapeHeader(const SHAPE *shape) {
+     return *(const EAShapeChunk *)shape;
+@@ -11,7 +12,7 @@
+ static inline const void *ShapePixels(const SHAPE *shape) {
+     const char *base = (const char *)shape;
+     if (ShapeHeader(shape).flags & 0x10000000)
+-        return base + *(const int *)(base + 16);
++        return base + pc::readBE<int>(base + 16);
+     return base + 16;
+ }
+ namespace EAGL {
+@@ -45,8 +46,10 @@
+     MIPMAPMode mipmapMode;
+     float lodBias;
+     GXTexWrapMode clampU, clampV;
+-    GXTexObj texture;
+-    GXTlutObj palette;
++    // PC: Aurora's texture objects don't fit the 88 bytes that a TAR has in a model file, so they are in pc/gx_data.h's
++    // table. InitFromShape makes the entry.
++    pc::GxTexture *gx;
++    unsigned char unknown30[16];
+     unsigned char lodBiasClamp;
+     unsigned char unknown_4d[3];
+     bool usesPalette;
+@@ -90,13 +93,15 @@
+     bool SetMIPMAPLODBias(float);
+     bool SetMIPMAPMode(MIPMAPMode);
+ };
++// PC: TARs of one texture's variations are 96 bytes apart, in files and in memory.
++static_assert(((sizeof(TAR) + 31) & ~31) == 96);
+ int PrintMessage(int, const char *, ...);
+ } // namespace EAGL
+ namespace EAGLInternal {
+ extern unsigned char failed_shape[16464];
+ static inline const SHAPE *GetFailedShape() {
+     const unsigned char *base = failed_shape;
+-    return (const SHAPE *)(base + ((const int *)base)[5]);
++    return (const SHAPE *)(base + pc::readBE<int>(base + 20));
+ }
+ } // namespace EAGLInternal
+ #endif

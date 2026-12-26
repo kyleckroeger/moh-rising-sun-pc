@@ -1,0 +1,14 @@
+--- a/include/game/EAGLDraw.h
++++ b/include/game/EAGLDraw.h
+@@ -43,8 +43,9 @@
+     static int gLastIdentifier;
+     static int gLastCompBlockIdx;
+     int Optimize(int);
+-    RenderMethod* method;
+-    unsigned char* pcode;
++    // PC: a model file's record, with 32-bit pointers.
++    pc::ScriptPtr<RenderMethod> method;
++    pc::ScriptPtr<unsigned char> pcode;
+     EAGLInternal::ParameterSlot parameters[1]; // Variable-length tail.
+ };
+ 

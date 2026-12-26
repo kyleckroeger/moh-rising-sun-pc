@@ -1,0 +1,55 @@
+--- a/src/eagl/fonteagl.cpp
++++ b/src/eagl/fonteagl.cpp
+@@ -1,6 +1,7 @@
+ // AI-assisted reconstruction from GR8E69. See docs/Rendering.md.
+ #include "EAGLFont.h"
+ #include "EAGLMaterial.h"
++#include <dolphin/gx/GXVert.h>
+ #include <dolphin/gx/GXTransform.h>
+ #include <dolphin/mtx.h>
+ #include "EACore.h"
+@@ -34,19 +35,15 @@
+ GeoPrimState EAGLFont::savestate;
+ int EAGLFont::projection;
+ 
+-union FontPort {
+-    float value;
+-    unsigned int colour;
+-};
+-volatile FontPort fontFifo __attribute__((address(0xcc008000)));
++// PC: through the PC SDK's pipe.
+ 
+ static inline void GlyphVertex(float x, float y, float z, unsigned int color, float u, float v) {
+-    fontFifo.value = x;
+-    fontFifo.value = y;
+-    fontFifo.value = z;
+-    fontFifo.colour = color;
+-    fontFifo.value = u;
+-    fontFifo.value = v;
++    pcWGPipe.f32 = x;
++    pcWGPipe.f32 = y;
++    pcWGPipe.f32 = z;
++    pcWGPipe.u32 = color;
++    pcWGPipe.f32 = u;
++    pcWGPipe.f32 = v;
+ }
+ 
+ void EAGLFont::drawarray(FONT *font, FONTCHARBUF *entries, int count) {
+@@ -96,7 +93,7 @@
+             if (TexConvTable[i].shape == ShapeHeader(shape).type)
+                 break;
+         if (!data->states)
+-            data->states = (FontStates *)MEM_alloc("FONT::GCHW_FONT_STATES", 80, 0);
++            data->states = (FontStates *)MEM_alloc("FONT::GCHW_FONT_STATES", sizeof(FontStates), 0);
+         GXInitTexObj(&data->states->texture, (void *)ShapePixels(shape), ShapeHeader(shape).width,
+                      ShapeHeader(shape).height, TexConvTable[i].gx, GX_CLAMP, GX_CLAMP, GX_FALSE);
+     } else {
+@@ -108,7 +105,7 @@
+             if (CLUTConvTable[j].shape == ShapeHeader(palette).type)
+                 break;
+         if (!data->states)
+-            data->states = (FontStates *)MEM_alloc("FONT::GCHW_FONT_STATES", 80, 0);
++            data->states = (FontStates *)MEM_alloc("FONT::GCHW_FONT_STATES", sizeof(FontStates), 0);
+         GXTexObj *texture = &data->states->texture;
+         GXTlutObj *tlut = &data->states->palette;
+         GXInitTexObjCI(texture, (void *)ShapePixels(shape), ShapeHeader(shape).width,

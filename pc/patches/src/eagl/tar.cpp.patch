@@ -1,0 +1,145 @@
+--- a/src/eagl/tar.cpp
++++ b/src/eagl/tar.cpp
+@@ -165,9 +165,9 @@
+     unsigned int unknown00;
+     char code[4];
+     unsigned char unknown08[20];
+-    int wrapU, wrapV;
++    pc::BE<int> wrapU, wrapV; // PC: big-endian, as in the file
+     unsigned int unknown24;
+-    int hasClut;
++    pc::BE<int> hasClut;
+     char clutCode[4];
+     unsigned char unknown30[40];
+ };
+@@ -247,7 +247,14 @@
+     extension.InitFromShape(shape);
+ }
+ 
+-TAR::TAR(const TAR &other) { extension = other.extension; }
++TAR::TAR(const TAR &other) {
++    extension = other.extension;
++    // PC: a copy of the texture objects too.
++    if (other.extension.gx) {
++        extension.gx = pc::gxNewTexture(&extension);
++        *extension.gx = *other.extension.gx;
++    }
++}
+ 
+ TAR::~TAR() {}
+ 
+@@ -261,7 +268,7 @@
+         mode != 0)
+         mode = CM_CLAMP;
+     extension.clampU = extension.clampV = (GXTexWrapMode)mode;
+-    GXInitTexObjWrapMode(&extension.texture, extension.clampU, extension.clampV);
++    GXInitTexObjWrapMode(&extension.gx->tex, extension.clampU, extension.clampV);
+     return true;
+ }
+ 
+@@ -270,7 +277,7 @@
+     if ((size & (size - 1)) && mode != 0)
+         mode = GCCM_CLAMP;
+     clampU = (GXTexWrapMode)mode;
+-    GXInitTexObjWrapMode(&texture, clampU, clampV);
++    GXInitTexObjWrapMode(&gx->tex, clampU, clampV);
+ }
+ 
+ void TARExtension::SetClampModeV(GCClampMode mode) {
+@@ -278,7 +285,7 @@
+     if ((size & (size - 1)) && mode != 0)
+         mode = GCCM_CLAMP;
+     clampV = (GXTexWrapMode)mode;
+-    GXInitTexObjWrapMode(&texture, clampU, clampV);
++    GXInitTexObjWrapMode(&gx->tex, clampU, clampV);
+ }
+ 
+ int TARExtension::InitFromShape(const SHAPE *input) {
+@@ -290,6 +297,7 @@
+     if (numMipmaps > 1 && ((ShapeHeader(shape).width & (ShapeHeader(shape).width - 1)) ||
+                            (ShapeHeader(shape).height & (ShapeHeader(shape).height - 1))))
+         numMipmaps = 1;
++    gx = pc::gxNewTexture(this); // PC
+     usesPalette = false;
+     switch ((unsigned int)ShapeHeader(shape).type) {
+     case 16:
+@@ -337,11 +345,11 @@
+             PrintMessage(0, "EAGL::TARExtension::InitFromShape - Invalid CLUT type in shape");
+             return 0;
+         }
+-        GXInitTexObjCI(&texture, (void *)ShapePixels(shape), ShapeHeader(shape).width,
+-                       ShapeHeader(shape).height, (GXCITexFmt)format, clampU, clampV, GX_FALSE, 0);
++        GXInitTexObjCI(&gx->tex, (void *)ShapePixels(shape), ShapeHeader(shape).width,
++                       ShapeHeader(shape).height, (GXCITexFmt)format, clampU, clampV, numMipmaps > 1, 0); // PC: Aurora must know of mip levels
+     } else
+-        GXInitTexObj(&texture, (void *)ShapePixels(shape), ShapeHeader(shape).width,
+-                     ShapeHeader(shape).height, format, clampU, clampV, GX_FALSE);
++        GXInitTexObj(&gx->tex, (void *)ShapePixels(shape), ShapeHeader(shape).width,
++                     ShapeHeader(shape).height, format, clampU, clampV, numMipmaps > 1); // PC: as above
+     return 1;
+ }
+ 
+@@ -401,14 +409,14 @@
+     }
+     switch (filter) {
+     case FM_POINT:
+-        GXInitTexObjLOD(&texture, GX_NEAR, GX_NEAR, 0.0f, 0.0f, bias, lodBiasClamp, GX_FALSE, GX_ANISO_1);
++        GXInitTexObjLOD(&gx->tex, GX_NEAR, GX_NEAR, 0.0f, 0.0f, bias, lodBiasClamp, GX_FALSE, GX_ANISO_1);
+         break;
+     case FM_BILINEAR:
+-        GXInitTexObjLOD(&texture, minFilter, GX_LINEAR, 0.0f, maxLOD, bias, lodBiasClamp, GX_FALSE,
++        GXInitTexObjLOD(&gx->tex, minFilter, GX_LINEAR, 0.0f, maxLOD, bias, lodBiasClamp, GX_FALSE,
+                         GX_ANISO_1);
+         break;
+     case FM_ANISOTROPIC:
+-        GXInitTexObjLOD(&texture, minFilter, GX_LINEAR, 0.0f, maxLOD, bias, lodBiasClamp, GX_FALSE,
++        GXInitTexObjLOD(&gx->tex, minFilter, GX_LINEAR, 0.0f, maxLOD, bias, lodBiasClamp, GX_FALSE,
+                         anisotropy);
+         break;
+     }
+@@ -417,20 +425,21 @@
+ void TARExtension::Use(GXTexMapID unit, unsigned int paletteId) {
+     SetTextureLODStates();
+     if (usesPalette) {
+-        GXLoadTlut(&palette, paletteId);
+-        GXInitTexObjTlut(&texture, paletteId);
++        GXLoadTlut(&gx->tlut, paletteId);
++        GXInitTexObjTlut(&gx->tex, paletteId);
+     }
+-    GXLoadTexObj(&texture, unit);
++    GXLoadTexObj(&gx->tex, unit);
+     const SHAPE *clut = SHAPE_clut(shape);
+     if (clut && ShapeHeader(clut).type == 51) {
+-        GXTlutObj second;
++        // PC: Aurora knows a palette by its object, so the second one is kept with the texture's shape.
++        GXTlutObj &second = pc::gxNewTexture(clut)->tlut;
+         const void *pixels = ShapePixels(clut);
+         unsigned short count = ShapeHeader(clut).width;
+-        void *data = (void *)(((unsigned int)pixels + ((unsigned int)count << 1) + 31) & ~31);
++        void *data = (void *)(((GameAddr)pixels + ((unsigned int)count << 1) + 31) & ~(GameAddr)31);
+         GXInitTlutObj(&second, data, GX_TL_IA8, count);
+         GXLoadTlut(&second, ++paletteId);
+-        GXInitTexObjTlut(&texture, paletteId);
+-        GXLoadTexObj(&texture, (GXTexMapID)(unit + 1));
++        GXInitTexObjTlut(&gx->tex, paletteId);
++        GXLoadTexObj(&gx->tex, (GXTexMapID)(unit + 1));
+     }
+ }
+ 
+@@ -490,7 +499,7 @@
+         }
+         unsigned short count = ShapeHeader(clut).width;
+         void *pixels = (void *)ShapePixels(clut);
+-        GXInitTlutObj(&palette, pixels, format, count);
++        GXInitTlutObj(&gx->tlut, pixels, format, count);
+         return true;
+     }
+     return false;
+@@ -519,6 +528,7 @@
+ }
+ 
+ TARExtension::TARExtension() {
++    gx = 0; // PC
+     shape = 0;
+     numMipmaps = 0;
+     filterMode = FM_BILINEAR;

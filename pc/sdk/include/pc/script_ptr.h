@@ -70,6 +70,10 @@ public:
     return *this;
   }
   operator T*() const { return scriptPointer<T>(m_slot); }
+  template <class U>
+  explicit operator U*() const requires(__is_void(T)) {
+    return static_cast<U*>(scriptPointer<T>(m_slot));
+  }
   T* operator->() const { return *this; }
 
 private:

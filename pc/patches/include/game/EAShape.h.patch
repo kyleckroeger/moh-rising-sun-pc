@@ -1,0 +1,58 @@
+--- a/include/game/EAShape.h
++++ b/include/game/EAShape.h
+@@ -6,29 +6,32 @@
+ 
+ // A chunk begins with an 8-bit type and a signed 24-bit relative link.
+ // Only image chunks have the full 16-byte header.
++// PC: big-endian, as in the file.
+ struct EAShapeChunk {
+-    unsigned type : 8;
+-    int next : 24;
+-    short width, height;
+-    unsigned unknown;
+-    union {
+-        unsigned flags;
+-        struct {
+-            unsigned upper : 16;
+-            unsigned levels : 4;
+-            unsigned lower : 12;
+-        } detail;
+-    };
++    unsigned char type;
++    unsigned char link[3];
++    pc::BE<short> width, height;
++    pc::BE<unsigned> unknown;
++    pc::BE<unsigned> flags;
++    int Next() const { return (int)((unsigned)link[0] << 24 | link[1] << 16 | link[2] << 8) >> 8; }
++    void SetNext(int next) {
++        link[0] = (unsigned char)(next >> 16);
++        link[1] = (unsigned char)(next >> 8);
++        link[2] = (unsigned char)next;
++    }
++    int Levels() const { return flags >> 12 & 15; }
++    void SetLevels(int levels) { flags = (flags & ~0xf000u) | (levels & 15) << 12; }
+ };
++static_assert(sizeof(EAShapeChunk) == 16);
+ 
+ static inline const EAShapeChunk *NextChunk(const EAShapeChunk *chunk) {
+-    return chunk->next ? (const EAShapeChunk *)((const char *)chunk + chunk->next) : 0;
++    return chunk->Next() ? (const EAShapeChunk *)((const char *)chunk + chunk->Next()) : 0;
+ }
+ 
+ static inline const unsigned char *ChunkPixels(const EAShapeChunk *chunk) {
+     const unsigned char *base = (const unsigned char *)chunk;
+     if (chunk->flags & 0x10000000)
+-        return base + *(const int *)(base + 16);
++        return base + pc::readBE<int>(base + 16);
+     return base + 16;
+ }
+ 
+@@ -38,7 +41,7 @@
+ int SHAPE_cluttype(int depth);
+ int SHAPE_isclut(int type);
+ const SHAPE *SHAPE_clut(const SHAPE *shape);
+-const int *SHAPE_hotspots(const SHAPE *shape);
++const pc::BE<int> *SHAPE_hotspots(const SHAPE *shape);
+ const char *SHAPE_longname(const SHAPE *shape);
+ int SHAPE_size(const SHAPE *shape);
+ int sizerefpack(const unsigned char *stream, int *packedSize);

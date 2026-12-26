@@ -1,0 +1,12 @@
+--- a/src/eagl/printmessage.cpp
++++ b/src/eagl/printmessage.cpp
+@@ -11,8 +11,7 @@
+     int result = 0;
+     if (level <= gPrintVerboseness) {
+         va_list args;
+-        // The compiler saves the register state here. See src/game/font.cpp.
+-        *args = *(__va_list_tag *)__builtin_saveregs();
++        va_start(args, format); // PC
+         if (gPrintHandler)
+             result = gPrintHandler(format, args);
+         else

@@ -1,0 +1,11 @@
+--- a/include/game/EAGLRenderContext.h
++++ b/include/game/EAGLRenderContext.h
+@@ -60,7 +60,7 @@
+     RenderContextPrivate(EAGL::RenderContext *);
+     virtual ~RenderContextPrivate();
+     struct GPBreak {
+-        unsigned int pointer;
++        GameAddr pointer; // PC
+         unsigned int token;
+         void (*callback)(unsigned int);
+         void ProcessGPBreak();

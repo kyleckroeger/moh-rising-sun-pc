@@ -1,10 +1,14 @@
 // The write-gather pipe and the display-copy hook (pc/gx.h).
 
+#include <dolphin/gx/GXFifo.h>
+#include <dolphin/gx/GXPixel.h>
 #include <dolphin/mtx.h>
 #include <pc/gx.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace {
 std::atomic<PCGXCopyHook> g_copyHook;
@@ -25,6 +29,23 @@ void pcGXCopyDisp(void* dest, GXBool clear) {
 // Aurora has only the C version of this one.
 #undef PSMTXIdentity
 void PSMTXIdentity(Mtx m) { C_MTXIdentity(m); }
+
+GXBreakPtCallback GXSetBreakPtCallback(GXBreakPtCallback cb) {
+  static GXBreakPtCallback callback;
+  return std::exchange(callback, cb);
+}
+
+// Fog uses a pixel's depth; the table has how much longer the line of sight is than the depth, at every 32 pixels from
+// the centre, as 4.8 fixed point.
+void GXInitFogAdjTable(GXFogAdjTable* table, u16 width, const f32 projmtx[4][4]) {
+  const bool perspective = projmtx[3][3] == 0.0f;
+  const f32 farZ = perspective ? projmtx[2][3] / (projmtx[2][2] + 1.0f) : (1.0f + projmtx[2][3]) / projmtx[2][2];
+  const f32 sideX = perspective ? farZ / projmtx[0][0] : 1.0f / projmtx[0][0];
+  for (u32 i = 0; i < 10; ++i) {
+    const f32 x = static_cast<f32>((i + 1) * 32) * 2.0f / static_cast<f32>(width) * sideX;
+    table->r[i] = static_cast<u16>(static_cast<u32>(256.0f * std::sqrt(1.0f + x * x / (farZ * farZ))) & 0xfff);
+  }
+}
 
 void GXRedirectWriteGatherPipe(void* ptr) { g_redirect = static_cast<u8*>(ptr); }
 

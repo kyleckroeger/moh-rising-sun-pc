@@ -1,0 +1,113 @@
+--- a/include/game/EAGLModel.h
++++ b/include/game/EAGLModel.h
+@@ -8,11 +8,14 @@
+ namespace EAGL {
+ class TAR;
+ class GeoPrim;
++// PC: these records are used in place in a model file. Their pointers are 32-bit slots, filled by the loader; their
++// numbers are made host-ordered at load (ModelsToHost in model.cpp), with everything the pointers lead to except vertex
++// arrays and display lists.
+ class Variation {
+   public:
+     int count;
+     union Word {
+-        unsigned int *target;
++        pc::ScriptPtr<unsigned int> target;
+         unsigned int value;
+     } words[1]; // Variable-length pairs of destination address and value.
+ };
+@@ -20,11 +23,11 @@
+   public:
+     class Variable {
+       public:
+-        const char *name;
++        pc::ScriptPtr<const char> name;
+         unsigned short unknown04;
+         unsigned short flags;
+         unsigned int unknown08;
+-        void *data;
++        pc::ScriptPtr<void> data;
+         bool IsModifiable() const;
+     };
+     class VariableTable {
+@@ -39,7 +42,7 @@
+             Iterator operator-(int n) const { return Iterator(variable - n); }
+             Iterator operator+(int n) const { return Iterator(variable + n); }
+         };
+-        Variable *variables;
++        pc::ScriptPtr<Variable> variables;
+         int count;
+         Iterator begin() const { return Iterator(variables); }
+         Iterator end() const { return Iterator(variables + count); }
+@@ -54,20 +57,22 @@
+     COORD3 boundCenter; // +0x8c
+     float boundRadius;  // +0x98
+     int groupCount;
+-    const char **groupNames;  // +0xa0, indexed by the character mesh constructor
+-    Model *inherited, *independent, *relative, *next;
++    pc::ScriptPtr<pc::ScriptPtr<const char> > groupNames;  // +0xa0, indexed by the character mesh constructor
++    pc::ScriptPtr<Model> inherited, independent, relative, next;
+     unsigned int unknownb4[2];
+-    int *shapeDirectory; // +0xbc
++    pc::ScriptPtr<int> shapeDirectory; // +0xbc
+     int variation;
+     struct Group {
+         unsigned short unknown, visible;
+-    } *groups;
++    };
++    pc::ScriptPtr<Group> groups;
+     int enabled;
+     union DrawWord {
+         int count;
+-        GeoPrim *primitive;
+-    } *commands;
+-    Variation *patches;
++        pc::ScriptPtr<GeoPrim> primitive;
++    };
++    pc::ScriptPtr<DrawWord> commands;
++    pc::ScriptPtr<Variation> patches;
+     unsigned int unknownd4[2];
+     unsigned int lastFrame;
+ 
+@@ -76,9 +81,9 @@
+       public:
+         class TAR_iterator {
+           public:
+-            TAR_iterator(char **, int, int, int, EAGLInternal::BitField *);
++            TAR_iterator(pc::ScriptPtr<char> *, int, int, int, EAGLInternal::BitField *);
+             TAR &operator*() const;
+-            char **items;
++            pc::ScriptPtr<char> *items;
+             int index, count, stride;
+             EAGLInternal::BitField *mask;
+             TAR *current() const;
+@@ -105,14 +110,14 @@
+     struct TARList {
+         const char *name;
+         int count, stride;
+-        char **items;
++        pc::ScriptPtr<char> *items;
+         EAGLInternal::BitField *mask;
+         TARList() : name(0), count(0), stride(0), items(0), mask(0) {}
+         TARList(int *entry, int offset) {
+-            name = (const char *)entry[0];
++            name = pc::scriptPointer<const char>(entry[0]);
+             count = entry[1];
+             stride = offset;
+-            items = (char **)(entry + 2);
++            items = (pc::ScriptPtr<char> *)(entry + 2);
+             mask = (EAGLInternal::BitField *)(items + count);
+         }
+         ModelShape::TAR_iterator begin() const {
+@@ -139,8 +144,10 @@
+     static VerbosityControl sVerbosityControl;
+ };
+ 
++static_assert(sizeof(Model) == 0xe0 && sizeof(Model::Variable) == 16 && sizeof(Model::DrawWord) == 4);
++
+ // Defined after TARList, whose members therefore call them out of line.
+-inline Model::ModelShape::TAR_iterator::TAR_iterator(char **base, int first, int total, int offset,
++inline Model::ModelShape::TAR_iterator::TAR_iterator(pc::ScriptPtr<char> *base, int first, int total, int offset,
+                                                      EAGLInternal::BitField *bits)
+     : items(base), index(first), count(total), stride(offset), mask(bits) {}
+ 

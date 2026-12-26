@@ -1,0 +1,11 @@
+--- a/src/eagl/Particle.cpp
++++ b/src/eagl/Particle.cpp
+@@ -117,7 +117,7 @@
+     CompBlock000Particle(data, staticdata);
+     if (data.variationCode) {
+         while (data.variationCode[0]==2) {
+-            data.parameters[data.variationCode[1]].value = (char*)data.parameters[data.variationCode[1]].value - *(int*)(data.variationCode+2)*CurrentVariation;
++            data.parameters[data.variationCode[1]].value = (char*)data.parameters[data.variationCode[1]].value - pc::readBE<int>(data.variationCode+2)*CurrentVariation;
+             data.variationCode+=6;
+         }
+     }

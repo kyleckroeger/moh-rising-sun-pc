@@ -19,6 +19,8 @@ std::vector<Array> g_arrays;
 const void* g_list;
 u32 g_listSize;
 int g_destroyed;
+f32 g_position[10][3][4], g_normal[10][3][4];
+int g_loads;
 }  // namespace
 
 extern "C" {
@@ -27,6 +29,11 @@ void GXDestroyTlutObj(GXTlutObj*) {}
 void GXSetArray(GXAttr attr, const void* data, u32 size, u8 stride, bool le) {
   g_arrays.push_back({attr, data, size, stride, le});
 }
+void GXLoadPosMtxImm(const void* m, u32 id) {
+  std::memcpy(g_position[id / 3], m, 48);
+  ++g_loads;
+}
+void GXLoadNrmMtxImm(const void* m, u32 id) { std::memcpy(g_normal[id / 3], m, 48); }
 void GXCallDisplayList(const void* list, u32 size) {
   g_list = list;
   g_listSize = size;
@@ -88,4 +95,45 @@ TEST(gfx, objects_stay_where_they_are) {
   float values[2];
   std::memcpy(values, words, 8);
   CHECK(values[0] == 1.0f && values[1] == -2.0f);
+}
+
+extern "C" void SkinGeneratePosAndNormalMatrices(void* records, unsigned int count, void* palette, void* transform);
+
+// A point moved by the loaded matrix must be the weighted mean of the point moved by each bone, then by the view.
+TEST(gfx, skin_matrices_blend_bones) {
+  f32 bones[3][4][4] = {{{0, -1, 0, 5}, {1, 0, 0, 6}, {0, 0, 1, 7}, {0, 0, 0, 1}},
+                        {{1, 0, 0, -2}, {0, 0, -1, 3}, {0, 1, 0, 4}, {0, 0, 0, 1}},
+                        {{2, 0, 0, 1}, {0, 2, 0, 1}, {0, 0, 2, 1}, {0, 0, 0, 1}}};
+  f32 view[4][4] = {{0, 0, 1, 0}, {0, 1, 0, 0}, {-1, 0, 0, 0}, {10, 20, 30, 1}};
+  // A weight's low byte is its bone's number.
+  const auto weigh = [](f32 weight, u32 bone) {
+    u32 word;
+    std::memcpy(&word, &weight, 4);
+    word = (word & ~0xffu) | bone;
+    std::memcpy(&weight, &word, 4);
+    return weight;
+  };
+  f32 records[2][4] = {{weigh(0.5f, 2), weigh(0.25f, 0), weigh(0.25f, 1), 0}, {weigh(1.0f, 1), 0, 0, 0}};
+  g_loads = 0;
+  SkinGeneratePosAndNormalMatrices(records, 2, bones, view);
+  CHECK(g_loads == 2);
+
+  const f32 point[4] = {1.5f, -2.0f, 3.0f, 1};
+  for (int record = 0; record < 2; ++record) {
+    f64 moved[4] = {};
+    const f64 weights[2][3] = {{0.25, 0.25, 0.5}, {0, 1, 0}};
+    for (int bone = 0; bone < 3; ++bone)
+      for (int row = 0; row < 4; ++row)
+        for (int i = 0; i < 4; ++i)
+          moved[row] += weights[record][bone] * bones[bone][row][i] * point[i];
+    for (int row = 0; row < 3; ++row) {
+      f64 expected = 0, got = 0;
+      for (int i = 0; i < 4; ++i) {
+        expected += moved[i] * view[i][row];
+        got += static_cast<f64>(g_position[record][row][i]) * point[i];
+      }
+      CHECK(got - expected < 1e-3 && expected - got < 1e-3);
+      CHECK(std::memcmp(g_position[record][row], g_normal[record][row], 12) == 0);
+    }
+  }
 }

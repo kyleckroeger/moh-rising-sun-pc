@@ -1,0 +1,15 @@
+--- a/include/game/EAGLFrameCycles.h
++++ b/include/game/EAGLFrameCycles.h
+@@ -3,10 +3,10 @@
+ #define GAME_EAGL_FRAME_CYCLES_H
+ // GR8E69 samples the low half of the PowerPC time base and converts ticks
+ // to CPU cycles. The unsigned product and elapsed differences wrap at 32 bits.
++#include <dolphin/os.h>
+ namespace EAGLInternal {
+ inline unsigned int FrameCycles() {
+-    unsigned int ticks;
+-    __asm__ volatile ("mftb %0" : "=r"(ticks));
++    unsigned int ticks = OSGetTick(); // PC
+     return ticks * 12u;
+ }
+ }

@@ -1,0 +1,32 @@
+--- a/src/eagl/rendermethod.cpp
++++ b/src/eagl/rendermethod.cpp
+@@ -10,6 +10,7 @@
+ unsigned int RenderMethod::gUnknown[9] = {0};
+ unsigned char *RenderMethod::gVertexArrays[26] = {0};
+ unsigned char RenderMethod::gVertexStrides[26] = {0};
++unsigned int RenderMethod::gVertexArraySizes[26]; // PC
+ }
+ 
+ namespace EAGLInternal {
+@@ -91,7 +92,10 @@
+ inline void RenderMethod::IncrementArray(GXAttr attr, int count) {
+     unsigned char stride = gVertexStrides[attr];
+     gVertexArrays[attr] += stride * count;
+-    GXSetArray(attr, gVertexArrays[attr], stride);
++    // PC: with the size left and the byte order.
++    unsigned int &size = gVertexArraySizes[attr], used = stride * count;
++    size = size > used ? size - used : 0;
++    GXSetArray(attr, gVertexArrays[attr], size, stride, EAGLInternal::ArraysAreHostOrder());
+ }
+ 
+ void RenderMethod::IncrementArrays(int count) {
+@@ -114,7 +118,8 @@
+ }
+ 
+ void RenderMethod::SetArray(GXAttr attr, void *ptr, unsigned char stride) {
+-    GXSetArray(attr, ptr, stride);
++    gVertexArraySizes[attr] = EAGLInternal::ArrayElementCount(ptr) * stride; // PC
++    GXSetArray(attr, ptr, gVertexArraySizes[attr], stride, EAGLInternal::ArraysAreHostOrder());
+     gVertexArrays[attr] = (unsigned char *)ptr;
+     gVertexStrides[attr] = stride;
+ }

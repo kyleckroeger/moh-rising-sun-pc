@@ -1,0 +1,105 @@
+--- a/src/eagl/rendercontext.cpp
++++ b/src/eagl/rendercontext.cpp
+@@ -31,21 +31,16 @@
+ typedef RenderContextExtension Extension;
+ 
+ // The write-gather pipe, seen through its float, double, word and byte ports.
+-union BlurPort {
+-    float value;
+-    unsigned int colour;
+-};
+-volatile BlurPort blurFifo __attribute__((address(0xcc008000)));
+-volatile double gatherPipeDouble __attribute__((address(0xcc008000)));
+-volatile unsigned char gatherPipeByte __attribute__((address(0xcc008000)));
++// PC: through the PC SDK's pipe. Uploads (StuffData) are plain copies.
++static char *stuffTarget;
+ 
+ static inline void BlurVertex(float x, float y, unsigned int colour, float u, float v) {
+-    blurFifo.value = x;
+-    blurFifo.value = y;
+-    blurFifo.value = 0.0f;
+-    blurFifo.colour = colour;
+-    blurFifo.value = u;
+-    blurFifo.value = v;
++    pcWGPipe.f32 = x;
++    pcWGPipe.f32 = y;
++    pcWGPipe.f32 = 0.0f;
++    pcWGPipe.u32 = colour;
++    pcWGPipe.f32 = u;
++    pcWGPipe.f32 = v;
+ }
+ 
+ int RenderContextPrivate::gBeginEndNestLevel = 0;
+@@ -202,13 +197,20 @@
+     RenderContextPrivate::gEndFrameProcessed = 0;
+     RenderContextPrivate::gWaitingForEndFrameToken = 1;
+     GXSetDrawSync(0x8000);
+-    RenderContextPrivate::SetGPBreakPoint(0, RenderContextPrivate::BreakPtCallback);
+     // Stand-in for a check that was compiled out. Its text is in the pool, right before this function's constant; the
+     // condition is lost.
+     if (0)
+         PrintMessage(0, "ASSERT - external frame buffer address is out of bounds\n");
+     GXCopyDisp(privateMembers.externalFrameBuffer, RenderContextExtension::gDoScreenClear);
+     GXFlush();
++    // PC: there is no FIFO to put a break point in. The frame counts as drawn once it is sent, and the next retrace
++    // ends it, as on the GameCube when the GPU keeps up.
++    {
++        int level = OSDisableInterrupts();
++        RenderContextPrivate::ReceiveToken(0x8000);
++        RenderContextPrivate::BreakPtCallback(0);
++        OSRestoreInterrupts(level);
++    }
+     RenderContextExtension::gCurrentVolatileBuffer ^= 1;
+     GCBuffer *buffer = (GCBuffer *)RenderContextExtension::GetCurrentVolatileBuffer();
+     int size = buffer->current - buffer->start;
+@@ -344,7 +346,7 @@
+     token = t;
+     callback = c;
+     int level = OSDisableInterrupts();
+-    pointer = (unsigned int)writePointer;
++    pointer = (GameAddr)writePointer;
+     if (!gBreakSet) {
+         gBreakSet = true;
+         GXEnableBreakPt(writePointer);
+@@ -546,38 +548,16 @@
+     if (gDataStuffing)
+         StopDataStuffing();
+     gDataStuffing = true;
+-    GXRedirectWriteGatherPipe(buffer);
++    stuffTarget = (char *)buffer; // PC
+ }
+ 
+ // Copies the buffer into the write-gather pipe, in 32-byte blocks, then doubles, then bytes.
+ void RenderContextExtension::StuffData(const void *data, unsigned int size) {
+-    const double *src = (const double *)data;
+-    while (size >= 32) {
+-        double a = src[0], b = src[1], c = src[2], d = src[3];
+-        size -= 32;
+-        src += 4;
+-        gatherPipeDouble = a;
+-        gatherPipeDouble = b;
+-        gatherPipeDouble = c;
+-        gatherPipeDouble = d;
+-    }
+-    while (size >= 8) {
+-        double a = *src;
+-        size -= 8;
+-        src++;
+-        gatherPipeDouble = a;
+-    }
+-    if (size) {
+-        const unsigned char *bytes = (const unsigned char *)src;
+-        do {
+-            gatherPipeByte = *bytes;
+-            bytes++;
+-        } while (--size);
+-    }
++    memcpy(stuffTarget, data, size); // PC
++    stuffTarget += size;
+ }
+ 
+ void RenderContextExtension::StopDataStuffing() {
+-    GXRestoreWriteGatherPipe();
+     gDataStuffing = false;
+ }
+ 

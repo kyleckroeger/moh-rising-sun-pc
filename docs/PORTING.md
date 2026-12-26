@@ -35,7 +35,10 @@ The GameCube is big-endian, Windows little-endian.
 - **EAGL objects** (models in `.cpt` and mesh files, animation banks) are ELF files with little-endian headers, symbols
   and relocations, which the original swaps on load. On PC those swaps are left out. Every relocated word is a
   little-endian 32-bit address: declare it `pc::ScriptPtr<T>`. The loader fills it with `pc::scriptSlot`, as a target may
-  be a render method or matrix in the program. The other words of these objects are big-endian: `pc::BE<T>`.
+  be a render method or matrix in the program. Everything reached from a `Model` (its record, groups, variables and
+  their data, primitives and parameters) is made host-ordered once, before constructors run (`ModelsToHost` in
+  `src/eagl/model.cpp`), except vertex arrays and display lists: use plain types. The other objects' words (`BBOX`,
+  `Bone`, `Skeleton`, animation banks) stay big-endian: `pc::BE<T>`.
 - **Everything else on the disc** is big-endian unless shown otherwise: `pc::BE<T>` in structs that mirror a file,
   `pc::readBE<T>(p)` for loose reads.
 - A struct may hold these types only if it really mirrors file bytes. If the same type is also built in memory, that
@@ -44,7 +47,8 @@ The GameCube is big-endian, Windows little-endian.
 ## The rest
 
 - Containers are the host library's (`_STL` is `std`); don't rely on their node layout or on sizes of 12 bytes.
-- GX register and pipe writes (`0xCC008000`, `GXWGFifo`) go through `pcWGPipe`.
+- GX register and pipe writes (`0xCC008000`, `GXWGFifo`) go through `pcWGPipe`. The compiler ignores
+  `__attribute__((address(...)))`, so such a variable compiles and does nothing: search for it.
 - Inline assembly and paired singles become C++ that computes the same values, in the same order.
 - Where Aurora's or `pc/sdk`'s headers lack an SDK function, declare it once in a `pc/sdk` header, not in a patch.
 - `va_list` tricks of the old compiler (`__va_list_tag`) become `<stdarg.h>`.

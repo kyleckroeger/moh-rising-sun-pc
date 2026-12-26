@@ -1,0 +1,12 @@
+--- a/include/game/EAGLPointLighting.h
++++ b/include/game/EAGLPointLighting.h
+@@ -9,7 +9,8 @@
+ // ProDG 3.8.1 has no store intrinsic that exposes the destination. A C++
+ // floating-to-integer cast also lacks the hardware's saturation behavior.
+ static inline void StoreColorChannel(float value, unsigned char *dst) {
+-    __asm__ volatile ("psq_st %0,0(%1),1,2" : : "f"(value), "b"(dst) : "memory");
++    // PC: what the store does: saturate and drop the fraction (NaN is not positive).
++    *dst = value > 0.0f ? (value < 255.0f ? (unsigned char)value : 255) : 0;
+ }
+ 
+ struct PointLight {

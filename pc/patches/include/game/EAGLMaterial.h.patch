@@ -1,6 +1,37 @@
 --- a/include/game/EAGLMaterial.h
 +++ b/include/game/EAGLMaterial.h
-@@ -152,12 +152,11 @@
+@@ -65,6 +65,7 @@
+     static void IncrementArray(GXAttr, int);
+     static void IncrementArrays(int);
+     static void SetArray(GXAttr,void*,unsigned char);
++    static unsigned int gVertexArraySizes[26]; // PC: Aurora needs an array's size
+     // Stand-ins, see rendermethod.cpp.
+     static void InsertUserDraw();
+     static void SetVolatileBufferSize();
+@@ -88,7 +89,7 @@
+ extern EAGL::RenderMethod *gpRenderMethodList;
+ struct ParameterSlot {
+     unsigned int elementCount;
+-    void* value;
++    pc::ScriptPtr<void> value; // PC: 32 bits, as in a model file
+ };
+ // Descriptive storage fields. Twenty Render callers reserve 192 bytes for this
+ // record; ProcessPCode initializes the remaining execution state. Unknown words
+@@ -143,21 +144,24 @@
+ namespace EAGLInternal {
+ extern int CurrentVariation;
+ void ProcessPCode(PCodeData&,EAGL::GeoPrim*,int);
++// PC: for the primitive ProcessPCode read last: the elements at a vertex array's address, and whether its arrays were
++// made by the program (host byte order) rather than loaded.
++unsigned int ArrayElementCount(const void*);
++bool ArraysAreHostOrder();
+ }
+ extern unsigned char* gpDisplayList;
+ extern int gDisplayListSize;
+ static inline EAGL::RenderContextExtensionBase* ContextExtension(EAGL::RenderContext* context) {
+-    return (EAGL::RenderContextExtensionBase*)((unsigned char*)context+0x10);
++    return &context->extensionData; // PC: was the member's offset, 0x10
+ }
  // GX hardware FIFO aliases for its byte, halfword and word ports.
  union FifoPort { unsigned char byte; unsigned short half; unsigned int word; };
  // Native SN hardware-address declaration; allocates no executable RAM.

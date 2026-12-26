@@ -1,0 +1,123 @@
+--- a/src/eagl_loading/dlopen.cpp
++++ b/src/eagl_loading/dlopen.cpp
+@@ -63,10 +63,12 @@
+     nDestructors = N;
+ }
+ 
+-static inline unsigned short Swap16(unsigned short v) { return (v << 8) | (v >> 8); }
+-static inline unsigned Swap32(unsigned v) {
+-    return Swap16(v >> 16) | (unsigned)Swap16(v & 65535) << 16;
+-}
++// PC: the files' ELF structures and relocated words are little-endian, the host's order.
++static inline unsigned short Swap16(unsigned short v) { return v; }
++static inline unsigned Swap32(unsigned v) { return v; }
++
++// PC: section addresses, symbol values and relocated words are 32-bit slots (pc/script_ptr.h): offsets in game memory,
++// where the files are, or handles for the program's own objects. The files only have zero addends for the latter.
+ 
+ // Inferred: the entry's initialization in one step, from values already read.
+ static inline void InitEntry(RuntimeAllocDestructorEntry *entry, RuntimeAllocDestructor destroy, void *data, int auxData) {
+@@ -118,7 +120,7 @@
+                         void *address = dlsym(other, h->strtab + s->st_name);
+                         if (address) {
+                             s->st_shndx = 1;
+-                            s->st_value = (unsigned)address - sections[s->st_shndx].sh_offset;
++                            s->st_value = (unsigned)pc::scriptSlot(address) - sections[s->st_shndx].sh_offset;
+                             s->st_other = 2;
+                             goto retry;
+                         }
+@@ -128,7 +130,7 @@
+                         void *address = h->pSearchFunction(h->strtab + s->st_name, found);
+                         if (found) {
+                             s->st_shndx = 1;
+-                            s->st_value = (unsigned)address - sections[s->st_shndx].sh_offset;
++                            s->st_value = (unsigned)pc::scriptSlot(address) - sections[s->st_shndx].sh_offset;
+                             s->st_other = 3;
+                             goto retry;
+                         }
+@@ -137,7 +139,7 @@
+                     void *address = gSymbolPool.Search(h->strtab + s->st_name, registered);
+                     if (registered) {
+                         s->st_shndx = 1;
+-                        s->st_value = (unsigned)address - sections[s->st_shndx].sh_offset;
++                        s->st_value = (unsigned)pc::scriptSlot(address) - sections[s->st_shndx].sh_offset;
+                         s->st_other = 4;
+                         goto retry;
+                     }
+@@ -165,7 +167,7 @@
+                                 RuntimeAllocDestructors = entry;
+                             }
+                             s->st_shndx = 1;
+-                            s->st_value = (unsigned)symbol.data - sections[s->st_shndx].sh_offset;
++                            s->st_value = (unsigned)pc::scriptSlot(symbol.data) - sections[s->st_shndx].sh_offset;
+                             s->st_other = 5;
+                             goto retry;
+                         }
+@@ -214,7 +216,7 @@
+                 break;
+             case 4:
+                 value += (*word & 0x03ffffff) << 2;
+-                if (((unsigned)(word + 1) & 0xfc000000) != (value & 0xfc000000))
++                if ((pc::stableAddr32(word + 1) & 0xfc000000) != (value & 0xfc000000))
+                     PrintMessage(0, "dlopen: Result of patching jmp instruction is outside of range of possible jump. "
+                                     "(%x vs. %x) Aborting.\n", word + 1, value);
+                 *word = (*word & 0xfc000000) | ((value >> 2) & 0x03ffffff);
+@@ -260,6 +262,7 @@
+                         "    - There is a problem with the ELF file.\n");
+         PrintMessage(0, "------------------------------------\n\n");
+     }
++    EAGLInternal::ModelsToHost(this); // PC
+     RunConstructors();
+     mIsResolved = true;
+ }
+@@ -432,7 +435,6 @@
+     const char *text = name;
+     ELF32_Sym *s = h->symtab;
+     unsigned int bin = 0;
+-    unsigned int table = (unsigned int)h->hash;
+     // Same ELF hash as elfhash(), kept next to the four-byte bucket lookup.
+     while (*text) {
+         bin = bin * 16 + *text;
+@@ -443,7 +445,7 @@
+         bin &= ~bits;
+     }
+     bin &= 255;
+-    unsigned int i = *(unsigned int *)(table + (bin << 2));
++    unsigned int i = h->hash[bin];
+     while (i != (unsigned int)-1) {
+         if (i > h->symbols_num) {
+             PrintMessage(
+@@ -459,10 +461,10 @@
+             if (strcmp(name, symbolName) == 0 && strcmp(type, symbolType) == 0) {
+                 int section = s[i].st_shndx;
+                 if (s[i].st_other == 1) {
+-                    result = (void *)s[i].st_value;
++                    result = pc::scriptPointer<void>(s[i].st_value);
+                     return true;
+                 } else if (section > 0 && section < h->e->e_shnum) {
+-                    result = (void *)(h->sections[section].sh_offset + s[i].st_value);
++                    result = pc::scriptPointer<void>(h->sections[section].sh_offset + s[i].st_value);
+                     return true;
+                 }
+             }
+@@ -504,9 +506,9 @@
+ 
+     int iIndex = s[i].st_shndx;
+     if (s[i].st_other == 1) {
+-        r.data = reinterpret_cast<void *>(s[i].st_value);
++        r.data = pc::scriptPointer<void>(s[i].st_value);
+     } else if (iIndex > 0 && iIndex < h->e->e_shnum) {
+-        r.data = reinterpret_cast<void *>(h->sections[iIndex].sh_offset + s[i].st_value);
++        r.data = pc::scriptPointer<void>(h->sections[iIndex].sh_offset + s[i].st_value);
+     }
+ 
+     return r;
+@@ -526,7 +528,7 @@
+         if (h->isOriginal[j] && strcmp(name, &h->strtab[s[j].st_name]) == 0) {
+             int iIndex = s[j].st_shndx;
+             if (iIndex > 0 && iIndex < h->e->e_shnum) {
+-                return reinterpret_cast<void *>(h->sections[iIndex].sh_offset + s[j].st_value);
++                return pc::scriptPointer<void>(h->sections[iIndex].sh_offset + s[j].st_value);
+             }
+         }
+         j = h->chain[j];

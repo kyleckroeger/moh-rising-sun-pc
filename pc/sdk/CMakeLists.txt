@@ -18,6 +18,7 @@ add_library(pc_sdk STATIC
   os/game_types.cpp
   gx/gx.cpp
   gx/gx_data.cpp
+  gx/skin.cpp
   os/script_ptr.cpp
   msl/math.cpp
 )
@@ -64,7 +65,7 @@ if (PC_BUILD_TESTS)
     lockstep.a_loop_that_never_waits_still_sees_time_move
     lockstep.alarms_and_retraces_interleave_by_game_time lockstep.sound_frames_every_160_ai_samples_of_game_time
     lockstep.uneven_host_work_changes_nothing dvd.lockstep_read_is_done_on_return
-    gfx.mesh_list_sizes_come_from_its_indices gfx.mesh_list_with_8_bit_indices gfx.objects_stay_where_they_are
+    gfx.mesh_list_sizes_come_from_its_indices gfx.mesh_list_with_8_bit_indices gfx.skin_matrices_blend_bones gfx.objects_stay_where_they_are
     blend.decompose_gives_back_translation_rotation_and_scale blend.decompose_takes_a_mirror_on_the_first_axis
     blend.decompose_refuses_shear_and_degenerate_matrices blend.slerp_halfway_and_the_short_way_round
     blend.alpha_0_and_1_give_back_the_two_matrices blend.alpha_comes_from_time_and_stays_between_0_and_1

@@ -1,0 +1,50 @@
+--- a/src/eagl/viewport.cpp
++++ b/src/eagl/viewport.cpp
+@@ -235,16 +235,12 @@
+     privateData.EnactFogSettings();
+ }
+ 
+-union ClearPort {
+-    float position;
+-    unsigned int colour;
+-};
+-volatile ClearPort clearFifo __attribute__((address(0xcc008000)));
++// PC: through the PC SDK's pipe.
+ 
+ static inline void ClearPosition(float x, float y) {
+-    clearFifo.position = x;
+-    clearFifo.position = y;
+-    clearFifo.position = 0.9999999f;
++    pcWGPipe.f32 = x;
++    pcWGPipe.f32 = y;
++    pcWGPipe.f32 = 0.9999999f;
+ }
+ 
+ void ViewPort::ClearViewPort(ClearFlags flags) {
+@@ -283,13 +279,13 @@
+ 
+     GXBegin(GX_QUADS, GX_VTXFMT5, 4);
+     ClearPosition(privateData.x, privateData.y);
+-    clearFifo.colour = privateData.backgroundColour.packed;
++    pcWGPipe.u32 = privateData.backgroundColour.packed;
+     ClearPosition(privateData.x + privateData.width, privateData.y);
+-    clearFifo.colour = privateData.backgroundColour.packed;
++    pcWGPipe.u32 = privateData.backgroundColour.packed;
+     ClearPosition(privateData.x + privateData.width, privateData.y + privateData.height);
+-    clearFifo.colour = privateData.backgroundColour.packed;
++    pcWGPipe.u32 = privateData.backgroundColour.packed;
+     ClearPosition(privateData.x, privateData.y + privateData.height);
+-    clearFifo.colour = privateData.backgroundColour.packed;
++    pcWGPipe.u32 = privateData.backgroundColour.packed;
+     GXEnd();
+ 
+     GXSetColorUpdate(GX_TRUE);
+@@ -309,7 +305,7 @@
+     privateData.context->privateData->SetCurrentViewPort(0);
+     ViewPort *view = previous;
+     privateData.active = 0;
+-    if ((unsigned int)view > 1)
++    if ((GameAddr)view > 1)
+         view->BeginView();
+     previous = 0;
+ }

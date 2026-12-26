@@ -1,0 +1,11 @@
+--- a/src/eagl/singledraw.cpp
++++ b/src/eagl/singledraw.cpp
+@@ -118,7 +118,7 @@
+ bool DrawArray::SetVar(int index, void *value, int stride, int length) {
+     bool result = false;
+     if (index != -1) {
+-        if ((unsigned int)value & 3)
++        if ((GameAddr)value & 3)
+             PrintMessage(0, "DrawArray: User Var: %s is not aligned to %d-byte boundary!\n",
+                          geoPrim->method->fieldNames[index], 4);
+         variables[index].value = value;

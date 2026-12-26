@@ -1,0 +1,11 @@
+--- a/include/game/EAGLGeoPrimState.h
++++ b/include/game/EAGLGeoPrimState.h
+@@ -25,7 +25,7 @@
+ // The original channel representation and member name are unknown.
+ class Colour {
+   public:
+-    unsigned int packed;
++    pc::BE<unsigned int> packed; // PC: GX reads vertex colours as the bytes R, G, B, A
+     Colour() {}
+     Colour(unsigned int c) : packed(c) {}
+     Colour(unsigned char r, unsigned char g, unsigned char b, unsigned char a) : packed(r << 24 | g << 16 | b << 8 | a) {}

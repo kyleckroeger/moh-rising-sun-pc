@@ -1,0 +1,181 @@
+--- a/src/eagl/model.cpp
++++ b/src/eagl/model.cpp
+@@ -5,6 +5,8 @@
+ #include "EAGLModelShapes.h"
+ #include "ShapeFile.h"
+ #include <string.h>
++#include <stddef.h>
++#include <stdlib.h>
+ 
+ using namespace EAGL;
+ using namespace EAGLInternal;
+@@ -24,16 +26,16 @@
+ 
+ namespace EAGL {
+ static inline const SHAPE *FindShape(const char *file, const char *wanted) {
+-    int count = ((const int *)file)[2];
++    int count = ((const ShapeFile *)file)->count; // PC
+     for (int i = 0; i < count; ++i) {
+-        const SHAPE *shape = (const SHAPE *)(file + ((const int *)file)[5 + i * 2]);
++        const SHAPE *shape = ((ShapeFile *)file)->Shape(i) /* PC */;
+         char shortName[5];
+         char *name = const_cast<char *>(SHAPE_longname(shape));
+         if (!name || strlen(name) > 4) {
+             SHAPE_name(file, i, shortName);
+             // The original scans the last four bytes backwards using unsigned addresses.
+-            unsigned int end = (unsigned int)(shortName + 3);
+-            while (end >= (unsigned int)shortName && *(char *)end == ' ') {
++            GameAddr end = (GameAddr)(shortName + 3); // PC
++            while (end >= (GameAddr)shortName && *(char *)end == ' ') {
+                 *(char *)end-- = 0;
+             }
+             name = shortName;
+@@ -46,13 +48,13 @@
+     return 0;
+ }
+ 
+-static inline TAR *Current(const Model::ModelShape::TAR_iterator &tar, char **const &items) {
++static inline TAR *Current(const Model::ModelShape::TAR_iterator &tar, pc::ScriptPtr<char> *const &items) {
+     int offset = tar.mask->GetBit(tar.index) ? tar.stride : 0;
+     return reinterpret_cast<TAR *>(items[tar.index] + offset);
+ }
+ 
+ static inline bool NotAtEnd(const Model::ModelShape::TAR_iterator &tar,
+-                            const Model::ModelShape::TAR_iterator &other, char **const &items) {
++                            const Model::ModelShape::TAR_iterator &other, pc::ScriptPtr<char> *const &items) {
+     TAR *left = tar.index >= tar.count ? (TAR *)tar.items : Current(tar, items);
+     return left != other.current();
+ }
+@@ -71,7 +73,7 @@
+         }
+         ModelShape::TAR_iterator tar = (*it).begin();
+         // The item table is read through the same iterator slot after each variation test.
+-        char **const &items = tar.items;
++        pc::ScriptPtr<char> *const &items = tar.items;
+         for (; NotAtEnd(tar, (*it).end(), items); Next(tar)) {
+             TAR *target = Current(tar, items);
+             if (match) {
+@@ -110,6 +112,114 @@
+ }
+ }
+ 
++// PC: the numbers of a file's models are big-endian. The game both reads and writes them, and the render methods get
++// the same records from the program too, so they are made host-ordered here, once, in place, before the constructors
++// run. Vertex arrays and display lists stay as they are: GX reads them.
++namespace {
++class ModelWords {
++  public:
++    ModelWords(char *data, unsigned int size)
++        : base(data), bytes(size), done((unsigned char *)calloc(size / 8 + 1, 1)) {}
++    ~ModelWords() { free(done); }
++    bool Holds(const void *p) const { return (GameAddr)p - (GameAddr)base < bytes; }
++    // Records may share data, so each word is swapped once.
++    void Words(void *p, int count) {
++        for (unsigned int *word = (unsigned int *)p; count > 0; ++word, --count)
++            if (First(word))
++                *word = __builtin_bswap32(*word);
++    }
++    void Halves(void *p, int count) {
++        for (unsigned short *half = (unsigned short *)p; count > 0; ++half, --count)
++            if (First(half))
++                *half = __builtin_bswap16(*half);
++    }
++
++  private:
++    bool First(void *p) {
++        if (!Holds(p))
++            return false;
++        unsigned int at = (unsigned int)((char *)p - base);
++        if (done[at >> 3] >> (at & 7) & 1)
++            return false;
++        done[at >> 3] |= 1 << (at & 7);
++        return true;
++    }
++    char *base;
++    unsigned int bytes;
++    unsigned char *done;
++};
++
++static bool EndsWith(const char *text, const char *end) {
++    int length = strlen(text), tail = strlen(end);
++    return length >= tail && !strcmp(text + length - tail, end);
++}
++
++static void PrimitiveToHost(ModelWords &words, GeoPrim *primitive) {
++    RenderMethod *method = primitive->method;
++    if (!method)
++        return; // Unresolved, which the loader reports.
++    for (int i = 0; method->fieldNames[i]; ++i) {
++        ParameterSlot &slot = primitive->parameters[i];
++        words.Words(&slot.elementCount, 1);
++        const char *name = method->fieldNames[i];
++        // GX reads these arrays; textures and states are objects.
++        if (!strcmp(name, "Coordinates") || !strcmp(name, "Colours") || !strcmp(name, "Normals") ||
++            !strncmp(name, "UV", 2) || !strcmp(name, "State") || strstr(name, "Texture"))
++            continue;
++        int bytes = slot.elementCount * method->fieldSizes[i];
++        if (EndsWith(name, "ComputationIndex"))
++            words.Halves(slot.value, bytes / 2);
++        else
++            words.Words(slot.value, bytes / 4);
++    }
++}
++
++static void ModelToHost(ModelWords &words, Model *model) {
++    words.Words(&model->variableTable.count, 1);
++    words.Words(&model->unknown08, (offsetof(Model, groupNames) - offsetof(Model, unknown08)) / 4);
++    words.Words(&model->variation, 1);
++    words.Words(&model->enabled, 1);
++    words.Words(model->unknownd4, 3);
++    Model::Variable *variables = model->variableTable.variables;
++    for (int i = 0; i < model->variableTable.count; ++i) {
++        words.Halves(&variables[i].unknown04, 2);
++        words.Words(&variables[i].unknown08, 1);
++    }
++    if (model->groups)
++        words.Halves(model->groups, 2 * (model->groupCount + 1));
++    if (int *entry = model->shapeDirectory) {
++        while (*entry) {
++            words.Words(entry + 1, 1);
++            words.Halves(entry + 2 + entry[1], 1); // BitField::count
++            AdvanceShapeRecord(entry);
++        }
++    }
++    if (Model::DrawWord *p = model->commands) {
++        words.Words(p++, 1);
++        for (int i = 0; i < (model->groupCount ? model->groupCount : 1); ++i) {
++            words.Words(p, 1);
++            for (int n = p++->count; n > 0; --n)
++                PrimitiveToHost(words, p++->primitive);
++        }
++    }
++    if (Variation *patches = model->patches) {
++        words.Words(&patches->count, 1);
++        for (int i = 0; i < patches->count; ++i)
++            words.Words(&patches->words[2 * i + 1], 1);
++    }
++}
++}
++
++void EAGLInternal::ModelsToHost(DynamicLoader *loader) {
++    ModelWords words(loader->mpData, loader->mDataLen);
++    int count = loader->GetCount();
++    for (int i = 0; i < count; ++i) {
++        DynamicLoader::Symbol symbol = loader->GetSymbol(i);
++        if (symbol.name && symbol.isInternalRef && symbol.data && !strcmp(symbol.type, DynamicLoader::ModelType))
++            ModelToHost(words, (Model *)symbol.data);
++    }
++}
++
+ void Model::Optimize() {
+     DrawWord *p = commands;
+     if (p++->count)
+@@ -190,7 +300,7 @@
+         RenderMethod::gCleanUpFunction = 0;
+     }
+     // The three lists use the parent, child and composed matrices respectively.
+-    if ((unsigned int)inherited | (unsigned int)independent | (unsigned int)relative) {
++    if (inherited || independent || relative) { // PC
+         Model* m;
+         for (m = inherited; m; m = m->next)
+             m->Draw(matrix);

@@ -1,0 +1,104 @@
+--- a/src/eagl/pcode.cpp
++++ b/src/eagl/pcode.cpp
+@@ -8,16 +8,43 @@
+ extern unsigned char pcodestride[];
+ 
+ static inline void AlignBuffer(GCBuffer *buffer) {
+-    unsigned int remainder = (unsigned int)buffer->current & 31;
++    unsigned int remainder = (GameAddr)buffer->current & 31 /* PC */;
+     if (remainder)
+         buffer->current += 32 - remainder;
+ }
+ 
++// PC: see EAGLMaterial.h. The draw code's own numbers are big-endian, in files and in the methods' default codes.
++static GeoPrim *gPrimitive;
++static struct {
++    const void *data;
++    unsigned int count;
++} gUploads[8];
++static int gUploadCount;
++
++unsigned int ArrayElementCount(const void *array) {
++    unsigned int count = 0;
++    for (int i = 0; i < gUploadCount; ++i)
++        if (gUploads[i].data == array && gUploads[i].count > count)
++            count = gUploads[i].count;
++    char **names = gPrimitive->method->fieldNames;
++    for (int i = 0; names[i]; ++i) {
++        const ParameterSlot &slot = gPrimitive->parameters[i];
++        if (slot.value == array && slot.elementCount > count)
++            count = slot.elementCount;
++    }
++    return count;
++}
++
++bool ArraysAreHostOrder() { return !gPrimitive->pcode; }
++
+ void ProcessPCode(PCodeData &data, GeoPrim *primitive, int blockParameter) {
+     data.parameters = primitive->parameters;
+     data.drawArrays = false;
+-    data.formatDirty = (int)data.identifier != GeoPrim::gLastIdentifier;
+-    GeoPrim::gLastIdentifier = (int)data.identifier;
++    const int identifier = pc::stableAddr32(data.identifier); // PC: the method's address
++    data.formatDirty = identifier != GeoPrim::gLastIdentifier;
++    GeoPrim::gLastIdentifier = identifier;
++    gPrimitive = primitive;
++    gUploadCount = 0;
+     data.fastDisplayList = true;
+     for (int i = 23; i >= 0; --i)
+         data.index8[i] = 0;
+@@ -49,7 +76,7 @@
+             if (!data.variationCode)
+                 data.variationCode = code;
+             data.parameters[code[1]].value = (char *)data.parameters[code[1]].value +
+-                                             *(int *)(code + 2) * CurrentVariation;
++                                             pc::readBE<int>(code + 2) * CurrentVariation;
+             code += 6;
+             break;
+         }
+@@ -74,6 +101,12 @@
+                     next += sizes[i];
+                 }
+             }
++            // PC: for ArrayElementCount.
++            for (int j = 0; j < i && j < 8; ++j) {
++                gUploads[j].data = data.volatileData[j];
++                gUploads[j].count = data.parameters[code[2 * j]].elementCount;
++                gUploadCount = j + 1;
++            }
+             if (uploadBytes) {
+                 RenderContextExtension::StartDataStuffing(start, uploadBytes);
+                 for (i = 0; uploads[2 * i] != 0xff; ++i) {
+@@ -97,9 +130,9 @@
+             int i = 0;
+             unsigned char *item = code;
+             code += 3;
+-            while (*(unsigned short *)item) {
+-                data.noUploadsConstantSize[i++] = (int)next;
+-                unsigned int size = *(unsigned short *)item * item[2];
++            while (pc::readBE<unsigned short>(item)) {
++                data.noUploadsConstantSize[i++] = pc::scriptSlot(next);
++                unsigned int size = pc::readBE<unsigned short>(item) * item[2];
+                 size = (size + 31) & ~31;
+                 next += size;
+                 bytes += size;
+@@ -119,7 +152,7 @@
+             unsigned char *item = code;
+             code += 2;
+             while (*item != 0xff) {
+-                data.noUploadsVariableSize[i++] = (int)next;
++                data.noUploadsVariableSize[i++] = pc::scriptSlot(next);
+                 unsigned int count = ((unsigned int *)data.parameters[*item].value)[1];
+                 unsigned int size = count * item[1];
+                 size = (size + 31) & ~31;
+@@ -139,8 +172,8 @@
+             break;
+         // Read the embedded display-list pointer and size.
+         case 7:
+-            data.displayList = *(void **)(code + 1);
+-            data.displayListSize = *(unsigned int *)(code + 5);
++            data.displayList = *(pc::ScriptPtr<void> *)(code + 1); // PC: filled by the loader
++            data.displayListSize = pc::readBE<unsigned int>(code + 5);
+             code += 9;
+             break;
+         // Select one-byte indices for this GX attribute.

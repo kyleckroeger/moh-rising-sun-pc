@@ -1,0 +1,31 @@
+--- a/include/game/EAGLDynamicLoader.h
++++ b/include/game/EAGLDynamicLoader.h
+@@ -106,16 +106,16 @@
+     /* 0x0c */ Elf32_Addr sh_addr;
+     /* 0x10 */ union { // 0x4
+         /* 0x10 */ Elf32_Off sh_offset;
+-        /* 0x10 */ void *sh_voffset;
++        /* 0x10 */ pc::ScriptPtr<void> sh_voffset; // PC: 32-bit addresses in the file's words
+     };
+     /* 0x14 */ Elf32_Word sh_size;
+     /* 0x18 */ union { // 0x4
+         /* 0x18 */ Elf32_Word sh_link;
+-        /* 0x18 */ void *sh_vlink;
++        /* 0x18 */ pc::ScriptPtr<void> sh_vlink;
+     };
+     /* 0x1c */ union { // 0x4
+         /* 0x1c */ Elf32_Word sh_info;
+-        /* 0x1c */ void *sh_vinfo;
++        /* 0x1c */ pc::ScriptPtr<void> sh_vinfo;
+     };
+     /* 0x20 */ Elf32_Word sh_addralign;
+     /* 0x24 */ Elf32_Word sh_entsize;
+@@ -181,4 +181,8 @@
+     return h & 255;
+ }
+ } // namespace EAGL
++// PC: makes the numbers of a file's models host-ordered; in model.cpp.
++namespace EAGLInternal {
++void ModelsToHost(EAGL::DynamicLoader *);
++}
+ #endif

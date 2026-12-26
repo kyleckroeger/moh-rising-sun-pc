@@ -1,0 +1,11 @@
+--- a/src/eagl/Moh3_Cpt_Color.cpp
++++ b/src/eagl/Moh3_Cpt_Color.cpp
+@@ -162,7 +162,7 @@
+     }
+     if (data.variationCode) {
+         while (data.variationCode[0]==2) {
+-            data.parameters[data.variationCode[1]].value = (char*)data.parameters[data.variationCode[1]].value - *(int*)(data.variationCode+2)*CurrentVariation;
++            data.parameters[data.variationCode[1]].value = (char*)data.parameters[data.variationCode[1]].value - pc::readBE<int>(data.variationCode+2)*CurrentVariation;
+             data.variationCode+=6;
+         }
+     }

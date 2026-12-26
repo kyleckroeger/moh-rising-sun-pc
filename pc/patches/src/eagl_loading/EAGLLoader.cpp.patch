@@ -1,0 +1,42 @@
+--- a/src/eagl_loading/EAGLLoader.cpp
++++ b/src/eagl_loading/EAGLLoader.cpp
+@@ -51,8 +51,8 @@
+     unsigned int unknown00;
+     char code[4];
+     unsigned char unknown08[20];
+-    GCClampMode u, v;
+-    FilterMode filter;
++    pc::BE<int> u, v; // PC: big-endian, as in the file
++    pc::BE<int> filter;
+     unsigned char unknown28[48];
+ };
+ typedef char StoredTarSize[1]; /* GameCube layout check */
+@@ -92,9 +92,9 @@
+     else
+         new (tar) TAR(MissingShape());
+     tar->GetShape();
+-    tar->extension.SetClampModeU(saved.u);
+-    tar->extension.SetClampModeV(saved.v);
+-    tar->SetFilterMode(saved.filter);
++    tar->extension.SetClampModeU((GCClampMode)(int)saved.u);
++    tar->extension.SetClampModeV((GCClampMode)(int)saved.v);
++    tar->SetFilterMode((FilterMode)(int)saved.filter);
+ }
+ 
+ } // namespace
+@@ -124,12 +124,12 @@
+             }
+         }
+         if (shapes) {
+-            const int *directory = (const int *)shapes;
+-            int count = directory[2];
++            ShapeFile *directory = (ShapeFile *)shapes; // PC
++            int count = directory->count;
+             for (int i = 0; i < count; ++i) {
+                 SHAPE_name((void *)shapes, i, name + 6);
+                 name[10] = 0;
+-                const char *shape = shapes + directory[5 + 2 * i];
++                const char *shape = (const char *)directory->Shape(i);
+                 int hash = hashKey(name);
+                 g_pEAGLInitMap->insert(hash, shape);
+             }
