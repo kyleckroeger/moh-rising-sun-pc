@@ -1,0 +1,83 @@
+--- a/include/game/EAGLAnim/DeltaF1.h
++++ b/include/game/EAGLAnim/DeltaF1.h
+@@ -30,10 +30,11 @@
+ 
+ struct DeltaF1 : public AnimMemoryMap {
+     struct DofInfo {
+-        float mPhysMin;
+-        float mPhysRange;
+-        unsigned short mQuantMin;
+-        unsigned short mQuantRange;
++        // PC: bank data
++        pc::BE<float> mPhysMin;
++        pc::BE<float> mPhysRange;
++        pc::BE<unsigned short> mQuantMin;
++        pc::BE<unsigned short> mQuantRange;
+     };
+ 
+     unsigned short GetNumFrames() const {
+@@ -57,7 +58,7 @@
+ 
+     int GetFrameDeltaSize() const { return mNumBones; }
+ 
+-    unsigned short *GetDofIndices() { return mDofIdxs; }
++    pc::BE<unsigned short> *GetDofIndices() { return mDofIdxs; }
+ 
+     int GetBinSize() const {
+         return AlignSize2((mNumBones * 2) + ((GetBinLength() - 1) * GetFrameDeltaSize()));
+@@ -74,8 +75,8 @@
+         return &memPos[binIdx * bs];
+     }
+ 
+-    unsigned short *GetPhysical(unsigned char *binData) {
+-        return reinterpret_cast<unsigned short *>(binData);
++    pc::BE<unsigned short> *GetPhysical(unsigned char *binData) {
++        return reinterpret_cast<pc::BE<unsigned short> *>(binData);
+     }
+ 
+     unsigned char *GetDelta(unsigned char *binData, int frameIdx) {
+@@ -90,7 +91,7 @@
+         return deltaFrame * dofInfo.mDeltaRange + dofInfo.mDeltaMin;
+     }
+ 
+-    unsigned short *GetConstBoneIdx() {
++    pc::BE<unsigned short> *GetConstBoneIdx() {
+         const int binSize = GetBinSize();
+         int numBins = mNumFrames >> GetBinLengthPower();
+         unsigned char *s = &GetBin(0)[binSize * numBins];
+@@ -98,24 +99,25 @@
+ 
+         if (r > 0) {
+             s = reinterpret_cast<unsigned char *>(
+-                AlignSize2(reinterpret_cast<int>(s) + mNumBones * 2 + (r - 1) * GetFrameDeltaSize()));
++                AlignAddress(reinterpret_cast<GameAddr>(s) + mNumBones * 2 + (r - 1) * GetFrameDeltaSize(), 2));
+         }
+         if (mNumBones == 0) {
+-            s = reinterpret_cast<unsigned char *>(AlignSize2(reinterpret_cast<int>(s)));
++            s = reinterpret_cast<unsigned char *>(AlignAddress(reinterpret_cast<GameAddr>(s), 2));
+         }
+ 
+-        return reinterpret_cast<unsigned short *>(s);
++        return reinterpret_cast<pc::BE<unsigned short> *>(s);
+     }
+ 
+-    float *GetConstPhysical() {
+-        return reinterpret_cast<float *>(
+-            AlignSize4(reinterpret_cast<int>(&GetConstBoneIdx()[mNumConstBones])));
++    pc::BE<float> *GetConstPhysical() {
++        return reinterpret_cast<pc::BE<float> *>(
++            AlignAddress(reinterpret_cast<GameAddr>(&GetConstBoneIdx()[mNumConstBones]), 4));
+     }
+ 
+-    unsigned short *mDofIdxs;
+-    unsigned short *mTimes;
+-    unsigned short mNumFrames;
+-    unsigned short mNumBones;
++    // PC: bank data
++    pc::ScriptPtr<pc::BE<unsigned short> > mDofIdxs;
++    pc::ScriptPtr<pc::BE<unsigned short> > mTimes;
++    pc::BE<unsigned short> mNumFrames;
++    pc::BE<unsigned short> mNumBones;
+     unsigned char mBinLengthPower;
+     unsigned char mNumConstBones;
+     unsigned char mPadding[2];

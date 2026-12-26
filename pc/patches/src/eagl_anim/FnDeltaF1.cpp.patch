@@ -1,0 +1,65 @@
+--- a/src/eagl_anim/FnDeltaF1.cpp
++++ b/src/eagl_anim/FnDeltaF1.cpp
+@@ -65,7 +65,7 @@
+     int prevBinIdx = mPrevKey >> binLenPower;
+     int prevDeltaIdx;
+     unsigned char *binData = deltaF->GetBin(floorBinIdx);
+-    unsigned short *binPhys = deltaF->GetPhysical(binData);
++    pc::BE<unsigned short> *binPhys = deltaF->GetPhysical(binData);
+     unsigned char *binDelta;
+     int frameSize = deltaF->GetFrameDeltaSize();
+ 
+@@ -129,7 +129,7 @@
+         }
+     }
+ 
+-    unsigned short *dofIndices = deltaF->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaF->GetDofIndices();
+ 
+     if (lerpReqd && floorKey < deltaF->mNumFrames - 1) {
+         int ceilBinIdx = ceilKey >> binLenPower;
+@@ -165,8 +165,8 @@
+         }
+     }
+     if (deltaF->mNumConstBones != 0) {
+-        unsigned short *constBoneIdxs = deltaF->GetConstBoneIdx();
+-        float *constPhys = deltaF->GetConstPhysical();
++        pc::BE<unsigned short> *constBoneIdxs = deltaF->GetConstBoneIdx();
++        pc::BE<float> *constPhys = deltaF->GetConstPhysical();
+ 
+         for (int ibone = 0; ibone < deltaF->mNumConstBones; ibone++, constPhys++, constBoneIdxs++) {
+             sqt[*constBoneIdxs] = *constPhys;
+@@ -225,11 +225,11 @@
+     int prevBinIdx = mPrevKey >> binLenPower;
+     int prevDeltaIdx;
+     unsigned char *binData = deltaF->GetBin(floorBinIdx);
+-    unsigned short *binPhys = deltaF->GetPhysical(binData);
++    pc::BE<unsigned short> *binPhys = deltaF->GetPhysical(binData);
+     unsigned char *binDelta;
+     int frameSize = deltaF->GetFrameDeltaSize();
+ 
+-    unsigned short *dofIdxs = deltaF->GetDofIndices();
++    pc::BE<unsigned short> *dofIdxs = deltaF->GetDofIndices();
+     unsigned char boneIdxs[80];
+     int idof;
+     // The original tests the bone count for zero before entering this loop and
+@@ -308,7 +308,7 @@
+         }
+     }
+ 
+-    unsigned short *dofIndices = deltaF->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaF->GetDofIndices();
+ 
+     if (lerpReqd && floorKey < deltaF->mNumFrames - 1) {
+         int ceilBinIdx = ceilKey >> binLenPower;
+@@ -355,8 +355,8 @@
+         }
+     }
+     if (deltaF->mNumConstBones != 0) {
+-        unsigned short *constBoneIdxs = deltaF->GetConstBoneIdx();
+-        float *constPhys = deltaF->GetConstPhysical();
++        pc::BE<unsigned short> *constBoneIdxs = deltaF->GetConstBoneIdx();
++        pc::BE<float> *constPhys = deltaF->GetConstPhysical();
+         unsigned short dofIndex;
+         unsigned short boneIndex;
+ 

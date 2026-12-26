@@ -1,0 +1,11 @@
+--- a/src/sound/ea/supxaf.cpp
++++ b/src/sound/ea/supxaf.cpp
+@@ -5,7 +5,7 @@
+ // members are inferred from offsets.
+ #include "SNDUnpack.h"
+ 
+-extern "C" void* memset(void*, int, unsigned int);
++extern "C" void* memset(void*, int, __SIZE_TYPE__);
+ 
+ int SFILTER_unpackxaf(void* data, int count, void*, void* out, int) {
+     UNPACKXASTATE* state = (UNPACKXASTATE*)data;

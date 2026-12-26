@@ -1,0 +1,60 @@
+--- a/include/game/CharacterOperationBase.h
++++ b/include/game/CharacterOperationBase.h
+@@ -19,37 +19,36 @@
+     }
+ };
+ inline Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::SerializedString &string) {
++    // PC: the text's offset comes before the length in the file.
++    int unread = stream.serialize_ptr(&string.text, string.text);
+     stream << string.length;
+     SerializedBlock block(&string.text, string.text, string.length + 1, 4);
+-    if (stream.serialize_ptr(block.pointer, block.data)) {
++    if (unread) {
+         stream.start(block.data, block.size, block.align);
+         stream.serialize(block.data, 1, block.size);
+         stream.finish(block.data);
+     }
+     return stream;
+ }
+-// Inferred: a script's text has no terminator in the stream, and the code shape differs from SerializedBlock's.
+-struct SerializedPointer {
+-    void *pointer;
+-    SerializedPointer(void *pointer) : pointer(pointer) {}
+-};
+-struct SerializedScriptBlock : SerializedPointer {
+-    void *data;
+-    unsigned int size;
+-    unsigned int align;
+-    SerializedScriptBlock(void *pointer, void *data, unsigned int size, unsigned int alignment)
+-        : SerializedPointer(pointer), data(data), size(size) {
+-        align = alignment;
+-        this->size = (this->size - 1 + align) / align * align;
+-    }
+-};
+-inline void WriteScript(Serialize::Any &stream, const SerializedScriptBlock &block) {
+-    if (stream.serialize_ptr(block.pointer, block.data)) {
+-        stream.start(block.data, block.size, block.align);
+-        stream.serialize(block.data, 1, block.size);
+-        stream.finish(block.data);
++// Inferred: a script's text has no terminator in the stream. PC: reads the pointer and the length, in the file's order.
++inline void ReadScript(Serialize::Any &stream, void *pointer, unsigned int &length, unsigned int align) {
++    void *data = 0;
++    int unread = stream.serialize_ptr(&data, 0);
++    *(void **)pointer = data;
++    stream << length;
++    if (unread) {
++        unsigned int size = RoundUp(length, align);
++        stream.start(data, size, align);
++        stream.serialize(data, 1, size);
++        stream.finish(data);
+     }
+ }
++// PC: a pointer to an object, as the class it is declared with.
++template <class T> inline void ReadPointer(Serialize::Any &stream, T *&object) {
++    Serializable *base = 0;
++    stream << base;
++    object = static_cast<T *>(base);
++}
+ Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::Opcode &opcode);
+ Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::Substate &substate);
+ Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::State &state);

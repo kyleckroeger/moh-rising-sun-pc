@@ -1,0 +1,60 @@
+--- a/include/game/EAGLAnim/DeltaQ.h
++++ b/include/game/EAGLAnim/DeltaQ.h
+@@ -38,7 +38,7 @@
+     COORD3 mRange;
+ };
+ struct DeltaQMinRange {
+-    unsigned short mMin[3], mRange[3];
++    pc::BE<unsigned short> mMin[3], mRange[3]; // PC: bank data
+     void UnQuantize(DeltaQMinRangef &f) const {
+         const float factor = 2.0f / 65535.0f;
+         f.mMin.x = mMin[0] * factor - 1.0f;
+@@ -50,22 +50,26 @@
+     }
+ };
+ struct DeltaQPhysical {
+-    unsigned short mX : 15, mW : 1;
+-    unsigned short mY, mZ;
++    // PC: big-endian bank data; x is the upper 15 bits of the first word, w's sign the lowest.
++    pc::BE<unsigned short> mXW, mY, mZ;
++    int X() const { return mXW >> 1; }
++    int W() const { return mXW & 1; }
+     void UnQuantize(COORD4 &q) const {
+         const float RangeScale15Bit = 2.0f / 32767.0f;
+         const float RangeScale16Bit = 2.0f / 65535.0f;
+-        q.x = mX * RangeScale15Bit - 1.0f;
++        q.x = X() * RangeScale15Bit - 1.0f;
+         q.y = mY * RangeScale16Bit - 1.0f;
+         q.z = mZ * RangeScale16Bit - 1.0f;
+-        DeltaQRecoverW(mW, q);
++        DeltaQRecoverW(W(), q);
+     }
+ };
+ struct DeltaQDelta {
+-    unsigned char mX : 7, mW : 1;
+-    unsigned char mY, mZ;
++    // PC: x is the upper 7 bits of the first byte, w's sign the lowest.
++    unsigned char mXW, mY, mZ;
++    int X() const { return mXW >> 1; }
++    int W() const { return mXW & 1; }
+     void UnQuantize(const DeltaQMinRangef &f, COORD4 &q) const {
+-        q.x = f.mRange.x * (1.0f / 127.0f) * mX + f.mMin.x;
++        q.x = f.mRange.x * (1.0f / 127.0f) * X() + f.mMin.x;
+         q.y = f.mRange.y * (1.0f / 255.0f) * mY + f.mMin.y;
+         q.z = f.mRange.z * (1.0f / 255.0f) * mZ + f.mMin.z;
+     }
+@@ -73,10 +77,11 @@
+ struct DeltaQMinRange;
+ struct DeltaQPhysical;
+ struct DeltaQ : AnimMemoryMap {
+-    unsigned short mNumKeys;
++    // PC: bank data
++    pc::BE<unsigned short> mNumKeys;
+     unsigned char mNumBones, mNumConstBones;
+-    unsigned short *mTimes;
+-    unsigned char *mBoneIdxs;
++    pc::ScriptPtr<pc::BE<unsigned short> > mTimes;
++    pc::ScriptPtr<unsigned char> mBoneIdxs;
+     unsigned char mBinLengthPower, mPadding;
+     int GetNumFrames() const {
+         if (!mTimes)

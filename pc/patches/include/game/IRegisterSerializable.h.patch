@@ -1,0 +1,18 @@
+--- a/include/game/IRegisterSerializable.h
++++ b/include/game/IRegisterSerializable.h
+@@ -3,10 +3,13 @@
+ #define GAME_IREGISTERSERIALIZABLE_H
+ #pragma interface
+ class Serializable;
++namespace Serialize {
++class In;
++}
+ class IRegisterSerializable {
+   public:
+-    virtual void Restore(Serializable *) = 0;
++    virtual Serializable *Restore(Serialize::In &) = 0; // PC: makes a new object, in the stream's memory.
+     static void Register(const char *, IRegisterSerializable *);
+-    static void DoRestore(int, Serializable *);
++    static Serializable *DoRestore(int, Serialize::In &); // PC
+ };
+ #endif

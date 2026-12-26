@@ -1,0 +1,101 @@
+--- a/src/eala/State.cpp
++++ b/src/eala/State.cpp
+@@ -8,13 +8,16 @@
+ #include "SerializeInput.h"
+ #include "Toilet.h"
+ 
++extern "C" void *DWI_alloc(const char *, int, int); // PC
++extern "C" void DWI_free(void *);
++
+ typedef _STL::map<_STL::string, EALA::Resource::Pointer<EALA::Character::State>, StringCompare> StateMap;
+ StateMap g_mapStates;
+ 
+ namespace EALA {
+ namespace Character {
+ 
+-State::State() : names(0) {}
++State::State() : bank(0), names(0), blocks(0) {} // PC: the bank is zero in the file
+ 
+ // Builds the name table and, when the state carries an animation bank in its file image, loads it.
+ void State::Init() {
+@@ -36,14 +39,15 @@
+ 
+ void *State::operator new(__SIZE_TYPE__, void *where) { return where; }
+ 
+-void State::operator delete(void *) {}
++void State::operator delete(void *p) { DWI_free(p); } // PC: a state lies in memory of its own, not in the file
+ 
+ State::~State() {
+     delete names;
+     names = 0;
++    Serialize::In::FreeBlocks(blocks); // PC
+ }
+ 
+-unsigned int State::SizeOf(unsigned int substates) { return substates * 4 + 40; }
++unsigned int State::SizeOf(unsigned int substates) { return sizeof(State) + substates * sizeof(Substate *); } // PC
+ 
+ void State::UnloadAll() { g_mapStates.clear(); }
+ 
+@@ -60,10 +64,17 @@
+     {
+         Serialize::In::Ranges ranges;
+         stream.ranges = &ranges;
+-        state = (State *)stream.base;
+-        stream.start(state, State::SizeOf(state->substateCount), 4);
++        // PC: was the file itself. The count is at +0x24 there, and the first field that is read at +8.
++        unsigned int count = pc::readBE<unsigned int>(stream.base + 0x24);
++        void *memory = DWI_alloc("source/Character/State.cpp", State::SizeOf(count), 1024);
++        memset(memory, 0, State::SizeOf(count));
++        state = new (memory) State();
++        void *blocks = 0;
++        stream.blocks = &blocks;
++        stream.cursor = stream.base + 8;
+         stream << *state;
+-        stream.finish(state);
++        stream.cursor = 0;
++        state->blocks = blocks;
+         stream.ranges = 0;
+     }
+     return state;
+@@ -158,25 +169,32 @@
+ } // namespace EALA
+ 
+ Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::Substate &substate) {
+-    stream << (Serializable *&)substate.operation << substate.name << substate.unknown_00;
++    // PC: in the file's order.
++    stream << substate.unknown_00;
++    ReadPointer(stream, substate.operation);
++    stream << substate.name;
+     return stream;
+ }
+ 
+ static inline void SerializeSubstate(Serialize::Any &stream, EALA::Character::Substate *&substate) {
+-    if (stream.serialize_ptr(&substate, substate)) {
+-        stream.start(substate, sizeof(EALA::Character::Substate), 4);
++    // PC: builds the substate outside the file.
++    Serialize::In &in = static_cast<Serialize::In &>(stream);
++    void *data = 0;
++    in.serialize_ptr(&data, 0);
++    if (data) {
++        substate = (EALA::Character::Substate *)in.Allocate(sizeof(EALA::Character::Substate));
++        const char *outer = in.cursor;
++        in.cursor = (const char *)data;
+         stream << *substate;
+-        stream.finish(substate);
++        in.cursor = outer;
+     }
+ }
+ 
+ Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::State &state) {
+-    if (stream.in())
+-        new (&state) EALA::Character::State();
+     stream << state.version[0] << state.version[1] << state.version[2] << state.version[3];
+-    stream << state.fileSize;
+-    if (state.fileSize)
+-        WriteScript(stream, SerializedScriptBlock(&state.fileData, state.fileData, state.fileSize, 16));
++    unsigned int runtimeOnly; // PC: the words of loader, bank and names, which are zero.
++    stream << runtimeOnly << runtimeOnly << runtimeOnly;
++    ReadScript(stream, &state.fileData, state.fileSize, 16); // PC
+     stream << state.unknown_20 << state.substateCount;
+     for (unsigned int i = 0; i < state.substateCount; i++) {
+         SerializeSubstate(stream, state.substates[i]);

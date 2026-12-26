@@ -1,0 +1,116 @@
+--- a/src/eagl_anim/MemoryPoolManager.cpp
++++ b/src/eagl_anim/MemoryPoolManager.cpp
+@@ -15,52 +15,25 @@
+ #include "EAGLAnim/CompoundChannel.h"
+ #include "EAGLAnim/RawStateChan.h"
+ #include "EAGLAnim/AnimCore.h"
+-#include "EAGLAnim/StatelessQ.h"
+-#include "EAGLAnim/StatelessF3.h"
++#include "EAGLAnim/FnStatelessQ.h" // PC: the real classes, for their sizes and constructors.
++#include "EAGLAnim/FnDeltaQ.h"
++#include "EAGLAnim/FnDeltaQFast.h"
++#include "EAGLAnim/FnDeltaSingleQ.h"
++#include "EAGLAnim/FnDeltaF3.h"
++#include "EAGLAnim/FnDeltaF1.h"
+ #include "EAGLAnim/PoseAnim.h"
+ 
+-inline void *operator new(__SIZE_TYPE__, void *storage) {
+-    return storage;
+-}
++#include <new> // PC: placement new
+ 
+ namespace EAGLAnim {
+-// Second definitions of five classes, kept on purpose: the original calls these constructors, and those in the real
+-// headers (FnDeltaQ.h and so on) are inline and would be expanded here. Only the base and the pool slot size matter.
+-class FnDeltaQ : public FnAnimMemoryMap {
+-  public:
+-    FnDeltaQ();
+-
+-  private:
+-    unsigned char data[48 - sizeof(FnAnimMemoryMap)];
+-};
+-class FnDeltaQFast : public FnAnimMemoryMap {
+-  public:
+-    FnDeltaQFast();
+-
+-  private:
+-    unsigned char data[64 - sizeof(FnAnimMemoryMap)];
+-};
+-class FnDeltaSingleQ : public FnAnimMemoryMap {
+-  public:
+-    FnDeltaSingleQ();
+-
+-  private:
+-    unsigned char data[48 - sizeof(FnAnimMemoryMap)];
+-};
+-class FnDeltaF3 : public FnAnimMemoryMap {
+-  public:
+-    FnDeltaF3();
+-
+-  private:
+-    unsigned char data[48 - sizeof(FnAnimMemoryMap)];
+-};
+-class FnDeltaF1 : public FnAnimMemoryMap {
+-  public:
+-    FnDeltaF1();
+-
+-  private:
+-    unsigned char data[48 - sizeof(FnAnimMemoryMap)];
+-};
++// PC: the original's table of GameCube sizes is data of the decomp (gameplay.s).
++unsigned short MemoryPoolManager::gFreeListSize[25] = {
++    sizeof(FnRawPoseChannel), sizeof(FnRawEventChannel), sizeof(FnRawLinearChannel), sizeof(FnCycle),
++    sizeof(FnEventBlender), sizeof(FnGraft), sizeof(FnPoseBlender), sizeof(FnPoseMirror), sizeof(FnRunBlender),
++    sizeof(FnTurnBlender), sizeof(FnDeltaLerpChan), sizeof(FnDeltaQuatChan), sizeof(FnKeyLerpChan),
++    sizeof(FnKeyQuatChan), sizeof(FnPhaseChan), sizeof(FnCompoundChannel), sizeof(FnRawStateChan), sizeof(FnDeltaQ),
++    sizeof(FnDeltaQFast), sizeof(FnDeltaSingleQ), sizeof(FnDeltaF3), sizeof(FnDeltaF1), sizeof(FnStatelessQ),
++    sizeof(FnStatelessF3), sizeof(FnCsisEventChannel)};
+ 
+ inline FnKeyDeltaChan::FnKeyDeltaChan()
+     : mPrevKey(-1), mPrevValues(0), mNumDofs(0), mDofMask(0), mBoneMask(0) {}
+@@ -152,23 +125,23 @@
+         *reinterpret_cast<char **>(gMemoryPoolFree) = 0;
+         char *base = gMemoryPoolFree;
+         gFreeList[idx] = base;
+-        gMemoryPoolFree += size;
++        gMemoryPoolFree += (size + 15) & ~15u; // PC: aligned
+         p = base;
+         gFreeList[idx] = *reinterpret_cast<char **>(p);
+     }
+     return p;
+ }
+ void *MemoryPoolManager::NewBlockAux(unsigned int size) {
+-    // The bucket number occupies the four bytes preceding a newly carved block.
++    // The bucket number occupies the four bytes preceding a newly carved block. PC: in a header that keeps the block aligned.
+     unsigned int idx = (size >> 4) & 255;
+     char *p = gSizeFreeList[idx];
+     if (p) {
+         gSizeFreeList[idx] = *reinterpret_cast<char **>(p);
+     } else {
+-        *reinterpret_cast<unsigned int *>(gMemoryPoolFree) = idx;
++        *reinterpret_cast<unsigned int *>(gMemoryPoolFree + 12) = idx; // PC
+         char *base = gMemoryPoolFree;
+-        gMemoryPoolFree += ((idx + 1) << 4) + 4;
+-        p = base + 4;
++        gMemoryPoolFree += ((idx + 1) << 4) + 16; // PC
++        p = base + 16; // PC
+     }
+     return p;
+ }
+@@ -273,13 +246,13 @@
+     FnAnimMemoryMap *fnMemMap;
+     switch (anim->GetType().GetType()) {
+     case AnimTypeId::ANIM_STATELESSQ:
+-        fnMemMap = reinterpret_cast<FnAnimMemoryMap *>(reinterpret_cast<char *>(anim) - 24);
++        fnMemMap = GetEmbeddedFnAnim(anim, 24) /* PC */;
+         break;
+     case AnimTypeId::ANIM_STATELESSF3:
+-        fnMemMap = reinterpret_cast<FnAnimMemoryMap *>(reinterpret_cast<char *>(anim) - 24);
++        fnMemMap = GetEmbeddedFnAnim(anim, 24) /* PC */;
+         break;
+     case AnimTypeId::ANIM_POSEANIM:
+-        fnMemMap = reinterpret_cast<FnAnimMemoryMap *>(reinterpret_cast<char *>(anim) - 16);
++        fnMemMap = GetEmbeddedFnAnim(anim, 16) /* PC */;
+         break;
+     default:
+         fnMemMap = static_cast<FnAnimMemoryMap *>(NewFnAnim(anim->GetType().GetType()));

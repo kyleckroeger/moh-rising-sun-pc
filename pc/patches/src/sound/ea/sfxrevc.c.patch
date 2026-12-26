@@ -1,0 +1,23 @@
+--- a/src/sound/ea/sfxrevc.c
++++ b/src/sound/ea/sfxrevc.c
+@@ -8,7 +8,7 @@
+ 
+ extern "C" {
+ void SNDI_memcpy(void*, const void*, int);
+-void* memset(void*, int, unsigned int);
++void* memset(void*, int, __SIZE_TYPE__);
+ void MIX_restorereverb();
+ int SFILTER_connect(SFILTER*, SFILTER*, int, int);
+ }
+@@ -94,7 +94,10 @@
+ };
+ 
+ // The size of each module type's filter stage, and of its record in the effect file.
+-static int filtersizetable[10] = {32, 40, 88, 88, 88, 64, 32, 52, 36, 40};
++static int filtersizetable[10] = {
++    sizeof(SRCSTATE), sizeof(LPFRCSTATE), sizeof(LPFSTATE), sizeof(HPFSTATE), sizeof(BPFSTATE),
++    sizeof(RESONSTATE), sizeof(AMPLFSTATE), sizeof(ECHOSTATE), sizeof(MIXERSTATE), sizeof(SPLITSTATE),
++};
+ static int filtermodsizetable[10] = {4, 8, 4, 4, 8, 8, 4, 8, 4, 4};
+ static int SNDMIXfxv2inited = 0;
+ 

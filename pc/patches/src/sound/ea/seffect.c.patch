@@ -1,0 +1,11 @@
+--- a/src/sound/ea/seffect.c
++++ b/src/sound/ea/seffect.c
+@@ -35,7 +35,7 @@
+     return location;
+ }
+ 
+-extern "C" int SNDfxinitbus(int bus, int level, int type, int param1, int param2) {
++extern "C" int SNDfxinitbus(int bus, int level, int type, GameAddr param1, int param2) {
+     int pending;
+     int group;
+     int flag;

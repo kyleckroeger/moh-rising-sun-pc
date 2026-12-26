@@ -1,0 +1,28 @@
+--- a/include/game/EAGLAnim/StatelessQ.h
++++ b/include/game/EAGLAnim/StatelessQ.h
+@@ -9,16 +9,17 @@
+ class FnStatelessF3;
+ struct StatelessQ : public AnimMemoryMap {
+     static void InitAnimMemoryMap(AnimMemoryMap *);
+-    AttributeBlock *mAttributeBlock;
+-    unsigned short *mTimes;
+-    unsigned char *mBoneIdxs;
+-    FnStatelessF3 *mF3Ptr;
+-    unsigned short mNumKeys;
++    // PC: bank data
++    pc::ScriptPtr<AttributeBlock> mAttributeBlock;
++    pc::ScriptPtr<pc::BE<unsigned short> > mTimes;
++    pc::ScriptPtr<unsigned char> mBoneIdxs;
++    pc::ScriptPtr<FnStatelessF3> mF3Ptr; // In the file a StatelessF3; InitAnimMemoryMap changes it.
++    pc::BE<unsigned short> mNumKeys;
+     unsigned char mNumBones, mNumConstBones;
+     // Target-derived format helpers.
+-    unsigned short *GetData() { return reinterpret_cast<unsigned short *>(this + 1); }
+-    unsigned short *GetFrameData(unsigned short *data, int key) { return data + key * 4 * mNumBones; }
+-    unsigned short *GetConstData(unsigned short *data) { return data + mNumKeys * 4 * mNumBones; }
++    pc::BE<unsigned short> *GetData() { return reinterpret_cast<pc::BE<unsigned short> *>(this + 1); }
++    pc::BE<unsigned short> *GetFrameData(pc::BE<unsigned short> *data, int key) { return data + key * 4 * mNumBones; }
++    pc::BE<unsigned short> *GetConstData(pc::BE<unsigned short> *data) { return data + mNumKeys * 4 * mNumBones; }
+     unsigned char *GetConstBoneIdx() { return mBoneIdxs + mNumBones; }
+     int GetNumFrames() const {
+         if (!mTimes)

@@ -1,0 +1,120 @@
+--- a/src/eala/Operations.cpp
++++ b/src/eala/Operations.cpp
+@@ -28,7 +28,7 @@
+ namespace Character {
+ 
+ unsigned int AnimationOperation::size_of(int opcodes) {
+-    return sizeof(AnimationOperation) + _STL::max(1, opcodes - 1) * sizeof(Opcode);
++    return sizeof(AnimationOperation); // PC: without the opcodes, which have memory of their own; the next three alike
+ }
+ 
+ // Plays the animation a random number of times from the inclusive range, with the operation's opcodes.
+@@ -43,8 +43,14 @@
+ } // namespace Character
+ } // namespace EALA
+ 
++// PC: memory for the elements at the end of a file's object, which the original has in place.
++template <class T> static T *AllocateTail(Serialize::Any &stream, unsigned int count) {
++    return (T *)static_cast<Serialize::In &>(stream).Allocate(count * sizeof(T));
++}
++
+ Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::Opcode &opcode) {
+     stream << opcode.frame << opcode.kind << opcode.argument << opcode.field_06;
++    stream.serialize(opcode.unknown_08, 1, 4); // PC: the stream doesn't skip them by itself.
+     return stream;
+ }
+ 
+@@ -53,8 +59,9 @@
+ 
+ void AnimationOperation::Serialize(Serialize::Any &stream) {
+     stream << minLoops << maxLoops << animation;
++    stream << opcodeCount; // PC: before the name, as in the file.
+     stream << name;
+-    stream << opcodeCount;
++    opcodes = AllocateTail<Opcode>(stream, opcodeCount); // PC
+     for (unsigned int i = 0; i < opcodeCount; i++)
+         stream << opcodes[i];
+ }
+@@ -84,7 +91,7 @@
+ }
+ 
+ unsigned int CompoundOperation::size_of(int operands) {
+-    return sizeof(CompoundOperation) + (operands - 1) * sizeof(Operation::Operand *);
++    return sizeof(CompoundOperation);
+ }
+ 
+ Resource::Pointer<Task> CompoundOperation::Eval(Resource::Pointer<State> &state, unsigned int substate, Task *parent) {
+@@ -97,9 +104,10 @@
+ 
+ void CompoundOperation::Serialize(Serialize::Any &stream) {
+     stream << operandCount;
+-    stream << (Serializable *&)op;
++    ReadPointer(stream, op);
++    operands = AllocateTail<Operation::Operand *>(stream, operandCount); // PC
+     for (unsigned int i = 0; i < (unsigned int)operandCount; i++)
+-        stream << (Serializable *&)operands[i];
++        ReadPointer(stream, operands[i]);
+ }
+ 
+ // Links each task into a sequence, handing message and jump tasks the task before them.
+@@ -166,7 +174,7 @@
+ void SelectionOperator::Serialize(Serialize::Any &stream) { stream << script; }
+ 
+ unsigned int MatrixBlendOperator::size_of(int weights) {
+-    return sizeof(MatrixBlendOperator) + (weights - 1) * sizeof(Weight);
++    return sizeof(MatrixBlendOperator);
+ }
+ 
+ Resource::Pointer<Task> MatrixBlendOperator::Eval(Resource::Pointer<State> &state, unsigned int substate,
+@@ -189,6 +197,7 @@
+     stream << rowName;
+     stream << columnName;
+     stream << weightCount;
++    weights = AllocateTail<Weight>(stream, weightCount); // PC
+     for (unsigned int i = 0; i < (unsigned int)weightCount; i++) {
+         stream << weights[i].a;
+         stream << weights[i].b;
+@@ -197,7 +206,7 @@
+ }
+ 
+ unsigned int LinearBlendOperator::size_of(int ranges) {
+-    return sizeof(LinearBlendOperator) + (ranges - 1) * sizeof(Range);
++    return sizeof(LinearBlendOperator);
+ }
+ 
+ Resource::Pointer<Task> LinearBlendOperator::Eval(Resource::Pointer<State> &state, unsigned int substate, Task *parent,
+@@ -217,6 +226,7 @@
+ void LinearBlendOperator::Serialize(Serialize::Any &stream) {
+     stream << name;
+     stream << rangeCount;
++    ranges = AllocateTail<Range>(stream, rangeCount); // PC
+     for (unsigned int i = 0; i < (unsigned int)rangeCount; i++) {
+         stream << ranges[i].low;
+         stream << ranges[i].high;
+@@ -269,8 +279,7 @@
+ }
+ 
+ void ScriptOperator::Serialize(Serialize::Any &stream) {
+-    stream << script.length;
+-    WriteScript(stream, SerializedScriptBlock(&script.text, script.text, script.length, 4));
++    ReadScript(stream, &script.text, (unsigned int &)script.length, 4); // PC
+ }
+ 
+ Resource::Pointer<Task> AuthoredTransitionOperator::Eval(Resource::Pointer<State> &state, unsigned int substate,
+@@ -304,7 +313,7 @@
+     stream << fromPose << toPose;
+ }
+ 
+-void Operation::Operand::Serialize(Serialize::Any &stream) { stream << (Serializable *&)operation; }
++void Operation::Operand::Serialize(Serialize::Any &stream) { ReadPointer(stream, operation); }
+ 
+ void SimpleOperand::Serialize(Serialize::Any &stream) { Operand::Serialize(stream); }
+ 
+@@ -348,6 +357,7 @@
+ void TurnOperand::Serialize(Serialize::Any &stream) {
+     Operand::Serialize(stream);
+     stream << angle;
++    stream << angleKnown << taskAngle; // PC: in the original they are already in place.
+ }
+ 
+ } // namespace Character

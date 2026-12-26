@@ -1,0 +1,22 @@
+--- a/include/game/EAGLAnim/AnimBank.h
++++ b/include/game/EAGLAnim/AnimBank.h
+@@ -19,12 +19,13 @@
+     static void Destructor(void *);
+ 
+   private:
+-    unsigned int unknown_0;
+-    int mNumAnims;
+-    unsigned int unknown_8;
+-    unsigned int unknown_c;
+-    AnimMemoryMap **mAnims;
+-    const char **mAnimNames;
++    // PC: bank data. Relocated words are pc::ScriptPtr, all other numbers big-endian (docs/PORTING.md).
++    pc::BE<unsigned int> unknown_0;
++    pc::BE<int> mNumAnims;
++    pc::ScriptPtr<void> unknown_8; // PC: relocated, to address 0 of the file.
++    pc::BE<unsigned int> unknown_c;
++    pc::ScriptPtr<pc::ScriptPtr<AnimMemoryMap> > mAnims;
++    pc::ScriptPtr<pc::ScriptPtr<const char> > mAnimNames;
+ };
+ } // namespace EAGLAnim
+ #endif

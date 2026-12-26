@@ -1,0 +1,116 @@
+--- a/src/sound/ea/sst.c
++++ b/src/sound/ea/sst.c
+@@ -11,8 +11,9 @@
+ struct STREAMCHUNKHDR;
+ enum { CHUNK_HEADER = 0x5343486C, CHUNK_DATA = 0x5343446C, CHUNK_END = 0x6C454353 };   // "SCHl", "SCDl", "lECS"
+ extern "C" {
+-int memcmp(const void*, const void*, unsigned int);
+-void* memset(void*, int, unsigned int);
++void* memcpy(void*, const void*, __SIZE_TYPE__);
++int memcmp(const void*, const void*, __SIZE_TYPE__);
++void* memset(void*, int, __SIZE_TYPE__);
+ int SNDCTRL_filteradd(int, SNDFILTERDEF*);
+ int SNDPKTPLAY_create(void (*)(void*, void*), void (*)(int, int, void*), void*, void*, int);
+ void SNDPKTPLAY_destroy(int);
+@@ -25,10 +26,10 @@
+ void SNDSYS_entercritical(void);
+ void SNDSYS_leavecritical(void);
+ int STREAM_buffersize(int);
+-void* STREAM_create(int, int, int, void*, int);
++int STREAM_create(int, int, int, void*, int);
+ void STREAM_destroy(int);
+ unsigned char* STREAM_get(int);
+-void* STREAM_gettable(int);
++int STREAM_gettable(int);
+ void STREAM_kill(int);
+ int STREAM_queuefile(int, const char*, int, int);
+ int STREAM_queuemem(int, void*, int, int);
+@@ -101,8 +102,14 @@
+         stream->current = 0;
+ }
+ 
+-void SNDSTRMI_releasecallback(void* data, void*) {
+-    unsigned char* chunk = *(unsigned char**)((char*)data - 4);
++/* PC: the word before a packet's data has no room for a pointer to its chunk; it holds the chunk's distance from the stream
++   (SNDSTRMI_parsedata), which is in the same block or, for a tap, also in game memory */
++void SNDSTRMI_releasecallback(void* data, void* stream) {
++    unsigned char* chunk;
++    int distance;
++
++    memcpy(&distance, (char*)data - 4, sizeof(distance));
++    chunk = (unsigned char*)stream + distance;
+ 
+     STREAM_release(sndss[(unsigned char)*(int*)chunk]->handle, chunk);
+ }
+@@ -190,7 +197,7 @@
+ void SNDSTRMI_service(void);
+ 
+ static inline unsigned int ReadPacketWord(const unsigned int* value) {
+-    return *value;
++    return pc::readBE<unsigned int>(value);
+ }
+ 
+ void SNDSTRMI_parsedata(SNDSTREAMCHANNEL* stream, STREAMCHUNKHDR* chunk) {
+@@ -198,17 +205,17 @@
+     SNDSTREAMREQUEST* request = stream->current;
+     int value;
+     int i;
+-    int* offsets;
++    pc::BE<int>* offsets;
+     unsigned char* base;
+ 
+-    // Both paths read the same native-endian word in the GameCube build.
++    // Both paths read the same word. PC: big-endian, from the file.
+     if (request->generic) {
+         value = ReadPacketWord((unsigned int*)chunk + 2);
+         packet.frames = value;
+     } else {
+-        packet.frames = ((int*)chunk)[2];
++        packet.frames = ((pc::BE<int>*)chunk)[2];
+     }
+-    offsets = (int*)((char*)chunk + 12);
++    offsets = (pc::BE<int>*)((char*)chunk + 12);
+     base = (unsigned char*)offsets + stream->format.channels * 4;
+     for (i = 0; i < stream->format.channels; i++) {
+         if (request->generic) {
+@@ -222,8 +229,8 @@
+         STREAM_release(stream->handle, (unsigned char*)chunk);
+         return;
+     }
+-    offsets = (int*)packet.data[0];
+-    ((STREAMCHUNKHDR**)offsets)[-1] = chunk;
++    value = (int)((char*)chunk - (char*)stream);
++    memcpy((char*)packet.data[0] - 4, &value, sizeof(value));
+     *(int*)chunk = request->handle;
+     request->left += packet.frames;
+     packet.first = request->started;
+@@ -234,9 +241,9 @@
+ int SNDSTRMI_parsechunk(int index, STREAMCHUNKHDR* chunk) {
+     SNDSTREAMCHANNEL* stream = sndss[index];
+ 
+-    if (*(int*)chunk == CHUNK_DATA) {
++    if (pc::readBE<int>(chunk) == CHUNK_DATA) {
+         SNDSTRMI_parsedata(stream, chunk);
+-    } else if (*(int*)chunk == CHUNK_HEADER) {
++    } else if (pc::readBE<int>(chunk) == CHUNK_HEADER) {
+         SNDSTRMI_parseheader(index, chunk);
+         return 0;
+     } else {
+@@ -336,7 +343,7 @@
+     unsigned char* packets;
+     int index;
+     int overhead;
+-    void* created;
++    int created;
+ 
+     for (i = 0; i < sndgs.opts.packetPlayers; i++) {
+         if (!sndss[i]) {
+@@ -374,7 +381,7 @@
+             SNDPKTPLAY_destroy(stream->player);
+             return -9;
+         }
+-        stream->handle = (int)created;
++        stream->handle = created;
+         stream->external = 0;
+     }
+     stream->serial = 0;

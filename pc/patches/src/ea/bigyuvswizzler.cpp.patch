@@ -1,0 +1,20 @@
+--- a/src/ea/bigyuvswizzler.cpp
++++ b/src/ea/bigyuvswizzler.cpp
+@@ -6,6 +6,8 @@
+ #include <dolphin/gx/GXTev.h>
+ #include <dolphin/gx/GXGeometry.h>
+ 
++extern "C" void GXSetTevIndRepeat(GXTevStageID stage); // PC: Aurora has it, its headers do not
++
+ struct PaletteEntry { unsigned char alpha, intensity; };
+ 
+ struct tBigYUVSwizzler {
+@@ -23,7 +25,7 @@
+ static const char allocationName[20] __attribute__((section(".rodata.name"))) = "VD::tBigSwizzler";
+ 
+ tBigYUVSwizzler *NEW_tBigYUVSwizzlerTexture(GXTexObj *luma, GXTexObj *secondChroma, GXTexObj *firstChroma) {
+-    tBigYUVSwizzler *s = (tBigYUVSwizzler *)RCMP::rcmp_sys.allocate(allocationName, 1600, 0, 0, (int)RCMP::rcmp_sys.field8);
++    tBigYUVSwizzler *s = (tBigYUVSwizzler *)RCMP::rcmp_sys.allocate(allocationName, sizeof(tBigYUVSwizzler), 0, 0, (GameAddr)RCMP::rcmp_sys.field8);
+     s->maps[0] = NEW_tBigSwizzlerTexture(luma);
+     s->maps[1] = NEW_tBigSwizzlerTexture(secondChroma);
+     for (int i = 0; i < 256; ++i) {

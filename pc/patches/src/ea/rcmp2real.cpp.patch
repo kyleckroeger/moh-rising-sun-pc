@@ -1,0 +1,17 @@
+--- a/src/ea/rcmp2real.cpp
++++ b/src/ea/rcmp2real.cpp
+@@ -3,8 +3,13 @@
+ #include "EACore.h"
+ 
+ namespace RCMP {
++// PC: the last argument carries field8, a pointer-sized word that holds the allocation flags.
++static void *AllocateREAL(const char *name, int size, int align, int offset, GameAddr flags) {
++    return MEM_allocalign(name, size, align, offset, (int)flags);
++}
++
+ void RCMP_SYSTEM::SetREALDefaults() {
+-    allocate = MEM_allocalign;
++    allocate = AllocateREAL;
+     release = MEM_free;
+     field8 = 0;
+ }

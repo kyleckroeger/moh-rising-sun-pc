@@ -1,0 +1,20 @@
+--- a/src/ea/subtitlevd.cpp
++++ b/src/ea/subtitlevd.cpp
+@@ -83,7 +83,7 @@
+     height = line->height;
+ 
+     if (!shapes || !line->texture) return;
+-    const int *points = SHAPE_hotspots(line->texture->GetShape());
++    const pc::BE<int> *points = SHAPE_hotspots(line->texture->GetShape());
+     if (points[-1] != 2) return;
+ 
+     int x = points[0];
+@@ -206,7 +206,7 @@
+         float y0 = (int)(image->flags << 20) >> 20;
+         float imageWidth = image->width * sx;
+         float imageHeight = image->height * sy;
+-        const int *points = SHAPE_hotspots(shape);
++        const pc::BE<int> *points = SHAPE_hotspots(shape);
+         // The texture path assumes a hotspot chunk. Its count precedes the points.
+         if (points[-1] == 2) {
+             left = points[0];

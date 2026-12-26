@@ -1,0 +1,24 @@
+--- a/include/game/MemClass.h
++++ b/include/game/MemClass.h
+@@ -10,15 +10,17 @@
+     unsigned short magic;            /* 'BM' new, 'BF' free, 'BO' taken off the free list, 'BS' a class's own ones */
+     unsigned short flags;            /* the class in the low six bits, and MB_... */
+     int size;
+-    MEMBLOCK* next;                  /* neighbours in memory */
+-    MEMBLOCK* prev;
++    GAME_PTR32(MEMBLOCK) next;       /* neighbours in memory. PC: 32 bits, so that the header stays 16 bytes */
++    GAME_PTR32(MEMBLOCK) prev;
+ };
++static_assert(sizeof(MEMBLOCK) == 16, "the allocator steps over a 16-byte header");
+ 
+ /* A free block has its list links where the data was (the split in two types is inferred from the size of the header). */
+ struct MEMFREEBLOCK : MEMBLOCK {
+-    MEMFREEBLOCK* freenext;
+-    MEMFREEBLOCK* freeprev;
++    GAME_PTR32(MEMFREEBLOCK) freenext;
++    GAME_PTR32(MEMFREEBLOCK) freeprev;
+ };
++static_assert(sizeof(MEMFREEBLOCK) == 24, "the links are in the least data a block has, 8 bytes");
+ 
+ static const int MB_FROMTOP = 0x100;
+ static const int MB_LARGEST = 0x200;

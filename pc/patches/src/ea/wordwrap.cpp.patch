@@ -1,0 +1,11 @@
+--- a/src/ea/wordwrap.cpp
++++ b/src/ea/wordwrap.cpp
+@@ -114,7 +114,7 @@
+     }
+     length = StringLength(copy) + 1;
+     *result = (T *)RCMP::rcmp_sys.allocate("RCMP::WordWrapString", length * sizeof(T),
+-                                           0, 0, (int)RCMP::rcmp_sys.field8);
++                                           0, 0, (GameAddr)RCMP::rcmp_sys.field8);
+     MEM_copy(*result, copy, length * sizeof(T));
+     *owned = true;
+ }

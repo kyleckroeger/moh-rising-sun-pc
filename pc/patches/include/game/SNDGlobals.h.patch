@@ -1,0 +1,20 @@
+--- a/include/game/SNDGlobals.h
++++ b/include/game/SNDGlobals.h
+@@ -55,7 +55,7 @@
+     unsigned char pitchLfoPhase;   /* 0x68 */
+     unsigned char state;           /* 0x69: 0 free, 1 playing, 2 finished but its patch still plays */
+     unsigned short timeMult;       /* 0x6a: 4096 is 1.0 */
+-    int* envelope;                 /* 0x6c: pairs of (ticks, level) */
++    pc::BE<int>* envelope;                 /* 0x6c: pairs of (ticks, level) */
+     signed char* volumeCurve;      /* 0x70: maps the resulting volume */
+     signed char* wheelCurve;       /* 0x74: maps the pitch wheel */
+     signed char* volLfo;           /* 0x78: one cycle of each oscillator */
+@@ -137,7 +137,7 @@
+     short type;
+     signed char level;
+     unsigned char unknown03;
+-    int param1;
++    GameAddr param1;                 /* PC: the effect file's address */
+     int param2;
+     char unknown0c[8];
+ };

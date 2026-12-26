@@ -1,0 +1,130 @@
+--- a/src/eagl_anim/RawPoseChannel.cpp
++++ b/src/eagl_anim/RawPoseChannel.cpp
+@@ -7,22 +7,22 @@
+ void RawPoseChannel::InitAnimMemoryMap(AnimMemoryMap *anim) {
+     RawPoseChannel *channel = reinterpret_cast<RawPoseChannel *>(anim);
+     int sigSize = channel->GetSigSize();
+-    int *sig = channel->GetNonInterpSig();
++    pc::BE<int> *sig = channel->GetNonInterpSig();
+     int i;
+     for (i = 0; i < sigSize;) {
+         int count = *sig++;
+         i++;
+         for (int j = 0; j < count; j++, sig++) {
+             i++;
+-            switch (*sig) {
++            switch (sig->get()) {
+             case EUL:
+-                *sig = reinterpret_cast<int>(EulF3);
++                *sig = pc::scriptCodeSlot(EulF3); // PC
+                 break;
+             case QUAT:
+-                *sig = reinterpret_cast<int>(QuatF4);
++                *sig = pc::scriptCodeSlot(QuatF4); // PC
+                 break;
+             case TRAN:
+-                *sig = reinterpret_cast<int>(TranF3);
++                *sig = pc::scriptCodeSlot(TranF3); // PC
+                 break;
+             default:
+                 printf("Bad signature channel type\n");
+@@ -36,15 +36,15 @@
+         i++;
+         for (int j = 0; j < count; j++, sig++) {
+             i++;
+-            switch (*sig) {
++            switch (sig->get()) {
+             case EUL:
+-                *sig = reinterpret_cast<int>(EulF3Interp);
++                *sig = pc::scriptCodeSlot(EulF3Interp); // PC
+                 break;
+             case QUAT:
+-                *sig = reinterpret_cast<int>(QuatF4Interp);
++                *sig = pc::scriptCodeSlot(QuatF4Interp); // PC
+                 break;
+             case TRAN:
+-                *sig = reinterpret_cast<int>(TranF3Interp);
++                *sig = pc::scriptCodeSlot(TranF3Interp); // PC
+                 break;
+             default:
+                 printf("Bad signature channel type\n");
+@@ -63,19 +63,19 @@
+     } else {
+         float t = frameTime - static_cast<float>(frame0);
+         if (t != 0.0f && interp) {
+-            int *sig = GetInterpSig();
+-            float *data0 = GetFrame(frame0);
+-            float *data1 = GetFrame(frame0 + 1);
+-            int *sigEnd = sig + GetSigSize();
++            pc::BE<int> *sig = GetInterpSig();
++            pc::BE<float> *data0 = GetFrame(frame0);
++            pc::BE<float> *data1 = GetFrame(frame0 + 1);
++            pc::BE<int> *sigEnd = sig + GetSigSize();
+             float *pose = outputPose;
+-            typedef void (*InterpFunc)(float, float *&, float *&, float *);
++            typedef void (*InterpFunc)(float, pc::BE<float> *&, pc::BE<float> *&, float *); // PC
+             InterpFunc eval;
+             int i, count;
+             if (!boneMask) {
+                 while (sig < sigEnd) {
+                     count = *sig++;
+                     for (i = 0; i < count; i++) {
+-                        eval = reinterpret_cast<InterpFunc>(*sig++);
++                        eval = pc::scriptCode<InterpFunc>((sig++)->get());
+                         eval(t, data0, data1, pose + 4);
+                     }
+                     pose += 12;
+@@ -87,12 +87,12 @@
+                     bool selected = boneMask->GetBone(bone);
+                     if (selected) {
+                         for (i = 0; i < count; i++) {
+-                            eval = reinterpret_cast<InterpFunc>(*sig++);
++                            eval = pc::scriptCode<InterpFunc>((sig++)->get());
+                             eval(t, data0, data1, pose + 4);
+                         }
+                     } else {
+                         for (i = 0; i < count; i++) {
+-                            eval = reinterpret_cast<InterpFunc>(*sig++);
++                            eval = pc::scriptCode<InterpFunc>((sig++)->get());
+                             if (eval == EulF3Interp || eval == TranF3Interp) {
+                                 data0 += 3;
+                                 data1 += 3;
+@@ -113,18 +113,18 @@
+ }
+ 
+ void RawPoseChannel::EvalFrame(int frame, float *outputPose, const BoneMask *boneMask) {
+-    int *sig = GetNonInterpSig();
+-    float *data = GetFrame(frame);
+-    int *sigEnd = GetInterpSig();
++    pc::BE<int> *sig = GetNonInterpSig();
++    pc::BE<float> *data = GetFrame(frame);
++    pc::BE<int> *sigEnd = GetInterpSig();
+     float *pose = outputPose;
+-    typedef void (*EvalFunc)(float *&, float *);
++    typedef void (*EvalFunc)(pc::BE<float> *&, float *); // PC
+     EvalFunc eval;
+     int i, count;
+     if (!boneMask) {
+         while (sig < sigEnd) {
+             count = *sig++;
+             for (i = 0; i < count; i++) {
+-                eval = reinterpret_cast<EvalFunc>(*sig++);
++                eval = pc::scriptCode<EvalFunc>((sig++)->get());
+                 eval(data, pose + 4);
+             }
+             pose += 12;
+@@ -136,12 +136,12 @@
+             bool selected = boneMask->GetBone(bone);
+             if (selected) {
+                 for (i = 0; i < count; i++) {
+-                    eval = reinterpret_cast<EvalFunc>(*sig++);
++                    eval = pc::scriptCode<EvalFunc>((sig++)->get());
+                     eval(data, pose + 4);
+                 }
+             } else {
+                 for (i = 0; i < count; i++) {
+-                    eval = reinterpret_cast<EvalFunc>(*sig++);
++                    eval = pc::scriptCode<EvalFunc>((sig++)->get());
+                     if (eval == EulF3 || eval == TranF3)
+                         data += 3;
+                     else if (eval == QuatF4)

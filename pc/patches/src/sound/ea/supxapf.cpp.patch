@@ -1,0 +1,22 @@
+--- a/src/sound/ea/supxapf.cpp
++++ b/src/sound/ea/supxapf.cpp
+@@ -8,7 +8,7 @@
+ int SNDDRV_getmastervoice(int);
+ void SNDPKTPLAYI_freeframes(int, int, int);
+ void* SNDPKTPLAYI_get(int, int, int*, int*);
+-extern "C" void* memset(void*, int, unsigned int);
++extern "C" void* memset(void*, int, __SIZE_TYPE__);
+ int SNDPKTPLAYI_voicetopackethandle(int);
+ int SNDDRV_getsamplechan(int);
+ 
+@@ -37,8 +37,8 @@
+                     predicted = 1;
+                 if (predicted) {
+                 Snd::XAFSTATE prediction;
+-                prediction.previous0 = ((short*)state->data)[0];
+-                prediction.previous1 = ((short*)state->data)[1];
++                prediction.previous0 = pc::readBE<short>(state->data);
++                prediction.previous1 = pc::readBE<short>((char*)state->data + 2);
+                 state->decoder->SetState(&prediction);
+                 state->data = (char*)state->data + 4;
+                 }

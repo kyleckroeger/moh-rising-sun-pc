@@ -1,0 +1,60 @@
+--- a/src/ea/filedev.cpp
++++ b/src/ea/filedev.cpp
+@@ -22,13 +22,13 @@
+ struct READREQUEST {
+     int state;                       /* 1 a short read through temp, 2 a misaligned head, 3 a run read in place, 4 a chunk of at
+                                         most 16 KB through temp, 5 finished */
+-    int dest;
++    GameAddr dest; // PC: this and the other places in memory are as wide as a pointer
+     int offset;
+     int size;
+-    int destAlignedDown;
+-    int destAlignedUp;
+-    int destEnd;
+-    int destEndAligned;
++    GameAddr destAlignedDown;
++    GameAddr destAlignedUp;
++    GameAddr destEnd;
++    GameAddr destEndAligned;
+     int offsetAligned;
+     int offsetAlignedUp;
+     int offsetEnd;
+@@ -218,9 +218,9 @@
+     }
+     {
+         READREQUEST *read = &gCurRead;
+-        int dest = read->dest;
++        GameAddr dest = read->dest;
+         if (dest == read->destAlignedUp) {
+-            int end = read->destEndAligned;
++            GameAddr end = read->destEndAligned;
+             if (dest < end) {
+                 gCurRead.state = 3;
+                 read->queued = DVDReadAsyncPrio(info, (void *)dest, end - dest, read->offset, AyncDVDCallback, 2);
+@@ -230,8 +230,8 @@
+     }
+     {
+         READREQUEST *read = &gCurRead;
+-        int end = read->destEnd;
+-        int dest = read->dest;
++        GameAddr end = read->destEnd;
++        GameAddr dest = read->dest;
+         if (end > dest) {
+             int length = (end - dest + 31) & ~31;
+             if (length > 16384)
+@@ -251,11 +251,11 @@
+     }
+     gCurRead.size = size;
+     gCurRead.offset = offset;
+-    gCurRead.dest = (int)buffer;
+-    gCurRead.destAlignedDown = gCurRead.dest & ~31;
+-    gCurRead.destAlignedUp = (gCurRead.dest + 31) & ~31;
++    gCurRead.dest = (GameAddr)buffer;
++    gCurRead.destAlignedDown = gCurRead.dest & ~(GameAddr)31;
++    gCurRead.destAlignedUp = (gCurRead.dest + 31) & ~(GameAddr)31;
+     gCurRead.destEnd = gCurRead.dest + gCurRead.size;
+-    gCurRead.destEndAligned = gCurRead.destEnd & ~31;
++    gCurRead.destEndAligned = gCurRead.destEnd & ~(GameAddr)31;
+     gCurRead.offsetAligned = gCurRead.offset & ~31;
+     gCurRead.offsetAlignedUp = (gCurRead.offset + 31) & ~31;
+     gCurRead.offsetEnd = gCurRead.offset + gCurRead.size;

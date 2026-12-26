@@ -1,0 +1,11 @@
+--- a/src/sound/ea/sbhdrcpy.c
++++ b/src/sound/ea/sbhdrcpy.c
+@@ -5,7 +5,7 @@
+ 
+ extern "C" {
+ int SNDbankheadersize(int);
+-void* memmove(void*, const void*, unsigned int);
++void* memmove(void*, const void*, __SIZE_TYPE__);
+ }
+ 
+ extern "C" int SNDbankheadercopy(void* buffer, int bank) {

@@ -1,0 +1,18 @@
+--- a/include/game/EAGLAnim/Event.h
++++ b/include/game/EAGLAnim/Event.h
+@@ -8,10 +8,11 @@
+ 
+ // total size: 0x10
+ struct Event {
+-    int eventId;       // offset 0x0, size 0x4
+-    float triggerTime; // offset 0x4, size 0x4
+-    float duration;    // offset 0x8, size 0x4
+-    float parameter;   // offset 0xC, size 0x4
++    // PC: bank data; events made at run time use the same order.
++    pc::BE<int> eventId;       // offset 0x0, size 0x4
++    pc::BE<float> triggerTime; // offset 0x4, size 0x4
++    pc::BE<float> duration;    // offset 0x8, size 0x4
++    pc::BE<float> parameter;   // offset 0xC, size 0x4
+ };
+ 
+ }; // namespace EAGLAnim

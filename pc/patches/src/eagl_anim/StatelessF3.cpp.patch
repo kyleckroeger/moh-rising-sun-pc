@@ -1,0 +1,17 @@
+--- a/src/eagl_anim/StatelessF3.cpp
++++ b/src/eagl_anim/StatelessF3.cpp
+@@ -1,11 +1,9 @@
+ // AI-assisted GR8E69 reconstruction. See docs/Animation.md and NOTICE.
+-#define FN_STATELESS_CALLED
++#include <new> // PC
+ #include "EAGLAnim/FnStatelessF3.h"
+ namespace EAGLAnim {
+ void StatelessF3::InitAnimMemoryMap(AnimMemoryMap *anim) {
+-    FnStatelessF3 temp;
+-    // The other words in this 24-byte prefix remain untouched.
+-    unsigned int *prefix = reinterpret_cast<unsigned int *>(anim) - 6;
+-    *prefix = *reinterpret_cast<unsigned int *>(&temp);
++    // PC: an object of its own, not a table pointer in the 24 bytes before the map; see FnAnimMemoryMap.h.
++    SetEmbeddedFnAnim(anim, 24, new (EAGLInternal::EAGLMalloc(sizeof(FnStatelessF3), 0)) FnStatelessF3);
+ }
+ } // namespace EAGLAnim

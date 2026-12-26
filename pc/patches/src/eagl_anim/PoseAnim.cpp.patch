@@ -1,0 +1,17 @@
+--- a/src/eagl_anim/PoseAnim.cpp
++++ b/src/eagl_anim/PoseAnim.cpp
+@@ -1,11 +1,10 @@
+ // AI-assisted GR8E69 reconstruction. See docs/Animation.md and NOTICE.
++#include <new> // PC
+ #include "EAGLAnim/FnPoseAnim.h"
+ 
+ namespace EAGLAnim {
+ void PoseAnim::InitAnimMemoryMap(AnimMemoryMap *anim) {
+-    FnPoseAnim temp;
+-    // Only the vtable pointer is patched in the reserved prefix of the map.
+-    unsigned int *prefix = reinterpret_cast<unsigned int *>(anim) - 4;
+-    *prefix = *reinterpret_cast<unsigned int *>(&temp);
++    // PC: an object of its own, not a table pointer in the 16 bytes before the map; see FnAnimMemoryMap.h.
++    SetEmbeddedFnAnim(anim, 16, new (EAGLInternal::EAGLMalloc(sizeof(FnPoseAnim), 0)) FnPoseAnim);
+ }
+ } // namespace EAGLAnim

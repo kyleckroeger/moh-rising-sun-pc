@@ -1,0 +1,19 @@
+--- a/include/game/EAGLAnim/FnAnimMemoryMap.h
++++ b/include/game/EAGLAnim/FnAnimMemoryMap.h
+@@ -21,6 +21,16 @@
+     AnimMemoryMap *mpAnim;
+ };
+ 
++// PC: the original keeps the functions of the types 22, 23 and 25 in the bank itself: loading writes the table pointer
++// into the words before the map, prefix bytes in all, and those are then the object. It is larger here, so loading
++// allocates it, and the first of these words holds its address. The bank's destructor frees nothing.
++inline void SetEmbeddedFnAnim(AnimMemoryMap *anim, int prefix, FnAnimMemoryMap *fn) {
++    *reinterpret_cast<pc::ScriptPtr<FnAnimMemoryMap> *>(reinterpret_cast<char *>(anim) - prefix) = fn;
++}
++inline FnAnimMemoryMap *GetEmbeddedFnAnim(AnimMemoryMap *anim, int prefix) {
++    return *reinterpret_cast<pc::ScriptPtr<FnAnimMemoryMap> *>(reinterpret_cast<char *>(anim) - prefix);
++}
++
+ } // namespace EAGLAnim
+ 
+ #endif

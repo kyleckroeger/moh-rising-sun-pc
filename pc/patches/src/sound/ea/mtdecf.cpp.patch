@@ -1,0 +1,12 @@
+--- a/src/sound/ea/mtdecf.cpp
++++ b/src/sound/ea/mtdecf.cpp
+@@ -323,8 +323,7 @@
+ }
+ 
+ static inline void ReadShort(short &value, const unsigned char *source) {
+-    ((unsigned char *)&value)[0] = source[0];
+-    ((unsigned char *)&value)[1] = source[1];
++    value = pc::readBE<short>(source);  // PC: big-endian in the data
+ }
+ 
+ int CMTBLKDecf::Decode(float **output, int count) {

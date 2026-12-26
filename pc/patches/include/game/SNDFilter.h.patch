@@ -1,0 +1,12 @@
+--- a/include/game/SNDFilter.h
++++ b/include/game/SNDFilter.h
+@@ -4,6 +4,9 @@
+ /* The software mixer's filter stages (sf*.c, stretch.c, the sup*.c unpackers). Every stage starts with the same 28 bytes and asks its
+    input stages for samples through process. The ...STATE types are named by the mangled symbols; the members are inferred.
+    Adapted from the Frontline decompilation's include/game/SNDFilter.h (CC0); see docs/research/frontline-audio.md. */
++/* PC: the samples that the mixer's work buffers hold (smixer.c) and time-stretching may ask for (stretch.c) */
++#define STRETCHMAXFRAMES 3072
++
+ struct SFILTER {
+     int (*process)(void* filter, int count, void* source, void* destination, int port); /* returns the samples made; 0 or less: none */
+     void (*restore)(void* filter);   /* 0x04: frees what the stage holds, or null */

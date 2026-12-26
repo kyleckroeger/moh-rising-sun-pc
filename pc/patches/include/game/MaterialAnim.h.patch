@@ -1,0 +1,34 @@
+--- a/include/game/MaterialAnim.h
++++ b/include/game/MaterialAnim.h
+@@ -6,20 +6,21 @@
+ class MaterialAnim {
+   public:
+     void Update(float);
+-    float rate;                         // +0x00
+-    int mode;                           // +0x04: 1 repeats, 2 goes back and forth and 3 stands still.
+-    int reverse;                        // +0x08: set on the way back of mode 2.
+-    float frame;                        // +0x0c
+-    unsigned int updateFrame;           // +0x10
+-    _STL::vector<void *> *bindings;     // +0x14: the matrices of the model's "MatAnim" variables, CMatrix each.
+-    int part, group, index, count;      // The model, its group and the variable's number, then the entries.
++    // PC: read in place, big-endian; bindings is set at run time.
++    pc::BE<float> rate;                 // +0x00
++    pc::BE<int> mode;                           // +0x04: 1 repeats, 2 goes back and forth and 3 stands still.
++    pc::BE<int> reverse;                        // +0x08: set on the way back of mode 2.
++    pc::BE<float> frame;                        // +0x0c
++    pc::BE<unsigned int> updateFrame;           // +0x10
++    pc::BEPtr32<_STL::vector<void *> > bindings;     // +0x14: the matrices of the model's "MatAnim" variables, CMatrix each.
++    pc::BE<int> part, group, index, count;      // The model, its group and the variable's number, then the entries.
+     struct Key {
+-        float u, v, scaleU, scaleV, x, y, z;
++        pc::BE<float> u, v, scaleU, scaleV, x, y, z;
+     } entries[1]; // Variable length.
+ };
+ struct MaterialAnimList {
+-    int count;
+-    MaterialAnim *anims[1];
++    pc::BE<int> count;
++    pc::BEPtr32<MaterialAnim> anims[1];
+ };
+ typedef char CheckMaterialAnimSize[1]; /* GameCube layout check */
+ #endif

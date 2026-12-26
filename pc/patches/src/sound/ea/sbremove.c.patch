@@ -1,0 +1,11 @@
+--- a/src/sound/ea/sbremove.c
++++ b/src/sound/ea/sbremove.c
+@@ -50,7 +50,7 @@
+         }
+     }
+     if (sndgs.banks[bank].samples)
+-        SNDPLATFORM_memfree(8, (unsigned int)sndgs.banks[bank].samples);
++        SNDPLATFORM_memfree(8, (unsigned int)(GameAddr)sndgs.banks[bank].samples);
+     sndgs.banks[bank].header = 0;
+     sndgs.banks[bank].loading = 0;
+     SNDSYS_leavecritical();

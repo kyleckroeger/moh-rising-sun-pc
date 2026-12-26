@@ -1,0 +1,111 @@
+--- a/src/sound/ea/path.c
++++ b/src/sound/ea/path.c
+@@ -274,8 +274,8 @@
+         return -1;
+ 
+     saved = *track;
+-    // Two four-byte transition records at +20 and +24. On this target
+-    // bit 15 of the packed word is the sign bit of the current node.
++    // Two four-byte transition records. PC: the current node is the packed word's high half on a
++    // little-endian host, so its sign bit is bit 31 (bit 15 in the original).
+     memcpy(&back, (unsigned char*)track + offsetof(PATHTRACKVIEW, baseVolume), sizeof(back));
+     memcpy(&cell, &back, sizeof(cell));
+     cell.kind = 0;
+@@ -340,7 +340,7 @@
+                     result = PATHI_queuenode(track, pfstate->events[0].type);
+                 }
+             } else {
+-                if (!(back & 0x8000)) {
++                if (!(back & 0x80000000)) {
+                     if (pfstate->events[0].type) {
+                         PATHX_stop(track->xtrack);
+                     } else if ((unsigned int)pfstate->events[0].value0c < (unsigned int)pfstate->events[0].value10) {
+@@ -782,6 +782,59 @@
+     PATHI_servicetask();
+ }
+ 
++/* PC: turns a map's big-endian values into the host's, once: the magic number is done last, and shows a map that was added before. Nodes
++   may share a nodemap entry's data, and the samples have no count of their own: the nodes' highest one is it. */
++static void swapshort(short* value) { *value = (short)__builtin_bswap16((unsigned short)*value); }
++static void swapint(int* value) { *value = (int)__builtin_bswap32((unsigned int)*value); }
++
++static void convertmap(PATHMAPVIEW* map) {
++    int i;
++    int j;
++    int samples = 0;
++    int cells;
++    int* routes;
++    int* entry;
++    PATHNODEVIEW* node;
++    PATHCELLVIEW* cell;
++    unsigned char* table;
++
++    if (map->magic != __builtin_bswap32(0x50464478))
++        return;
++    map->version = __builtin_bswap32(map->version);
++    map->nodes = __builtin_bswap16(map->nodes);
++    if ((map->version & 0xffff0000) == 0x03020000 && map->nodes) {
++        for (i = 0; i < map->nodes; i++)
++            swapshort(&map->nodemapStart[i]);
++        for (i = 0; i < map->nodes; i++) {
++            for (j = 0; j < i && map->nodemapStart[j] != map->nodemapStart[i]; j++)
++                ;
++            if (j < i)
++                continue;
++            node = (PATHNODEVIEW*)((int*)map + map->nodemapStart[i]);
++            swapshort(&node->sample);
++            if (node->sample > samples)
++                samples = node->sample;
++            for (j = 0; j < node->branches; j++)
++                swapshort(&node->branch[j].node);
++        }
++        /* the tables that follow the last node, as PATH_addmapfile finds them */
++        node = (PATHNODEVIEW*)((int*)map + map->nodemapStart[map->nodes - 1]);
++        table = (unsigned char*)node->branch + node->branches * 4;
++        cells = (map->events * map->beats * map->columns + 3) & ~3;
++        cell = (PATHCELLVIEW*)(table + cells);
++        for (i = 0; i < map->cellCount; i++)
++            swapshort(&cell[i].node);
++        routes = (int*)(cell + map->cellCount);
++        for (i = 0; i <= map->routeCount; i++)
++            swapint(&routes[i]);
++        for (entry = (int*)map + routes[0]; entry < (int*)map + routes[map->routeCount]; entry++)
++            swapint(entry);
++        for (i = 0; i < map->columns + samples * 2; i++)
++            swapint(&entry[i]);
++    }
++    map->magic = 0x50464478;
++}
++
+ int PATH_addmapfile(PATHMAPVIEW* map) {
+     int slot = 4;
+     int result = -1;
+@@ -796,6 +849,7 @@
+         PATHI_init();
+     if (pfactive)
+         return -18;
++    convertmap(map);
+     voice = map->voice;
+     count = 0;
+     for (i = 0; i < 4; i++) {
+@@ -883,6 +937,8 @@
+     char label[32];
+     PATHQUEUEVIEW* queue;
+ } PATHTRACKBUILDVIEW;
++_Static_assert(sizeof(PATHTRACKBUILDVIEW) == sizeof(PATHTRACKVIEW) && offsetof(PATHTRACKBUILDVIEW, play) == offsetof(PATHTRACKVIEW, baseVolume)
++                   && offsetof(PATHTRACKBUILDVIEW, queue) == offsetof(PATHTRACKVIEW, queue), "two views of one record");
+ 
+ int PATH_createtrackfrombuf(unsigned int handle, int slot, char* name, unsigned int latency,
+                                         struct SNDPLAYOPTS* opts, int count, int streamSize, char* buffer,
+@@ -985,9 +1041,9 @@
+ // and 16 bytes per node, then taken up to the next multiple of 16. The function
+ // name comes from the symbol; the meaning of the sizes is inferred.
+ int PATH_overheadtrack(int nodes, int streams) {
+-    int size = PATHX_overheadtrack(nodes, streams) + 220;
++    int size = PATHX_overheadtrack(nodes, streams) + sizeof(PATHTRACKBUILDVIEW); // PC: 220 in the original
+ 
+-    size += nodes * 16;
++    size += nodes * sizeof(PATHQUEUEVIEW);
+     size += 16 - size % 16;
+     return size;
+ }

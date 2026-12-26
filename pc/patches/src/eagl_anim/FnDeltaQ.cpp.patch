@@ -1,0 +1,64 @@
+--- a/src/eagl_anim/FnDeltaQ.cpp
++++ b/src/eagl_anim/FnDeltaQ.cpp
+@@ -84,7 +84,7 @@
+             d = reinterpret_cast<DeltaQDelta *>(floorPhys + deltaQ->mNumBones) +
+                 (floorDeltaIdx - 1) * deltaQ->mNumBones;
+             for (int ibone = 0; ibone < deltaQ->mNumBones; ibone++) {
+-                DeltaQRecoverW(d->mW, mPrevQs[ibone]);
++                DeltaQRecoverW(d->W(), mPrevQs[ibone]);
+                 d++;
+             }
+         } else if (prevDeltaIdx > floorDeltaIdx) {
+@@ -105,7 +105,7 @@
+             d = reinterpret_cast<DeltaQDelta *>(floorPhys + deltaQ->mNumBones) +
+                 (floorDeltaIdx - 1) * deltaQ->mNumBones;
+             for (int ibone = 0; ibone < deltaQ->mNumBones; ibone++) {
+-                DeltaQRecoverW(d->mW, mPrevQs[ibone]);
++                DeltaQRecoverW(d->W(), mPrevQs[ibone]);
+                 d++;
+             }
+         }
+@@ -152,7 +152,7 @@
+                     q.x += mPrevQs[ibone].x;
+                     q.y += mPrevQs[ibone].y;
+                     q.z += mPrevQs[ibone].z;
+-                    DeltaQRecoverW(d->mW, q);
++                    DeltaQRecoverW(d->W(), q);
+                     LerpNormalizedQ(mPrevQs[ibone], q, scale,
+                                     *reinterpret_cast<COORD4 *>(&sqt[boneIdxs[ibone] * 12 + 4]));
+                     d++;
+@@ -255,7 +255,7 @@
+                 (floorDeltaIdx - 1) * deltaQ->mNumBones;
+             for (int ibone = 0; ibone < deltaQ->mNumBones; ibone++) {
+                 if (boneMask->GetBone(boneIdxs[ibone]))
+-                    DeltaQRecoverW(d->mW, mPrevQs[ibone]);
++                    DeltaQRecoverW(d->W(), mPrevQs[ibone]);
+                 d++;
+             }
+         } else if (prevDeltaIdx > floorDeltaIdx) {
+@@ -279,7 +279,7 @@
+                 (floorDeltaIdx - 1) * deltaQ->mNumBones;
+             for (int ibone = 0; ibone < deltaQ->mNumBones; ibone++) {
+                 if (boneMask->GetBone(boneIdxs[ibone]))
+-                    DeltaQRecoverW(d->mW, mPrevQs[ibone]);
++                    DeltaQRecoverW(d->W(), mPrevQs[ibone]);
+                 d++;
+             }
+         }
+@@ -330,7 +330,7 @@
+                         q.x += mPrevQs[ibone].x;
+                         q.y += mPrevQs[ibone].y;
+                         q.z += mPrevQs[ibone].z;
+-                        DeltaQRecoverW(d->mW, q);
++                        DeltaQRecoverW(d->W(), q);
+                         LerpNormalizedQ(
+                             mPrevQs[ibone], q, scale,
+                             *reinterpret_cast<COORD4 *>(&sqt[boneIdxs[ibone] * 12 + 4]));
+@@ -373,6 +373,6 @@
+ 
+ inline DeltaQPhysical *DeltaQ::GetConstPhysical() {
+     unsigned char *data = GetConstBoneIdx() + mNumConstBones;
+-    return reinterpret_cast<DeltaQPhysical *>(AlignSize2(reinterpret_cast<unsigned int>(data)));
++    return reinterpret_cast<DeltaQPhysical *>(AlignAddress(reinterpret_cast<GameAddr>(data), 2));
+ }
+ } // namespace EAGLAnim

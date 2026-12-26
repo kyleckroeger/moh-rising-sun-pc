@@ -1,0 +1,11 @@
+--- a/src/sound/SoundAliasEvent.cpp
++++ b/src/sound/SoundAliasEvent.cpp
+@@ -8,7 +8,7 @@
+ 
+ static SoundEntryPool s_entries;
+ // Descriptive helper; the meanings of the two copied words remain unknown.
+-static inline void SetFields(SoundEntry &entry, int a, int b) {
++static inline void SetFields(SoundEntry &entry, GameAddr a, int b) {
+     entry.field_84 = a;
+     entry.field_88 = b;
+ }

@@ -1,0 +1,11 @@
+--- a/src/sound/ea/eaxadecf.cpp
++++ b/src/sound/ea/eaxadecf.cpp
+@@ -34,7 +34,7 @@
+ struct RawSample { short value; } __attribute__((packed));
+ 
+ static inline void ReadShort(short &value, const unsigned char *source) {
+-    short sample = ((const RawSample *)source)->value;
++    short sample = pc::readBE<short>(source);  // PC: big-endian in the data
+     memcpy(&value, &sample, sizeof(sample));
+ }
+ 

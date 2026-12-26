@@ -1,0 +1,149 @@
+--- a/src/sound/ea/stpparse.c
++++ b/src/sound/ea/stpparse.c
+@@ -3,14 +3,19 @@
+ #include "SNDBank.h"
+ #include "SNDGlobals.h"
+ 
+-int snddefaultenvelope[2] = {0x7fffffff, 0x7f};
++pc::BE<int> snddefaultenvelope[2] = {0x7fffffff, 0x7f};
+ int SNDI_gettag(SNDTAGINFO*);
+ 
++/* PC: the original adds the two as integers; a tag that is missing leaves both 0 */
++static inline unsigned char* tagpointer(unsigned char* data, int value) {
++    return data ? data + value : 0;
++}
++
+ int SNDI_parsetimbre(void** stream, SNDIPATCHHEADER* header) {
+     int tagvalue[43];
+-    int tagdata[43];
++    unsigned char* tagdata[43];
+     int extvalue[46];
+-    int extdata[46];
++    unsigned char* extdata[46];
+     int chan[6] = {0};
+     SNDTAGINFO info;
+     int i;
+@@ -49,7 +54,7 @@
+     tagvalue[19] = 0;
+     header->userdatacount = 0;
+     tagvalue[23] = 0;
+-    tagvalue[25] = (int)snddefaultenvelope;
++    tagvalue[25] = 0;
+     tagvalue[26] = 0;
+     tagvalue[38] = 0;
+     tagvalue[39] = 0;
+@@ -90,7 +95,7 @@
+     while (SNDI_gettag(&info)) {
+         if (info.tag < 43) {
+             tagvalue[info.tag] = info.value;
+-            tagdata[info.tag] = (int)info.data;
++            tagdata[info.tag] = info.data;
+             if (info.tag == 20) {
+                 header->userdata[header->userdatacount] = info.data;
+                 header->userdatasize[header->userdatacount] = info.length;
+@@ -98,24 +103,24 @@
+             }
+         } else if (info.tag >= 128 && info.tag < 174) {
+             extvalue[info.tag - 128] = info.value;
+-            extdata[info.tag - 128] = (int)info.data;
++            extdata[info.tag - 128] = info.data;
+             if (info.tag == 152) {
+-                header->stretch[0] = (int)info.data;
++                header->stretch[0] = info.data;
+                 header->stretchSize[0] = info.length;
+             } else if (info.tag == 153) {
+-                header->stretch[1] = (int)info.data;
++                header->stretch[1] = info.data;
+                 header->stretchSize[1] = info.length;
+             } else if (info.tag == 154) {
+-                header->stretch[2] = (int)info.data;
++                header->stretch[2] = info.data;
+                 header->stretchSize[2] = info.length;
+             } else if (info.tag == 155) {
+-                header->stretch[3] = (int)info.data;
++                header->stretch[3] = info.data;
+                 header->stretchSize[3] = info.length;
+             } else if (info.tag == 164) {
+-                header->stretch[4] = (int)info.data;
++                header->stretch[4] = info.data;
+                 header->stretchSize[4] = info.length;
+             } else if (info.tag == 165) {
+-                header->stretch[5] = (int)info.data;
++                header->stretch[5] = info.data;
+                 header->stretchSize[5] = info.length;
+             }
+         } else if (info.tag == 254) {
+@@ -138,10 +143,10 @@
+     header->volumeRandom = tagvalue[15];
+     header->detune = tagvalue[16];
+     header->detuneRandom = tagvalue[17];
+-    header->volumeCurve = (signed char*)(tagdata[18] + tagvalue[18]);
++    header->volumeCurve = (signed char*)tagpointer(tagdata[18], tagvalue[18]);
+     header->fxSend = tagvalue[19];
+-    header->wheelCurve = (signed char*)(tagdata[23] + tagvalue[23]);
+-    header->envelope = (int*)(tagdata[25] + tagvalue[25]);
++    header->wheelCurve = (signed char*)tagpointer(tagdata[23], tagvalue[23]);
++    header->envelope = tagdata[25] ? (pc::BE<int>*)(tagdata[25] + tagvalue[25]) : snddefaultenvelope;
+     header->loopDataOffset[0] = tagvalue[26];
+     header->loopDataOffset[1] = tagvalue[38];
+     header->loopDataOffset[2] = tagvalue[39];
+@@ -149,10 +154,10 @@
+     header->loopDataOffset[4] = tagvalue[41];
+     header->loopDataOffset[5] = tagvalue[42];
+     header->envelopeLevel = tagvalue[28];
+-    header->volLfo = (signed char*)(tagdata[29] + tagvalue[29]);
++    header->volLfo = (signed char*)tagpointer(tagdata[29], tagvalue[29]);
+     header->volLfoLength = tagvalue[30];
+     header->volLfoRandom = tagvalue[31];
+-    header->pitchLfo = (signed char*)(tagdata[32] + tagvalue[32]);
++    header->pitchLfo = (signed char*)tagpointer(tagdata[32], tagvalue[32]);
+     header->pitchLfoLength = tagvalue[33];
+     header->pitchLfoDepth = tagvalue[34];
+     header->pitchLfoRandom = tagvalue[35];
+@@ -166,7 +171,7 @@
+     header->loopStart = extvalue[6];
+     header->loopEnd = extvalue[7];
+     header->rendermode = extvalue[12];
+-    header->data = (unsigned char**)extdata[10];
++    header->data = (pc::BE<unsigned int>*)extdata[10];
+     header->offsets[0] = extvalue[8];
+     chan[0] = extvalue[28];
+     header->offsets[1] = extvalue[9];
+@@ -179,25 +184,25 @@
+     chan[4] = extvalue[38];
+     header->offsets[5] = extvalue[35];
+     chan[5] = extvalue[39];
+-    header->coefs[0] = (unsigned char*)extdata[15];
+-    header->coefs[1] = (unsigned char*)extdata[16];
+-    header->loopContext[0] = (unsigned short*)extdata[13];
+-    header->loopContext[1] = (unsigned short*)extdata[14];
++    header->coefs[0] = extdata[15];
++    header->coefs[1] = extdata[16];
++    header->loopContext[0] = (pc::BE<unsigned short>*)extdata[13];
++    header->loopContext[1] = (pc::BE<unsigned short>*)extdata[14];
+     if (header->channels > 2) {
+-        header->coefs[2] = (unsigned char*)extdata[17];
+-        header->loopContext[2] = (unsigned short*)extdata[11];
++        header->coefs[2] = extdata[17];
++        header->loopContext[2] = (pc::BE<unsigned short>*)extdata[11];
+     }
+     if (header->channels > 3) {
+-        header->coefs[3] = (unsigned char*)extdata[43];
+-        header->loopContext[3] = (unsigned short*)extdata[40];
++        header->coefs[3] = extdata[43];
++        header->loopContext[3] = (pc::BE<unsigned short>*)extdata[40];
+     }
+     if (header->channels > 4) {
+-        header->coefs[4] = (unsigned char*)extdata[44];
+-        header->loopContext[4] = (unsigned short*)extdata[41];
++        header->coefs[4] = extdata[44];
++        header->loopContext[4] = (pc::BE<unsigned short>*)extdata[41];
+     }
+     if (header->channels > 5) {
+-        header->coefs[5] = (unsigned char*)extdata[45];
+-        header->loopContext[5] = (unsigned short*)extdata[42];
++        header->coefs[5] = extdata[45];
++        header->loopContext[5] = (pc::BE<unsigned short>*)extdata[42];
+     }
+     for (i = 0; i < header->channels; i++) {
+         if (sndgs.opts.speakers == 2 && header->channels == 2)

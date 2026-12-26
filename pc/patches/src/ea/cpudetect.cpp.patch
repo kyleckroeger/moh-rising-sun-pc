@@ -1,0 +1,14 @@
+--- a/src/ea/cpudetect.cpp
++++ b/src/ea/cpudetect.cpp
+@@ -8,10 +8,8 @@
+ 
+ extern CPUInfo cpuinfo;
+ 
+-unsigned int coreClock __attribute__((address(0x800000fc)));
+-
+ extern "C" unsigned int CPU_detect() {
+-    unsigned int rate = coreClock;
++    unsigned int rate = pcCoreClock(); // PC: not at 0x800000fc
+     cpuinfo.clock = rate;
+     strcpy(cpuinfo.name, "Gekko PowerPC");
+     return rate;

@@ -1,0 +1,14 @@
+--- a/src/sound/GameSoundEmitter.cpp
++++ b/src/sound/GameSoundEmitter.cpp
+@@ -8,8 +8,11 @@
+ #include "PlayerObject.h"
+ #include "ListenerDirection.h"
+ #include "GameSettings.h"
++#include "SoundManager.h"
+ extern "C" float atan2f(float, float);
+ int CalculateAzimuth(const CVector3 &, const CPlayerObject *);
++static_assert(sizeof(SceneNodeSoundEmitter) <= sizeof(SoundEntry::emitterStorage) &&
++              sizeof(PositionSoundEmitter) <= sizeof(SoundEntry::emitterStorage), "SoundEntry::SetEmitter clones either into it");
+ 
+ void SceneNodeSoundEmitter::SetSceneNode(ISceneNode *sceneNode) {
+     node.Assign(sceneNode);

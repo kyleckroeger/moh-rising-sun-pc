@@ -1,0 +1,30 @@
+--- a/include/game/EAGLAnim/CsisEventChannel.h
++++ b/include/game/EAGLAnim/CsisEventChannel.h
+@@ -23,9 +23,9 @@
+ 
+     void SetCsisDictionary(CsisDictionary *dict) { mCsisDict = dict; }
+ 
+-    unsigned short *GetCsisDataIndex() { return mCsisDataIndex; }
++    pc::BE<unsigned short> *GetCsisDataIndex() { return mCsisDataIndex; }
+ 
+-    void SetCsisDataIndex(unsigned short *data) { mCsisDataIndex = data; }
++    void SetCsisDataIndex(pc::BE<unsigned short> *data) { mCsisDataIndex = data; }
+ 
+     unsigned char *GetCsisData() { return mCsisData; }
+ 
+@@ -41,10 +41,11 @@
+               EventHandler **eventHandlers, void *extraData);
+ 
+   private:
+-    int mNumEvents;                 // offset 0x4, size 0x4
+-    CsisDictionary *mCsisDict;      // offset 0x8, size 0x4
+-    unsigned short *mCsisDataIndex; // offset 0xC, size 0x4
+-    unsigned char *mCsisData;       // offset 0x10, size 0x4
++    // PC: bank data
++    pc::BE<int> mNumEvents;                                // offset 0x4, size 0x4
++    pc::ScriptPtr<CsisDictionary> mCsisDict;               // offset 0x8, size 0x4
++    pc::ScriptPtr<pc::BE<unsigned short> > mCsisDataIndex; // offset 0xC, size 0x4
++    pc::ScriptPtr<unsigned char> mCsisData;                // offset 0x10, size 0x4
+ };
+ 
+ }; // namespace EAGLAnim

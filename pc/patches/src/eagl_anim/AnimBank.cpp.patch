@@ -1,0 +1,21 @@
+--- a/src/eagl_anim/AnimBank.cpp
++++ b/src/eagl_anim/AnimBank.cpp
+@@ -10,15 +10,15 @@
+     FnCompoundChannel *fnComp;
+     switch (animMem->GetType().GetType()) {
+     case AnimTypeId::ANIM_STATELESSQ:
+-        fnStatelessQ = reinterpret_cast<FnAnimMemoryMap *>(reinterpret_cast<char *>(animMem) - 24);
++        fnStatelessQ = GetEmbeddedFnAnim(animMem, 24) /* PC */;
+         fnStatelessQ->SetAnimMemoryMap(animMem);
+         return fnStatelessQ;
+     case AnimTypeId::ANIM_STATELESSF3:
+-        fnStatelessF3 = reinterpret_cast<FnAnimMemoryMap *>(reinterpret_cast<char *>(animMem) - 24);
++        fnStatelessF3 = GetEmbeddedFnAnim(animMem, 24) /* PC */;
+         fnStatelessF3->SetAnimMemoryMap(animMem);
+         return fnStatelessF3;
+     case AnimTypeId::ANIM_POSEANIM:
+-        fnPoseAnim = reinterpret_cast<FnAnimMemoryMap *>(reinterpret_cast<char *>(animMem) - 16);
++        fnPoseAnim = GetEmbeddedFnAnim(animMem, 16) /* PC */;
+         fnPoseAnim->SetAnimMemoryMap(animMem);
+         return fnPoseAnim;
+     case AnimTypeId::ANIM_COMPOUND:

@@ -1,0 +1,56 @@
+--- a/include/game/EAGLAnim/Skeleton.h
++++ b/include/game/EAGLAnim/Skeleton.h
+@@ -7,12 +7,29 @@
+ namespace EAGLAnim {
+ // Reconstructed names follow the CC0 nfsmw reference; layout from GR8E69 accesses.
+ struct BoneData {
+-    COORD3 mS;
+-    int mParentIdx;
+-    COORD4 mQ;
+-    COORD3 mT;
+-    int mLeftRightIdx;
+-    EAGL::Transform mInvBaseMatrix;
++    // PC: big-endian file data.
++    struct Vector3 {
++        pc::BE<float> x, y, z;
++    };
++    struct Vector4 {
++        pc::BE<float> x, y, z, w;
++    };
++    struct Matrix {
++        pc::BE<float> m[4][4];
++        operator EAGL::Transform() const {
++            EAGL::Transform result;
++            for (int i = 0; i < 4; i++)
++                for (int j = 0; j < 4; j++)
++                    result.m[i][j] = m[i][j];
++            return result;
++        }
++    };
++    Vector3 mS;
++    pc::BE<int> mParentIdx;
++    Vector4 mQ;
++    Vector3 mT;
++    pc::BE<int> mLeftRightIdx;
++    Matrix mInvBaseMatrix;
+ };
+ // Only observed serialized sixteen-byte header; BoneData records follow it.
+ class SkeletonData {
+@@ -20,12 +37,13 @@
+     int GetNumBones() const { return mNumBones; }
+     BoneData *GetBoneData() { return reinterpret_cast<BoneData *>(this + 1); }
+     const BoneData *GetBoneData() const { return reinterpret_cast<const BoneData *>(this + 1); }
+-    const float *GetInvBoneScales() const { return mInvBoneScales; }
++    const pc::BE<float> *GetInvBoneScales() const { return mInvBoneScales; }
+ 
+   private:
+-    unsigned short unknown_0, unknown_2, unknown_4, unknown_6;
+-    int mNumBones;
+-    float *mInvBoneScales;
++    // PC: big-endian file data; the pointer is relocated.
++    pc::BE<unsigned short> unknown_0, unknown_2, unknown_4, unknown_6;
++    pc::BE<int> mNumBones;
++    pc::ScriptPtr<pc::BE<float> > mInvBoneScales;
+ };
+ extern void (*MatrixMultiply)(EAGL::Transform *, const EAGL::Transform *, const EAGL::Transform *);
+ class Skeleton : public SkeletonData {

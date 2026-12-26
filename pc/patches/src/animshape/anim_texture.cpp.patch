@@ -1,0 +1,21 @@
+--- a/src/animshape/anim_texture.cpp
++++ b/src/animshape/anim_texture.cpp
+@@ -17,8 +17,7 @@
+ _STL::map<int, AnimShape::InitParams> AnimShape::ms_initMap;
+ 
+ void AnimShape::Decompress(int index) {
+-    char *base = reinterpret_cast<char *>(shapeFile);
+-    pendingShape = reinterpret_cast<SHAPE *>(base + *reinterpret_cast<unsigned int *>(base + 20 + index * 8));
++    pendingShape = shapeFile->Shape(index); // PC: read the big-endian offset directly
+     dirty = 1;
+ }
+ 
+@@ -290,7 +289,7 @@
+ }
+ 
+ void AnimShape::UnRegisterTAR(EAGL::TAR &tar) {
+-    EAGL::TAR **it = _STL::find(tars.begin(), tars.end(), &tar);
++    _STL::vector<EAGL::TAR *>::iterator it = _STL::find(tars.begin(), tars.end(), &tar);
+     if (it != tars.end())
+         tars.erase(it);
+ }

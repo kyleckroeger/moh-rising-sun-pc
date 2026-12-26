@@ -1,0 +1,71 @@
+--- a/src/eagl_anim/FnStatelessQ.cpp
++++ b/src/eagl_anim/FnStatelessQ.cpp
+@@ -15,8 +15,7 @@
+     *reinterpret_cast<unsigned int *>(&out) = ExpandComponent(val);
+ }
+ static inline COORD4 &StatelessQuaternion(unsigned int slot, float *out) {
+-    unsigned int byteOffset = sizeof(float) * slot;
+-    return *reinterpret_cast<COORD4 *>(byteOffset + reinterpret_cast<unsigned int>(out));
++    return *reinterpret_cast<COORD4 *>(out + slot); // PC: no address arithmetic in ints
+ }
+ bool FnStatelessQ::EvalSQT(float currTime, float *sqt, const BoneMask *boneMask) {
+     if (mUseFPS)
+@@ -74,13 +73,13 @@
+         if (mBoneMask)
+             mBoneMask = 0;
+         float *out = sqt + 4;
+-        unsigned short *data = anim->GetData();
++        pc::BE<unsigned short> *data = anim->GetData();
+         int numBones = anim->mNumBones;
+-        unsigned short *floorData = anim->GetFrameData(data, floorKey);
++        pc::BE<unsigned short> *floorData = anim->GetFrameData(data, floorKey);
+         unsigned char *boneIdxs = anim->mBoneIdxs;
+         int i, dofIdx;
+         if (lerpReqd && floorKey < anim->mNumKeys - 1) {
+-            unsigned short *ceilData = anim->GetFrameData(data, floorKey + 1);
++            pc::BE<unsigned short> *ceilData = anim->GetFrameData(data, floorKey + 1);
+             for (i = 0; i < numBones; i++) {
+                 QuaternionBits a, b;
+                 a.bits[0] = ExpandComponent(*floorData++);
+@@ -113,7 +112,7 @@
+         }
+         int numConst = anim->mNumConstBones;
+         if (numConst > 0) {
+-            unsigned short *constData = anim->GetConstData(data);
++            pc::BE<unsigned short> *constData = anim->GetConstData(data);
+             unsigned char *constIdxs = anim->GetConstBoneIdx();
+             for (i = 0; i < numConst; i++) {
+                 dofIdx = constIdxs[i] * 12;
+@@ -136,18 +135,18 @@
+         mBoneMask = boneMask;
+     StatelessQ *anim = reinterpret_cast<StatelessQ *>(mpAnim);
+     float *out = sqt + 4;
+-    unsigned short *data = anim->GetData();
++    pc::BE<unsigned short> *data = anim->GetData();
+     int numBones = anim->mNumBones;
+-    unsigned short *floorData = anim->GetFrameData(data, floorKey);
++    pc::BE<unsigned short> *floorData = anim->GetFrameData(data, floorKey);
+     unsigned char *boneIdxs = anim->mBoneIdxs;
+     int i, dofIdx;
+-    unsigned short *floorPtr;
++    pc::BE<unsigned short> *floorPtr;
+     if (lerpReqd && floorKey < anim->mNumKeys - 1) {
+-        unsigned short *ceilData = anim->GetFrameData(data, floorKey + 1);
++        pc::BE<unsigned short> *ceilData = anim->GetFrameData(data, floorKey + 1);
+         for (i = 0; i < numBones; i++) {
+             if (boneMask->GetBone(boneIdxs[i])) {
+                 floorPtr = floorData + i * 4;
+-                unsigned short *ceilPtr = ceilData + i * 4;
++                pc::BE<unsigned short> *ceilPtr = ceilData + i * 4;
+                 QuaternionBits a, b;
+                 a.bits[0] = ExpandComponent(*floorPtr++);
+                 a.bits[1] = ExpandComponent(*floorPtr++);
+@@ -183,7 +182,7 @@
+     }
+     int numConst = anim->mNumConstBones;
+     if (numConst > 0) {
+-        unsigned short *constData = anim->GetConstData(data);
++        pc::BE<unsigned short> *constData = anim->GetConstData(data);
+         unsigned char *constIdxs = anim->GetConstBoneIdx();
+         for (i = 0; i < numConst; i++) {
+             if (boneMask->GetBone(constIdxs[i])) {

@@ -1,0 +1,11 @@
+--- a/src/sound/ea/sgparse.cpp
++++ b/src/sound/ea/sgparse.cpp
+@@ -3,7 +3,7 @@
+ #include "SNDTypes.h"
+ #include "SNDGlobals.h"
+ 
+-extern "C" void* memset(void*, int, unsigned int);
++extern "C" void* memset(void*, int, __SIZE_TYPE__);
+ 
+ void SNDI_patchtohdrgen(void *, Sndgendef::GENTAGGEDPATCH *patch,
+                         SNDSAMPLEFORMAT *format, SNDSAMPLEATTR *attr, SNDSAMPLEDESC *desc) {

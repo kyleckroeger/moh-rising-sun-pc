@@ -1,0 +1,14 @@
+--- a/include/game/SoundEvents.h
++++ b/include/game/SoundEvents.h
+@@ -7,9 +7,9 @@
+   public:
+     SoundEmitter *emitter; // +0
+     Listener *listener;   // +4
+-    int field_08;
++    GameAddr field_08; // The callback. PC: an int in the original.
+     float field_0c;
+-    int field_10[3];
++    int field_10[3]; // PC: [0] may hold an object, as a script slot (pc/script_ptr.h)
+     int field_1c;
+     // The compiler places the table pointer at +0x20. Names of the unknown
+     // fields describe offsets, not recovered parameter meanings.

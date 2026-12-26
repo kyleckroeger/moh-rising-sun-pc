@@ -1,0 +1,29 @@
+--- a/include/game/EAGLAnim/RawPoseChannel.h
++++ b/include/game/EAGLAnim/RawPoseChannel.h
+@@ -8,18 +8,19 @@
+     enum ChannelType { QUAT = 0, EUL = 1, TRAN = 2 };
+     int GetNumFrames() const { return mNumFrames; }
+     int GetSigSize() const { return mSigSize; }
+-    int *GetNonInterpSig() { return reinterpret_cast<int *>(this + 1); }
+-    int *GetInterpSig() { return GetNonInterpSig() + mSigSize; }
+-    float *GetAnimData() { return reinterpret_cast<float *>(GetInterpSig() + mSigSize); }
+-    float *GetFrame(int frame) { return GetAnimData() + frame * mFrameSize; }
++    // PC: bank data. The signatures' channel types become slots of the evaluating functions (pc::scriptCodeSlot).
++    pc::BE<int> *GetNonInterpSig() { return reinterpret_cast<pc::BE<int> *>(this + 1); }
++    pc::BE<int> *GetInterpSig() { return GetNonInterpSig() + mSigSize; }
++    pc::BE<float> *GetAnimData() { return reinterpret_cast<pc::BE<float> *>(GetInterpSig() + mSigSize); }
++    pc::BE<float> *GetFrame(int frame) { return GetAnimData() + frame * mFrameSize; }
+     static void InitAnimMemoryMap(AnimMemoryMap *);
+     void Eval(float, float *, bool, const BoneMask *);
+     void EvalFrame(int, float *, const BoneMask *);
+ 
+   private:
+-    int mSigSize;
+-    int mFrameSize;
+-    int mNumFrames;
++    pc::BE<int> mSigSize; // PC: bank data
++    pc::BE<int> mFrameSize;
++    pc::BE<int> mNumFrames;
+ };
+ class FnRawPoseChannel : public FnAnimMemoryMap {
+   public:

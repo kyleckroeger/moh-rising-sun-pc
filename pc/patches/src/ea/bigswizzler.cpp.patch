@@ -1,0 +1,21 @@
+--- a/src/ea/bigswizzler.cpp
++++ b/src/ea/bigswizzler.cpp
+@@ -75,15 +75,15 @@
+     unsigned int y;
+     CON_tTileSize2d(&size, tw, th, w, h);
+     const char *name = "VD::tBigSwizzler";
+-    tBigSwizzler *s = (tBigSwizzler *)RCMP::rcmp_sys.allocate(name, 96, 0, 0, (int)RCMP::rcmp_sys.field8);
++    tBigSwizzler *s = (tBigSwizzler *)RCMP::rcmp_sys.allocate(name, sizeof(tBigSwizzler), 0, 0, (GameAddr)RCMP::rcmp_sys.field8);
+     s->tileWidth = tw;
+     s->tileHeight = th;
+     s->tiles.width = w;
+     s->tiles.height = th;
+-    s->tiles.pixels = (SwizzlePair *)RCMP::rcmp_sys.allocate(name, w * th * 2, 0, 0, (int)RCMP::rcmp_sys.field8);
++    s->tiles.pixels = (SwizzlePair *)RCMP::rcmp_sys.allocate(name, w * th * 2, 0, 0, (GameAddr)RCMP::rcmp_sys.field8);
+     s->offsets.width = w;
+     s->offsets.height = th;
+-    s->offsets.pixels = (SwizzlePair *)RCMP::rcmp_sys.allocate(name, w * th * 2, 0, 0, (int)RCMP::rcmp_sys.field8);
++    s->offsets.pixels = (SwizzlePair *)RCMP::rcmp_sys.allocate(name, w * th * 2, 0, 0, (GameAddr)RCMP::rcmp_sys.field8);
+ 
+     for (y = 0; y < s->tiles.height; ++y) {
+         for (unsigned int x = 0; x < s->tiles.width; ++x) {

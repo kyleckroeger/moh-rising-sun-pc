@@ -1,0 +1,38 @@
+--- a/src/sound/SoundMan.cpp
++++ b/src/sound/SoundMan.cpp
+@@ -70,7 +70,7 @@
+     rowCount = file->rowCount;
+     rowSize = file->rowSize;
+     rows = (unsigned char *)file + offset;
+-    slotMap = (short *)(rows + rowSize * rowCount);
++    slotMap = (pc::BE<short> *)(rows + rowSize * rowCount);
+     if (file->hasBankTable) {
+         int skip = file->slotCount * sizeof(short);
+         SoundBankTable *table = (SoundBankTable *)((unsigned char *)slotMap + skip);
+@@ -120,7 +120,7 @@
+     }
+     unsigned int crc = 0;
+     if (task == SoundUberTask_Sound)
+-        crc = *(unsigned int *)(row + columns[i].offset);
++        crc = pc::readBE<unsigned int>(row + columns[i].offset);
+     return crc;
+ }
+ 
+@@ -132,7 +132,7 @@
+     }
+     unsigned int crc = 0;
+     if (task == SoundUberTask_Buss)
+-        crc = *(unsigned int *)(row + bussColumns[i].offset);
++        crc = pc::readBE<unsigned int>(row + bussColumns[i].offset);
+     return crc;
+ }
+ 
+@@ -178,7 +178,7 @@
+         switch ((unsigned int)columns[i].type) {
+         case 0:
+         case 1: byteValue = *(signed char *)field; break;
+-        case 4: wordValue = *(int *)field; break;
++        case 4: wordValue = pc::readBE<int>(field); break;
+         }
+         switch (columns[i].nameCRC) {
+         case 0xc016bada:

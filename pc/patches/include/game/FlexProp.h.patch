@@ -1,0 +1,27 @@
+--- a/include/game/FlexProp.h
++++ b/include/game/FlexProp.h
+@@ -11,19 +11,20 @@
+     int type;
+     int offset;
+ };
++// PC: the property file is little-endian and used in place, so its pointers stay 32 bits wide.
+ // The class header is followed by count twelve-byte field records.
+ class FlexPropClassFormat {
+   public:
+-    char *name;
++    GAME_PTR32(char) name;
+     int recordSize;
+-    FlexPropClassFormat *parent;
++    GAME_PTR32(FlexPropClassFormat) parent;
+     int count;
+     FlexPropField fields[0];
+ };
+ class FlexPropFormat {
+   public:
+-    char *name;
+-    FlexPropClassFormat *description;
++    GAME_PTR32(char) name;
++    GAME_PTR32(FlexPropClassFormat) description;
+     int recordSize;
+     float transform[12];
+     int fields[0]; // Variable property payload, converted as four-byte words.

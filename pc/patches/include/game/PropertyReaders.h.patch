@@ -1,0 +1,14 @@
+--- a/include/game/PropertyReaders.h
++++ b/include/game/PropertyReaders.h
+@@ -71,8 +71,9 @@
+     MOH_core_Struct core;
+     union {
+         struct {
+-            unsigned int flag22 : 1, flag23 : 1, flag24 : 1, flag25 : 1, flag26 : 1, flag27 : 1, flag28 : 1,
+-                unknownFlags : 25;
++            // PC: bit-fields start at the low bit; these are byte 0x70's bits from the top, as on the GameCube.
++            unsigned int unknownFlags0 : 1, flag28 : 1, flag27 : 1, flag26 : 1, flag25 : 1, flag24 : 1, flag23 : 1, flag22 : 1,
++                unknownFlags : 24;
+         };
+         unsigned char field70;
+     };

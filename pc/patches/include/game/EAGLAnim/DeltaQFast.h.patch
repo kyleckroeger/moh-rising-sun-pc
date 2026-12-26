@@ -1,0 +1,64 @@
+--- a/include/game/EAGLAnim/DeltaQFast.h
++++ b/include/game/EAGLAnim/DeltaQFast.h
+@@ -16,8 +16,8 @@
+     COORD4 mRange;
+ };
+ struct DeltaQFastMinRange {
+-    unsigned short mMin[4];
+-    unsigned short mRange[4];
++    pc::BE<unsigned short> mMin[4]; // PC: bank data
++    pc::BE<unsigned short> mRange[4];
+     void UnQuantize(DeltaQFastMinRangef &f) const {
+         const float factor = 2.0f / 65535.0f;
+         f.mMin.x = factor * mMin[0] - 1.0f;
+@@ -31,34 +31,32 @@
+     }
+ };
+ struct DeltaQFastPhysical {
+-    unsigned short mX : 12;
+-    unsigned char mW0 : 4;
+-    unsigned short mY : 12;
+-    unsigned char mW1 : 4;
+-    unsigned short mZ : 12;
+-    unsigned char mW2 : 4;
++    // PC: big-endian bank data; each word's upper 12 bits are a component, its lower 4 a part of w.
++    pc::BE<unsigned short> mXW, mYW, mZW;
+     void UnQuantize(COORD4 &q) const {
+-        q.x = mX * (2.0f / 4095.0f) - 1.0f;
+-        q.y = mY * (2.0f / 4095.0f) - 1.0f;
+-        q.z = mZ * (2.0f / 4095.0f) - 1.0f;
+-        unsigned short w = (mW0 << 8) + (mW1 << 4) | mW2;
++        q.x = (mXW >> 4) * (2.0f / 4095.0f) - 1.0f;
++        q.y = (mYW >> 4) * (2.0f / 4095.0f) - 1.0f;
++        q.z = (mZW >> 4) * (2.0f / 4095.0f) - 1.0f;
++        unsigned short w = ((mXW & 15) << 8) + ((mYW & 15) << 4) | (mZW & 15);
+         q.w = w * (2.0f / 4095.0f) - 1.0f;
+     }
+ };
+ struct DeltaQFastDelta {
+-    unsigned char mX : 6, mW0 : 2, mY : 6, mW1 : 2, mZ : 6, mW2 : 2;
++    // PC: each byte's upper 6 bits are a component, its lower 2 a part of w.
++    unsigned char mXW, mYW, mZW;
+     void UnQuantize(const DeltaQFastMinRangef &f, COORD4 &q) const {
+-        q.x = f.mRange.x * (1.0f / 63.0f) * mX + f.mMin.x;
+-        q.y = f.mRange.y * (1.0f / 63.0f) * mY + f.mMin.y;
+-        q.z = f.mRange.z * (1.0f / 63.0f) * mZ + f.mMin.z;
+-        q.w = f.mRange.w * (1.0f / 63.0f) * ((mW0 << 4) + (mW1 << 2) | mW2) + f.mMin.w;
++        q.x = f.mRange.x * (1.0f / 63.0f) * (mXW >> 2) + f.mMin.x;
++        q.y = f.mRange.y * (1.0f / 63.0f) * (mYW >> 2) + f.mMin.y;
++        q.z = f.mRange.z * (1.0f / 63.0f) * (mZW >> 2) + f.mMin.z;
++        q.w = f.mRange.w * (1.0f / 63.0f) * (((mXW & 3) << 4) + ((mYW & 3) << 2) | (mZW & 3)) + f.mMin.w;
+     }
+ };
+ struct DeltaQFast : AnimMemoryMap {
+-    unsigned short mNumKeys;
++    // PC: bank data
++    pc::BE<unsigned short> mNumKeys;
+     unsigned char mNumBones, mNumConstBones;
+-    unsigned short *mTimes;
+-    unsigned char *mBoneIdxs;
++    pc::ScriptPtr<pc::BE<unsigned short> > mTimes;
++    pc::ScriptPtr<unsigned char> mBoneIdxs;
+     unsigned char mBinLengthPower, mPadding;
+     int GetNumFrames() const {
+         if (!mTimes)

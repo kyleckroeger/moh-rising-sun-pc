@@ -1,0 +1,21 @@
+--- a/include/game/ShapeFile.h
++++ b/include/game/ShapeFile.h
+@@ -6,14 +6,14 @@
+ extern "C" char *SHAPE_name(const void *file, int index, char *name);
+ 
+ struct ShapeFile {
+-    unsigned char unknown00[8];
+-    int count;
++    unsigned char unknown00[8]; // PC: the size here is little-endian; the count and the offsets are big-endian.
++    pc::BE<int> count;
+     unsigned int unknown0c;
+     struct Entry {
+         char name[4]; // Not terminated.
+-        unsigned int offset;
++        pc::BE<unsigned int> offset;
+     } entries[1]; // count of them; each shape is at its offset from the file's start.
+ 
+-    SHAPE *Shape(int index) { return (SHAPE *)((char *)this + ((int *)this)[5 + 2 * index]); }
++    SHAPE *Shape(int index) { return (SHAPE *)((char *)this + pc::readBE<int>((int *)this + 5 + 2 * index)) /* PC */; }
+ };
+ #endif

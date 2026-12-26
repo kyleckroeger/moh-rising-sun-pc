@@ -1,0 +1,34 @@
+--- a/src/ea/memalloc.cpp
++++ b/src/ea/memalloc.cpp
+@@ -70,10 +70,10 @@
+             saved.next = block->next;
+             saved.prev = block->prev;
+             if (flags & MB_FROMTOP) {
+-                result = (char*)(((unsigned int)block + blocksize - needed + offset) & ~alignmask) - offset;
++                result = (char*)(((GameAddr)block + blocksize - needed + offset) & ~(GameAddr)alignmask) - offset;
+                 rest = block;
+             } else {
+-                result = (char*)(((unsigned int)block + 16 + alignmask + offset) & ~alignmask) - offset;
++                result = (char*)(((GameAddr)block + 16 + alignmask + offset) & ~(GameAddr)alignmask) - offset;
+             }
+             header = (MEMBLOCK*)(result - 16);
+             header->next = saved.next;
+@@ -86,7 +86,7 @@
+                     MEM_initblock(rest, 0, 0, 0, 0, rest->prev, header);
+                     FREE_add(cls, rest);
+                 } else {
+-                    rest = (MEMBLOCK*)((unsigned int)(result + needed + classalign) & ~classalign);
++                    rest = (MEMBLOCK*)((GameAddr)(result + needed + classalign) & ~(GameAddr)classalign);
+                     header->next->prev = rest;
+                     header->prev->next = header;
+                     MEM_initblock(rest, 0, 0, 0, 0, header, header->next);
+@@ -98,6 +98,9 @@
+                 header->prev->next = header;
+             }
+             MEM_initblock((MEMBLOCK*)(result - 16), name, size, cls->tailsize, flags, header->prev, header->next);
++            // PC: cleared, as in the Frontline port. 64-bit layouts have padding the game never writes, so a new block would keep
++            // halves of old pointers, different each run; on the GameCube what was left there was the same every run.
++            __builtin_memset(result, 0, size);
+         } else if (MEM_allocfailcallback) {
+             retry = MEM_allocfailcallback(name, size, flags);
+         }

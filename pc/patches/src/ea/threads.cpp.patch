@@ -1,0 +1,19 @@
+--- a/src/ea/threads.cpp
++++ b/src/ea/threads.cpp
+@@ -9,7 +9,6 @@
+ #include "EATimer.h"
+ #include <dolphin/os/OSAlarm.h>
+ #include <dolphin/os/OSThread.h>
+-#include "OSLowMem.h"
+ 
+ struct THREADALARM {
+     OSAlarm alarm;
+@@ -103,7 +102,7 @@
+ }
+ 
+ extern "C" void THREAD_yield(int ms) {
+-    THREAD_yield64((long long)ms * (((OSLOWMEM*)0x80000000)->busclock / 4 / 1000));
++    THREAD_yield64((long long)ms * ((int)pcBusClock() / 4 / 1000));
+ }
+ 
+ extern "C" void THREAD_yieldticks(int ticks) {

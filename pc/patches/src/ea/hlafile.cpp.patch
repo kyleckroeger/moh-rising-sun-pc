@@ -1,0 +1,45 @@
+--- a/src/ea/hlafile.cpp
++++ b/src/ea/hlafile.cpp
+@@ -16,6 +16,7 @@
+ // volatile (completion callbacks clear it, and the target reloads it). The
+ // mutex and the request table pointer are defined here.
+ #include "EACore.h"
++#include <pc/os.h>
+ 
+ extern FILESYSOPTS gFileSysOpts;
+ 
+@@ -27,7 +28,7 @@
+     int released;
+     int cancelled;
+     void* allocated;
+-    int unknown18;
++    void (*unknown18)(int); // PC: a pointer, not an int
+     volatile int op;
+     int file;
+     int position;
+@@ -92,7 +93,7 @@
+ }
+ 
+ static void releaserequest(REQUESTSTRUCTtag* r) {
+-    if (r->cancelled && (unsigned int)r->allocated > 1)
++    if (r->cancelled && (GameAddr)r->allocated > 1)
+         gFileSysOpts.mfree(r->allocated);
+     r->id &= 0xFF;
+     r->op = 0;
+@@ -106,7 +107,7 @@
+     int cancelled;
+     int released;
+     MUTEX_lock(&mutex);
+-    callback = (void (*)(int))r->unknown18;
++    callback = r->unknown18;
+     cancelled = r->cancelled;
+     released = r->released;
+     r->op = 0;
+@@ -223,6 +224,7 @@
+                 if (THREAD_iscurrent(0))
+                     SYNCTASK_run(0);
+                 THREAD_yield(0);
++                pcOSIdle(); // PC: sleeps instead of spinning
+             }
+         } while (busy);
+         gFileSysOpts.mfree(request);

@@ -1,0 +1,23 @@
+--- a/include/game/FontDriver.h
++++ b/include/game/FontDriver.h
+@@ -6,16 +6,17 @@
+ /* inferred: a glyph record (12 bytes, or 16 with the wide-advance flag):
+    code, size, advance and offsets */
+ struct FONTCHAR {
+-    unsigned short code;
++    pc::BE<unsigned short> code; // PC: big-endian, as in the file
+     unsigned char width;
+     unsigned char height;
+-    unsigned short textureX, textureY;
++    pc::BE<unsigned short> textureX, textureY;
+     signed char advance;
+     signed char xoffset;
+     signed char yoffset;
+     unsigned char unknown0b[3];
+-    short wideAdvance;
++    pc::BE<short> wideAdvance;
+ };
++static_assert(sizeof(FONTCHAR) == 16, "a wide glyph, as in the file");
+ 
+ /* inferred: one queued glyph of a batched draw */
+ struct FONTCHARBUF {

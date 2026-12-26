@@ -1,0 +1,64 @@
+--- a/src/eagl_anim/DeltaCompressedData.cpp
++++ b/src/eagl_anim/DeltaCompressedData.cpp
+@@ -29,8 +29,8 @@
+ 
+         switch (mNumQuantBits) {
+         case 16: {
+-            const unsigned short *delta16 =
+-                &reinterpret_cast<const unsigned short *>(&deltaBlock[(prevFrame * mNumDofs * 2)])[startDof];
++            const pc::BE<unsigned short> *delta16 =
++                &reinterpret_cast<const pc::BE<unsigned short> *>(&deltaBlock[(prevFrame * mNumDofs * 2)])[startDof];
+             for (iframe = prevFrame; iframe < currFrame; iframe++) {
+                 for (dofInfo = dofInfoStart, idof = 0; idof < numDofs; idof++, dofInfo++, delta16++) {
+                     currValues[idof] += *delta16 * dofInfo->mQuantRange + dofInfo->mQuantMin;
+@@ -104,7 +104,7 @@
+ 
+ void DeltaCompressedData::DecompressValuesIndexed(int startDof, int numDofs, int prevFrame, int currFrame,
+                                                   const float *prevValues, float *currValues,
+-                                                  int valuesPerIndex, unsigned short *indices,
++                                                  int valuesPerIndex, pc::BE<unsigned short> *indices,
+                                                   float scale) const {
+     if (currFrame == prevFrame) {
+         return;
+@@ -143,8 +143,8 @@
+ 
+         switch (mNumQuantBits) {
+         case 16: {
+-            const unsigned short *delta16 =
+-                reinterpret_cast<const unsigned short *>(&deltaBlock[prevFrame * mNumDofs * 2]);
++            const pc::BE<unsigned short> *delta16 =
++                reinterpret_cast<const pc::BE<unsigned short> *>(&deltaBlock[prevFrame * mNumDofs * 2]);
+             for (iframe = prevFrame; iframe < currFrame; iframe++) {
+                 dofInfo = dofInfoStart;
+                 for (istride = 0; istride < numStrides; istride++) {
+@@ -248,8 +248,8 @@
+             for (iframe = prevFrame; iframe < currFrame; iframe++) {
+                 for (idof = 0; idof < numDofMask; idof++) {
+                     index = dofMask[idof] * valuesPerIndex;
+-                    const unsigned short *delta16 =
+-                        &reinterpret_cast<const unsigned short *>(&deltaBlock[iframe * mNumDofs * 2])[index];
++                    const pc::BE<unsigned short> *delta16 =
++                        &reinterpret_cast<const pc::BE<unsigned short> *>(&deltaBlock[iframe * mNumDofs * 2])[index];
+                     dofInfo = &dofInfoStart[index];
+ 
+                     for (ioffset = 0; ioffset < valuesPerIndex; ioffset++, delta16++, dofInfo++) {
+@@ -281,7 +281,7 @@
+ 
+ void DeltaCompressedData::DecompressValuesIndexed(int prevFrame, int currFrame, const float *prevValues,
+                                                   float *currValues, int valuesPerIndex,
+-                                                  unsigned short *indices, float scale, int numDofMask,
++                                                  pc::BE<unsigned short> *indices, float scale, int numDofMask,
+                                                   const unsigned short *dofMask) const {
+     if (currFrame == prevFrame) {
+         return;
+@@ -321,8 +321,8 @@
+             for (iframe = prevFrame; iframe < currFrame; iframe++) {
+                 for (idof = 0; idof < numDofMask; idof++) {
+                     index = dofMask[idof] * valuesPerIndex;
+-                    const unsigned short *delta16 =
+-                        &reinterpret_cast<const unsigned short *>(&deltaBlock[iframe * mNumDofs * 2])[index];
++                    const pc::BE<unsigned short> *delta16 =
++                        &reinterpret_cast<const pc::BE<unsigned short> *>(&deltaBlock[iframe * mNumDofs * 2])[index];
+                     dofInfo = &dofInfoStart[index];
+ 
+                     index = indices[dofMask[idof]];

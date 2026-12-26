@@ -1,0 +1,21 @@
+--- a/include/game/SerializeInput.h
++++ b/include/game/SerializeInput.h
+@@ -13,6 +13,18 @@
+     unsigned int size;
+     Ranges *ranges; // +12, supplied by the caller for a single object graph.
+ 
++    // PC: a file's polymorphic objects can't be used in place, as their first word, the hash of the class name, is too
++    // small for a table pointer. So they are built outside the file. While one is read, cursor is the place of its next
++    // field in the file: serialize then copies a value into host order, and serialize_ptr reads an offset and gives the
++    // host's pointer. Without a cursor the stream works in place, as the original does.
++    const char *cursor;
++    const char *heldCursor; // From start to finish, which enclose data that stays in the file.
++    void **blocks;          // Where Allocate links its memory, supplied by the caller; the first word leads to the next.
++    _STL::map<const void *, Serializable *> objects; // Those already built, by their place in the file.
++    void *Allocate(unsigned int size); // Zeroed.
++    static void FreeBlocks(void *blocks);
++    const char *Field(unsigned int size); // The next field; its place is a multiple of its size.
++
+     In(char *, unsigned int);
+     int serialized(const void *) const;
+     virtual void serialize(void *, unsigned int, unsigned int);

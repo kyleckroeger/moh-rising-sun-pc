@@ -1,0 +1,162 @@
+--- a/include/game/PartitionNodes.h
++++ b/include/game/PartitionNodes.h
+@@ -3,103 +3,79 @@
+ #ifndef GAME_PARTITION_NODES_H
+ #define GAME_PARTITION_NODES_H
+ #include "SerializeInput.h"
++#include <pc/serialize_ptr.h> // PC
+ 
+ class CActiveLightIndices;
+ 
++// PC: the nodes stay in the file as they are, big-endian. On the GameCube they are Serializable objects: each starts with
++// its class name's hash, which loading replaces by the table pointer. That doesn't fit in the 32 bits here, so the hash
++// stays, and the readers below choose by type, which agrees with the hash in every node on the disc.
+ // An oriented box, stored as packed triples.
+ struct CompartmentBounds {
+-    float half[3];
+-    float right[3];
+-    float front[3];
+-    float up[3];
+-    float center[3];
++    pc::BE<float> half[3];
++    pc::BE<float> right[3];
++    pc::BE<float> front[3];
++    pc::BE<float> up[3];
++    pc::BE<float> center[3];
+ };
+ 
+-class PartitionNode : public Serializable {
++class PartitionNode {
+   public:
+     enum { Branch, Leaf };            // Values of type.
+     enum { Shown = 0x800 };           // In flags: the groups below are visible.
+-    PartitionNode(const NoInit &) {}  // The stream restores the table pointer of a node that is already in memory.
+-    virtual const char *ClassName() const { return "PartitionNode"; }
+-    virtual void Serialize(Serialize::Any &);
+-    virtual unsigned int SizeOf() const;
++    void Serialize(Serialize::Any &); // PC: visits the node as its own class.
+ 
+-    unsigned int type;
+-    unsigned int flags;
++    pc::BE<unsigned int> classHash;
++    pc::BE<unsigned int> type;
++    pc::BE<unsigned int> flags;
+     CompartmentBounds bounds;
+ };
+ 
+ class BranchNode : public PartitionNode {
+   public:
+-    BranchNode(const NoInit &tag) : PartitionNode(tag) {}
+-    virtual const char *ClassName() const { return "BranchNode"; }
+-    virtual void Serialize(Serialize::Any &);
+-    virtual unsigned int SizeOf() const;
+-
+-    PartitionNode *children[2];
++    pc::BEPtr32<PartitionNode> children[2];
+ };
+ 
+ class LeafNode : public PartitionNode {
+   public:
+     // A group of a model, with the addresses of the variables that its render method reads. InitGeomExt fills them in.
+     struct Record {
+-        unsigned int group;
+-        unsigned int unknown04;
+-        unsigned int flags; // 2: use the second lit computation.
+-        CActiveLightIndices *lights;
+-        unsigned short *computation;
++        pc::BE<unsigned int> group;
++        pc::BE<unsigned int> unknown04;
++        pc::BE<unsigned int> flags; // 2: use the second lit computation.
++        pc::ScriptPtr<CActiveLightIndices> lights; // PC: null in the file, set at run time.
++        pc::ScriptPtr<unsigned short> computation;
+     };
+     struct Group {
+-        int count;
++        pc::BE<int> count;
+         Record records[0];
+     };
+     struct Table {
+-        int count;
+-        Group *groups[0]; // One per model.
++        pc::BE<int> count;
++        pc::BEPtr32<Group> groups[0]; // One per model.
+     };
+-    LeafNode(const NoInit &tag) : PartitionNode(tag) {}
+-    virtual const char *ClassName() const { return "LeafNode"; }
+-    virtual void Serialize(Serialize::Any &);
+-    virtual unsigned int SizeOf() const;
+-
+-    Table *table;
+-    unsigned int unknown4c;
++    pc::BEPtr32<Table> table;
++    pc::BE<unsigned int> unknown4c;
+ };
+ 
+-inline void PartitionNode::Serialize(Serialize::Any &stream) {
+-    stream << type << flags;
+-    stream << bounds.half[0] << bounds.half[1] << bounds.half[2];
+-    stream << bounds.right[0] << bounds.right[1] << bounds.right[2];
+-    stream << bounds.front[0] << bounds.front[1] << bounds.front[2];
+-    stream << bounds.up[0] << bounds.up[1] << bounds.up[2];
+-    stream << bounds.center[0] << bounds.center[1] << bounds.center[2];
+-}
+-inline unsigned int PartitionNode::SizeOf() const { return sizeof(PartitionNode); }
+-
+-inline void BranchNode::Serialize(Serialize::Any &stream) {
+-    PartitionNode::Serialize(stream);
+-    stream << (Serializable *&)children[0] << (Serializable *&)children[1];
++// PC: visits the node a file pointer leads to, as the stream's operator for Serializable pointers does.
++inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<PartitionNode> &node) {
++    if (pc::serializePtr(stream, node)) {
++        stream.start(node, node->type == PartitionNode::Leaf ? sizeof(LeafNode) : sizeof(BranchNode), 4);
++        node->Serialize(stream);
++        stream.finish(node);
++    }
++    return stream;
+ }
+-inline unsigned int BranchNode::SizeOf() const { return sizeof(BranchNode); }
+-
+-inline Serialize::Any &operator<<(Serialize::Any &stream, LeafNode::Group *&group) {
+-    if (stream.serialize_ptr(&group, group)) {
++inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<LeafNode::Group> &group) {
++    if (pc::serializePtr(stream, group))
+         stream.start(group, sizeof(LeafNode::Group) + group->count * sizeof(LeafNode::Record), 4);
+-        LeafNode::Group *items = group;
+-        stream << items->count;
+-        for (int i = 0; i < items->count; ++i) {
+-            LeafNode::Record &record = items->records[i];
+-            stream << record.group << record.unknown04 << record.flags << record.lights << record.computation;
+-        }
+-        stream.finish(group);
+-    }
+     return stream;
+ }
+-inline Serialize::Any &operator<<(Serialize::Any &stream, LeafNode::Table *&table) {
+-    if (stream.serialize_ptr(&table, table)) {
+-        stream.start(table, sizeof(LeafNode::Table) + table->count * sizeof(LeafNode::Group *), 4);
++inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<LeafNode::Table> &table) {
++    if (pc::serializePtr(stream, table)) {
++        stream.start(table, sizeof(LeafNode::Table) + table->count * sizeof(table->groups[0]), 4);
+         LeafNode::Table *data = table;
+-        stream << data->count;
+         for (int i = 0; i < data->count; ++i)
+             stream << data->groups[i];
+         stream.finish(table);
+@@ -107,10 +83,12 @@
+     return stream;
+ }
+ 
+-inline void LeafNode::Serialize(Serialize::Any &stream) {
+-    PartitionNode::Serialize(stream);
+-    stream << table;
+-    stream << unknown4c;
++inline void PartitionNode::Serialize(Serialize::Any &stream) {
++    if (type == Leaf) {
++        stream << ((LeafNode *)this)->table;
++    } else {
++        BranchNode *branch = (BranchNode *)this;
++        stream << branch->children[0] << branch->children[1];
++    }
+ }
+-inline unsigned int LeafNode::SizeOf() const { return sizeof(LeafNode); }
+ #endif

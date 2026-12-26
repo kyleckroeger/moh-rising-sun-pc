@@ -1,0 +1,73 @@
+--- a/src/sound/sound.cpp
++++ b/src/sound/sound.cpp
+@@ -26,7 +26,8 @@
+ #include "Toilet.h"
+ 
+ extern "C" unsigned int OSGetSoundMode();
+-extern unsigned char SoundBankHeapStart[], SoundBankHeapSize[]; // from the linker script; the size is the symbol's address
++// PC: the linker script gives 0x28c00 bytes; twice that, as the library's records hold wider pointers and the mixer's buffers are larger.
++static unsigned char SoundBankHeapStart[2 * 0x28c00] __attribute__((aligned(32)));
+ extern int g_bInMultiplayerMode, g_bCoopMultiplayer;
+ extern float BOT_RUNSPEED;
+ void MakeNoise(ISceneNode *, int, float, int);
+@@ -64,7 +65,7 @@
+ static CVector3 g_ambientSourcePos __attribute__((aligned(16))) = CVector3(0.0f, 0.0f, 0.0f); // 8 bytes stay free before it
+ int g_bDisableSound = 0;
+ 
+-unsigned char gSndStreamBuf[0x28000];
++unsigned char gSndStreamBuf[0x28000 + 0x4000] __attribute__((aligned(32))); // PC: 0x28000 in the original; the packets' records are larger
+ static unsigned char g_OneShotStreamBuf[51200];
+ static unsigned char g_OneShotMem[471040];
+ static char g_OneShotBankPendingName[256];
+@@ -73,7 +74,7 @@
+ 
+ static void music_Init(const char *, int);
+ static void music_Cleanup();
+-static void _userdata_client(SNDUSERDATACBINFO *);
++static void _userdata_client(void *);
+ // The music code's messages, without a body in this build.
+ static inline void msg(char *, ...) {}
+ static inline void err(char *, ...) {}
+@@ -91,7 +92,7 @@
+     } else {
+         Snd::System::SetOutputMode(Snd::OutputMode_0);
+     }
+-    Snd::Memory::SetHeap(Snd::Device_Main, SoundBankHeapStart, (int)SoundBankHeapSize);
++    Snd::Memory::SetHeap(Snd::Device_Main, SoundBankHeapStart, sizeof(SoundBankHeapStart));
+     Snd::System::Init(0x80307);
+     if (!SoundHasBeenInitialized) {
+         g_SoundMan.InitStreams(gSndStreamBuf, sizeof(gSndStreamBuf), 2);
+@@ -1054,25 +1055,26 @@
+         PATH_fade(gMusicHandle, (int)(volume * g_musicVolume * 100.0f), time);
+ }
+ 
+-static void _userdata_client(SNDUSERDATACBINFO *info) {
++static void _userdata_client(void *data) {
++    SNDUSERDATACBINFO *info = (SNDUSERDATACBINFO *)data; // PC: the parameter's type is the client list's
+     if (g_bDisableSound || !info->data || info->event != 1) return;
+     unsigned char *start = info->data;
+     unsigned char *chunk = start;
+-    if (*(unsigned int *)chunk == 0x5350494c) {
+-        g_objSound->SetFaceAnimationState(*(unsigned short *)(chunk + 4), info->handle);
++    if (pc::readBE<unsigned int>(chunk) == 0x5350494c) {
++        g_objSound->SetFaceAnimationState(pc::readBE<unsigned short>(chunk + 4), info->handle);
+         return;
+     }
+-    while ((unsigned int)chunk - info->size < (unsigned int)start) {
+-        switch (*(unsigned int *)chunk) {
++    while ((GameAddr)chunk - info->size < (GameAddr)start) {
++        switch (pc::readBE<unsigned int>(chunk)) {
+         // Zero takes the same exit as any other unknown tag.
+         case 0: return;
+         case 0x4e59534c:
+-            g_objSound->SetFaceAnimationState(*(unsigned short *)(chunk + 10), info->handle);
++            g_objSound->SetFaceAnimationState(pc::readBE<unsigned short>(chunk + 10), info->handle);
+             break;
+         case 0x54425553: break;
+         default: return;
+         }
+-        chunk += *(unsigned int *)(chunk + 4);
++        chunk += pc::readBE<unsigned int>(chunk + 4);
+     }
+ }
+ 

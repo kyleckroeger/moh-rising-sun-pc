@@ -1,0 +1,48 @@
+--- a/src/sound/ea/sbasync.c
++++ b/src/sound/ea/sbasync.c
+@@ -12,7 +12,8 @@
+ #include "SoundBankAsync.h"
+ 
+ struct TAGGEDPATCH;
+-struct HANDLE_def;
++
++static_assert(sizeof(SndBankLoadView) <= 268 - 63, "the read buffers start there in the caller's memory");
+ 
+ SndBankAsyncView sndbas = {0, 100, 0};
+ 
+@@ -23,7 +24,7 @@
+ void iSNDserverremoveclient(void (*)());
+ 
+ extern "C" {
+-int FILESYS_close(HANDLE_def*, int, void*);
++int FILESYS_close(int, int, void*);
+ int FILESYS_opstatus(int);
+ int FILESYS_completeop(int);
+ }
+@@ -36,7 +37,7 @@
+         return;
+     if (sndbas.load->opened) {
+         if (!sndbas.load->closeOp)
+-            sndbas.load->closeOp = FILESYS_close((HANDLE_def*)sndbas.load->file, sndbas.priority, 0);
++            sndbas.load->closeOp = FILESYS_close(sndbas.load->file, sndbas.priority, 0);
+         if (sndbas.load->closeOp) {
+             if (FILESYS_opstatus(sndbas.load->closeOp) != 1)
+                 return;
+@@ -244,7 +245,7 @@
+     SNDBANKI_asyncprocess();
+     if (sndbas.load->headerRemaining <= 0 && sndbas.load->remaining <= 0) {
+         if (!sndbas.load->closeOp)
+-            sndbas.load->closeOp = FILESYS_close((HANDLE_def*)sndbas.load->file, sndbas.priority, 0);
++            sndbas.load->closeOp = FILESYS_close(sndbas.load->file, sndbas.priority, 0);
+         if (sndbas.load->downloaded == sndbas.load->downloadBase && FILESYS_opstatus(sndbas.load->closeOp) == 1) {
+             FILESYS_completeop(sndbas.load->closeOp);
+             SNDSYS_remove100hzclient(SNDBANKI_asyncserver);
+@@ -355,7 +356,7 @@
+ 
+         read->download = -1;
+         read->state = 0;
+-        read->buffer = (char*)(((sndbas.load->chunkSize + 64) * i + (unsigned int)memory + 268) & ~63);
++        read->buffer = (char*)(((sndbas.load->chunkSize + 64) * i + (GameAddr)memory + 268) & ~(GameAddr)63);
+     }
+     for (i = 0; i < sndgs.opts.bankCount; i++) {
+         SNDBANKSLOT* slot = &sndgs.banks[i];

@@ -1,0 +1,20 @@
+--- a/src/sound/SoundEntry.cpp
++++ b/src/sound/SoundEntry.cpp
+@@ -121,13 +121,13 @@
+         switch ((unsigned int)columns[i].type) {
+         case 0:
+         case 1: byteValue = *(signed char *)field; break;
+-        case 2: shortValue = *(short *)field; break;
++        case 2: shortValue = pc::readBE<short>(field); break;
+         case 3:
+         case 6:
+-        case 7: wordValue = *(int *)field; break;
+-        case 5: realValue = *(float *)field;
++        case 7: wordValue = pc::readBE<int>(field); break;
++        case 5: realValue = pc::readBE<float>(field);
+             // Fall through to read the raw bits as well.
+-        case 4: mask = *(int *)field; break;
++        case 4: mask = pc::readBE<int>(field); break;
+         }
+         switch (columns[i].nameCRC) {
+         case 0xbc1069ff: patch = shortValue; break;

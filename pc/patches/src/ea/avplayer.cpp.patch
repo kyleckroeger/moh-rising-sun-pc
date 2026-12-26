@@ -1,0 +1,55 @@
+--- a/src/ea/avplayer.cpp
++++ b/src/ea/avplayer.cpp
+@@ -47,8 +47,8 @@
+     }
+     if (audio) {
+         m_separateAudio = 1;
+-        m_videoBuffer = rcmp_sys.allocate("AV::VideoStreamBuffer", videoSize, 0, 0, (int)rcmp_sys.field8);
+-        m_audioBuffer = rcmp_sys.allocate("AV::AudioStreamBuffer", audioSize, 0, 0, (int)rcmp_sys.field8);
++        m_videoBuffer = rcmp_sys.allocate("AV::VideoStreamBuffer", videoSize, 0, 0, (GameAddr)rcmp_sys.field8);
++        m_audioBuffer = rcmp_sys.allocate("AV::AudioStreamBuffer", audioSize, 0, 0, (GameAddr)rcmp_sys.field8);
+         m_stream = STREAM_create(2, 2, 1, m_videoBuffer, videoSize);
+         m_audioStream = STREAM_create(2, 2, 1, m_audioBuffer, audioSize);
+         STREAM_setpriority(m_audioStream, 152, 52);
+@@ -61,8 +61,8 @@
+             STREAM_setfilter(m_audioStream, 1, 0xffff, 0x4353, -1);
+         STREAM_setfilter(m_audioStream, 2, 0, 0, -2);
+         if (m_load == LOAD_FILE) {
+-            m_audioFile = ASYNCFILE_load(audio, (int)rcmp_sys.field8);
+-            m_videoFile = ASYNCFILE_load(video, (int)rcmp_sys.field8);
++            m_audioFile = ASYNCFILE_load(audio, (int)(GameAddr)rcmp_sys.field8);
++            m_videoFile = ASYNCFILE_load(video, (int)(GameAddr)rcmp_sys.field8);
+         } else if (m_load == LOAD_STREAM) {
+             m_audioQueue = STREAM_queuefile(m_audioStream, audio, 0, 0);
+             m_videoQueue = STREAM_queuefile(m_stream, video, 0, 0);
+@@ -72,10 +72,10 @@
+         }
+     } else {
+         m_separateAudio = 0;
+-        m_videoBuffer = rcmp_sys.allocate("AV::VideoStreamBuffer", videoSize, 0, 0, (int)rcmp_sys.field8);
++        m_videoBuffer = rcmp_sys.allocate("AV::VideoStreamBuffer", videoSize, 0, 0, (GameAddr)rcmp_sys.field8);
+         m_audioBuffer = 0;
+         m_stream = STREAM_create(2, 3, 2, m_videoBuffer, videoSize);
+-        m_audioStream = (int)STREAM_taphandle(m_stream, 2);
++        m_audioStream = STREAM_taphandle(m_stream, 2);
+         STREAM_setpriority(m_audioStream, 152, 52);
+         STREAM_setpriority(m_stream, 152, 52);
+         STREAM_setfilter(m_stream, 1, 0xff, 'M', 1);
+@@ -85,7 +85,7 @@
+         else
+             STREAM_setfilter(m_stream, 2, 0xffff, 0x4353, -1);
+         if (m_load == LOAD_FILE)
+-            m_videoFile = ASYNCFILE_load(video, (int)rcmp_sys.field8);
++            m_videoFile = ASYNCFILE_load(video, (int)(GameAddr)rcmp_sys.field8);
+         else if (m_load == LOAD_STREAM)
+             m_videoQueue = STREAM_queuefile(m_stream, video, 0, 0);
+         else if (m_load == LOAD_MEMORY)
+@@ -97,7 +97,7 @@
+ static inline void FileFree(void* p) {
+     FILESYSOPTS opts;
+ 
+-    opts.size = 20;
++    opts.size = sizeof(opts);
+     FILESYS_getopts(&opts);
+     opts.mfree(p);
+ }

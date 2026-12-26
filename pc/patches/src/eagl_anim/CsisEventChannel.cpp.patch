@@ -1,0 +1,11 @@
+--- a/src/eagl_anim/CsisEventChannel.cpp
++++ b/src/eagl_anim/CsisEventChannel.cpp
+@@ -22,7 +22,7 @@
+     csisData.SetNumParameters(numParams);
+     csisData.mParams = eventParams;
+ 
+-    unsigned short *eventDataIndices = GetCsisDataIndex();
++    pc::BE<unsigned short> *eventDataIndices = GetCsisDataIndex();
+     unsigned char *eventDataBuffer = GetCsisData();
+     unsigned char *eventData = &eventDataBuffer[eventDataIndices[event.mLocalIndex]];
+ 

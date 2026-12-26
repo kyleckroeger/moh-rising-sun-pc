@@ -1,0 +1,11 @@
+--- a/include/game/EAGLAnim/RawEventChannel.h
++++ b/include/game/EAGLAnim/RawEventChannel.h
+@@ -12,7 +12,7 @@
+     void Eval(float, float, int &, float &, EventHandler **, void *);
+ 
+   private:
+-    int mNumEvents;
++    pc::BE<int> mNumEvents; // PC: bank data
+ };
+ } // namespace EAGLAnim
+ #endif

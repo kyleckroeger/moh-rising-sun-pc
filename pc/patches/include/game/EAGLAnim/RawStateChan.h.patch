@@ -1,0 +1,15 @@
+--- a/include/game/EAGLAnim/RawStateChan.h
++++ b/include/game/EAGLAnim/RawStateChan.h
+@@ -6,9 +6,10 @@
+ #include "AnimCore.h"
+ namespace EAGLAnim {
+ struct RawStateChan : AnimMemoryMap {
+-    unsigned short mNumFrames, mNumKeys;
++    // PC: bank data
++    pc::BE<unsigned short> mNumFrames, mNumKeys;
+     unsigned char mNumFields, mKeySize;
+-    unsigned short mDecodeData[0];
++    pc::BE<unsigned short> mDecodeData[0];
+ 
+     unsigned char *GetKeys();
+     void GetDecodeData(int index, unsigned char &bits, unsigned char &bytes,

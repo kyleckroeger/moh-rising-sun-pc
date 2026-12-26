@@ -1,0 +1,28 @@
+--- a/src/eagl_anim/Attribute.cpp
++++ b/src/eagl_anim/Attribute.cpp
+@@ -2,12 +2,13 @@
+ #include "EAGLAnim/AttributeSupport.h"
+ namespace EAGLAnim {
+ struct AttributeEntry {
+-    unsigned short id, unknown;
+-    void *value;
++    // PC: bank data. The value is a number that takes the word of a pointer.
++    pc::BE<unsigned short> id, unknown;
++    pc::BE<unsigned int> value;
+ };
+ // The count precedes a sorted sequence of eight-byte records.
+ struct AttributeTable {
+-    int count;
++    pc::BE<int> count; // PC: bank data
+     AttributeEntry entries[1];
+     const AttributeEntry *Find(AttributeId id) const {
+         unsigned int key = id.Value();
+@@ -29,7 +30,7 @@
+ bool AttributeBlock::GetAttribute(AttributeId id, void *&out) const {
+     const AttributeEntry *entry = reinterpret_cast<const AttributeTable *>(this)->Find(id);
+     if (entry) {
+-        out = entry->value;
++        out = reinterpret_cast<void *>(static_cast<GameAddr>(entry->value.get())); // PC
+         return true;
+     }
+     return false;

@@ -1,0 +1,66 @@
+--- a/src/eagl_anim/FnDeltaF3.cpp
++++ b/src/eagl_anim/FnDeltaF3.cpp
+@@ -65,7 +65,7 @@
+     int prevBinIdx = mPrevKey >> binLenPower;
+     int prevDeltaIdx;
+     unsigned char *binData = deltaF->GetBin(floorBinIdx);
+-    unsigned short *binPhys = deltaF->GetPhysical(binData);
++    pc::BE<unsigned short> *binPhys = deltaF->GetPhysical(binData);
+     unsigned char *binDelta;
+     int frameSize = deltaF->GetFrameDeltaSize();
+     COORD3 delta;
+@@ -138,7 +138,7 @@
+         }
+     }
+ 
+-    unsigned short *dofIndices = deltaF->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaF->GetDofIndices();
+ 
+     if (lerpReqd && floorKey < deltaF->mNumFrames - 1) {
+         int ceilBinIdx = ceilKey >> binLenPower;
+@@ -195,8 +195,8 @@
+         }
+     }
+     if (deltaF->mNumConstBones != 0) {
+-        unsigned short *constBoneIdxs = deltaF->GetConstBoneIdx();
+-        float *constPhys = deltaF->GetConstPhysical();
++        pc::BE<unsigned short> *constBoneIdxs = deltaF->GetConstBoneIdx();
++        pc::BE<float> *constPhys = deltaF->GetConstPhysical();
+         int index;
+ 
+         for (int ibone = 0; ibone < deltaF->mNumConstBones; ibone++) {
+@@ -259,12 +259,12 @@
+     int prevBinIdx = mPrevKey >> binLenPower;
+     int prevDeltaIdx;
+     unsigned char *binData = deltaF->GetBin(floorBinIdx);
+-    unsigned short *binPhys = deltaF->GetPhysical(binData);
++    pc::BE<unsigned short> *binPhys = deltaF->GetPhysical(binData);
+     unsigned char *binDelta;
+     int frameSize = deltaF->GetFrameDeltaSize();
+     COORD3 delta;
+ 
+-    unsigned short *dofIdxs = deltaF->GetDofIndices();
++    pc::BE<unsigned short> *dofIdxs = deltaF->GetDofIndices();
+     unsigned char boneIdxs[80];
+     int idof;
+     // Same zero-test guarded do/while as the matched FnDeltaF1 unit.
+@@ -348,7 +348,7 @@
+         }
+     }
+ 
+-    unsigned short *dofIndices = deltaF->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaF->GetDofIndices();
+ 
+     if (lerpReqd && floorKey < deltaF->mNumFrames - 1) {
+         int ceilBinIdx = ceilKey >> binLenPower;
+@@ -410,8 +410,8 @@
+         }
+     }
+     if (deltaF->mNumConstBones != 0) {
+-        unsigned short *constBoneIdxs = deltaF->GetConstBoneIdx();
+-        float *constPhys = deltaF->GetConstPhysical();
++        pc::BE<unsigned short> *constBoneIdxs = deltaF->GetConstBoneIdx();
++        pc::BE<float> *constPhys = deltaF->GetConstPhysical();
+         unsigned short dofIndex;
+         unsigned short boneIndex;
+         int ibone;

@@ -1,0 +1,20 @@
+--- a/include/game/EAGLAnim/CompoundChannel.h
++++ b/include/game/EAGLAnim/CompoundChannel.h
+@@ -6,12 +6,12 @@
+     const AttributeBlock *GetAttributeBlock() const { return mAttributeBlock; }
+     unsigned short GetNumChannels() const { return mNumChannels; }
+     unsigned short GetNumFrames() const { return mNumFrames; }
+-    AnimMemoryMap **GetChannels() { return mChannels; }
+-    const AnimMemoryMap *const *GetChannels() const { return mChannels; }
++    pc::ScriptPtr<AnimMemoryMap> *GetChannels() { return mChannels; }             // PC
++    const pc::ScriptPtr<AnimMemoryMap> *GetChannels() const { return mChannels; } // PC
+     static void InitAnimMemoryMap(AnimMemoryMap *);
+-    AttributeBlock *mAttributeBlock;
+-    unsigned short mNumChannels, mNumFrames;
+-    AnimMemoryMap *mChannels[1];
++    pc::ScriptPtr<AttributeBlock> mAttributeBlock; // PC: bank data
++    pc::BE<unsigned short> mNumChannels, mNumFrames;
++    pc::ScriptPtr<AnimMemoryMap> mChannels[1];
+ };
+ class FnCompoundChannel : public FnAnimMemoryMap {
+   public:

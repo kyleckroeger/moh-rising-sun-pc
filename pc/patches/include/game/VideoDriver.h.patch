@@ -1,0 +1,22 @@
+--- a/include/game/VideoDriver.h
++++ b/include/game/VideoDriver.h
+@@ -3,9 +3,9 @@
+ // RCMP's video driver and its hardware implementation. Class and method names come from the
+ // original symbols. Member names follow what the code does with them.
+ #include "VideoDriverBase.h"
++#include <dolphin/gx/GXStruct.h>
+ 
+ struct tBigYUVSwizzler;
+-struct _GXRenderModeObj;
+ 
+ class GCHW_VD : public RCMP::VIDEO_DRIVER {
+ public:
+@@ -21,7 +21,7 @@
+     void iDraw();
+ 
+     tBigYUVSwizzler *swizzler;
+-    unsigned char textures[96];
++    GXTexObj textures[3]; // PC: 96 bytes in the original
+     RCMP::FRAME *frame;
+     float width;
+     float height;

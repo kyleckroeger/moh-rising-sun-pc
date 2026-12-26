@@ -1,0 +1,28 @@
+--- a/include/game/EAGLFont.h
++++ b/include/game/EAGLFont.h
+@@ -27,17 +27,18 @@
+     const SHAPE *clut;
+     const SHAPE *shape;
+ };
+-struct FontDrawData {
+-    unsigned int color;
++struct FontDrawData { // PC: big-endian, as FONT; states is runtime data in the file's 128-byte header
++    pc::BE<unsigned int> color;
+     unsigned int unknown04;
+-    float depth;
++    pc::BE<float> depth;
+     unsigned int unknown0c;
+-    float offsetY, offsetX;
+-    float scaleX, scaleY;
+-    float invHeight, invWidth;
++    pc::BE<float> offsetY, offsetX;
++    pc::BE<float> scaleX, scaleY;
++    pc::BE<float> invHeight, invWidth;
+     unsigned char unknown28[52];
+-    FontStates *states;
++    GAME_PTR32(FontStates) states;
+ };
++static_assert(sizeof(FontDrawData) == 0x60);
+ 
+ static inline FontDrawData *DrawData(FONT *font) {
+     return (FontDrawData *)((char *)font + 32);

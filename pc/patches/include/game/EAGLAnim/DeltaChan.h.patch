@@ -1,0 +1,48 @@
+--- a/include/game/EAGLAnim/DeltaChan.h
++++ b/include/game/EAGLAnim/DeltaChan.h
+@@ -15,15 +15,15 @@
+   public:
+     unsigned short GetNumFrames() const { return mNumFrames; }
+     int GetNumDofs() const { return mData->GetNumDofs(); }
+-    unsigned short *GetDofIndices() { return reinterpret_cast<unsigned short *>(&mNumFrames + 1); }
+-    const unsigned short *GetDofIndices() const {
+-        return reinterpret_cast<const unsigned short *>(&mNumFrames + 1);
++    pc::BE<unsigned short> *GetDofIndices() { return reinterpret_cast<pc::BE<unsigned short> *>(&mNumFrames + 1); }
++    const pc::BE<unsigned short> *GetDofIndices() const {
++        return reinterpret_cast<const pc::BE<unsigned short> *>(&mNumFrames + 1);
+     }
+     DeltaCompressedData *GetDeltaData() const { return mData; }
+ 
+   private:
+-    DeltaCompressedData *mData; // +4
+-    unsigned short mNumFrames;  // +8
++    pc::ScriptPtr<DeltaCompressedData> mData; // +4. PC: bank data
++    pc::BE<unsigned short> mNumFrames;        // +8
+ };
+ 
+ // Constructor accesses and deleting destructor establish a 36-byte object.
+@@ -75,17 +75,17 @@
+   public:
+     unsigned short GetNumKeys() const { return mNumKeys; }
+     int GetNumDofs() const { return mData->GetNumDofs(); }
+-    unsigned short *GetDofIndices() { return reinterpret_cast<unsigned short *>(&mNumKeys + 1); }
+-    const unsigned short *GetDofIndices() const {
+-        return reinterpret_cast<const unsigned short *>(&mNumKeys + 1);
++    pc::BE<unsigned short> *GetDofIndices() { return reinterpret_cast<pc::BE<unsigned short> *>(&mNumKeys + 1); }
++    const pc::BE<unsigned short> *GetDofIndices() const {
++        return reinterpret_cast<const pc::BE<unsigned short> *>(&mNumKeys + 1);
+     }
+     DeltaCompressedData *GetDeltaData() const { return mData; }
+-    unsigned short *GetKeyTimes() const { return mKeyTimes; }
++    pc::BE<unsigned short> *GetKeyTimes() const { return mKeyTimes; }
+ 
+   private:
+-    DeltaCompressedData *mData; // +4
+-    unsigned short *mKeyTimes;  // +8
+-    unsigned short mNumKeys;    // +12
++    pc::ScriptPtr<DeltaCompressedData> mData;         // +4. PC: bank data
++    pc::ScriptPtr<pc::BE<unsigned short> > mKeyTimes; // +8
++    pc::BE<unsigned short> mNumKeys;                  // +12
+ };
+ 
+ class FnKeyDeltaChan : public FnAnimMemoryMap {

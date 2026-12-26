@@ -1,0 +1,109 @@
+--- a/src/eagl_anim/DeltaChan.cpp
++++ b/src/eagl_anim/DeltaChan.cpp
+@@ -98,7 +98,7 @@
+     int numFrames = deltaChan->GetNumFrames();
+     DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
+     unsigned short numDofs = deltaData->GetNumDofs();
+-    unsigned short *dofIndices = deltaChan->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaChan->GetDofIndices();
+ 
+     if (currTime == static_cast<float>(floorFrame) || ceilFrame >= numFrames) {
+         for (int idof = 0; idof < numDofs; idof++) {
+@@ -125,7 +125,7 @@
+         int numFrames = deltaChan->GetNumFrames();
+         DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
+         unsigned short numDofs = deltaData->GetNumDofs();
+-        unsigned short *dofIndices = deltaChan->GetDofIndices();
++        pc::BE<unsigned short> *dofIndices = deltaChan->GetDofIndices();
+ 
+         if (currTime == static_cast<float>(floorFrame) || ceilFrame >= numFrames) {
+             for (int idof = 0; idof < numDofs; idof++) {
+@@ -152,7 +152,7 @@
+     int numFrames = deltaChan->GetNumFrames();
+     DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
+     unsigned short numDofs = deltaData->GetNumDofs();
+-    unsigned short *dofIndices = deltaChan->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaChan->GetDofIndices();
+ 
+     int idof;
+     int boneIdx;
+@@ -225,7 +225,7 @@
+     int numFrames = deltaChan->GetNumFrames();
+     DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
+     unsigned short numDofs = deltaData->GetNumDofs();
+-    unsigned short *dofIndices = deltaChan->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaChan->GetDofIndices();
+ 
+     int idof;
+     int iquat;
+@@ -253,7 +253,7 @@
+         int numFrames = deltaChan->GetNumFrames();
+         DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
+         unsigned short numDofs = deltaData->GetNumDofs();
+-        unsigned short *dofIndices = deltaChan->GetDofIndices();
++        pc::BE<unsigned short> *dofIndices = deltaChan->GetDofIndices();
+ 
+         int idof;
+         int iquat;
+@@ -288,7 +288,7 @@
+     int numFrames = deltaChan->GetNumFrames();
+     DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
+     unsigned short numDofs = deltaData->GetNumDofs();
+-    unsigned short *dofIndices = deltaChan->GetDofIndices();
++    pc::BE<unsigned short> *dofIndices = deltaChan->GetDofIndices();
+ 
+     int idof;
+     int iquat;
+@@ -398,7 +398,7 @@
+     KeyDeltaChan *keyChan = reinterpret_cast<KeyDeltaChan *>(mpAnim);
+     int floorTime = FloatToInt(currTime);
+     int numKeys = keyChan->GetNumKeys();
+-    unsigned short *keyTimes = keyChan->GetKeyTimes();
++    pc::BE<unsigned short> *keyTimes = keyChan->GetKeyTimes();
+ 
+     if (currTime < keyTimes[0]) {
+         return 0;
+@@ -441,8 +441,8 @@
+         int numKeys = keyChan->GetNumKeys();
+         DeltaCompressedData *deltaData = keyChan->GetDeltaData();
+         unsigned short numDofs = deltaData->GetNumDofs();
+-        unsigned short *keyTimes = keyChan->GetKeyTimes();
+-        unsigned short *dofIndices = keyChan->GetDofIndices();
++        pc::BE<unsigned short> *keyTimes = keyChan->GetKeyTimes();
++        pc::BE<unsigned short> *dofIndices = keyChan->GetDofIndices();
+ 
+         int lowKeyTime;
+         // The key-time index -1 denotes the implicit initial sample at time zero.
+@@ -478,8 +478,8 @@
+     int numKeys = keyChan->GetNumKeys();
+     DeltaCompressedData *deltaData = keyChan->GetDeltaData();
+     unsigned short numDofs = deltaData->GetNumDofs();
+-    unsigned short *keyTimes = keyChan->GetKeyTimes();
+-    unsigned short *dofIndices = keyChan->GetDofIndices();
++    pc::BE<unsigned short> *keyTimes = keyChan->GetKeyTimes();
++    pc::BE<unsigned short> *dofIndices = keyChan->GetDofIndices();
+ 
+     int idof;
+     int boneIdx;
+@@ -554,8 +554,8 @@
+         int numKeys = keyChan->GetNumKeys();
+         DeltaCompressedData *deltaData = keyChan->GetDeltaData();
+         unsigned short numDofs = deltaData->GetNumDofs();
+-        unsigned short *keyTimes = keyChan->GetKeyTimes();
+-        unsigned short *dofIndices = keyChan->GetDofIndices();
++        pc::BE<unsigned short> *keyTimes = keyChan->GetKeyTimes();
++        pc::BE<unsigned short> *dofIndices = keyChan->GetDofIndices();
+ 
+         int lowKey = FindLowerKey(currTime);
+         EvalToPrevValues(lowKey);
+@@ -604,8 +604,8 @@
+     int numKeys = keyChan->GetNumKeys();
+     DeltaCompressedData *deltaData = keyChan->GetDeltaData();
+     unsigned short numDofs = deltaData->GetNumDofs();
+-    unsigned short *keyTimes = keyChan->GetKeyTimes();
+-    unsigned short *dofIndices = keyChan->GetDofIndices();
++    pc::BE<unsigned short> *keyTimes = keyChan->GetKeyTimes();
++    pc::BE<unsigned short> *dofIndices = keyChan->GetDofIndices();
+ 
+     int idof;
+     int iquat;

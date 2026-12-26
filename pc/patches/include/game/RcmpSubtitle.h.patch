@@ -1,0 +1,19 @@
+--- a/include/game/RcmpSubtitle.h
++++ b/include/game/RcmpSubtitle.h
+@@ -59,13 +59,13 @@
+     static void operator delete(void *p) { rcmp_sys.release(p); }
+ };
+ 
+-struct ShapeTable {
++struct ShapeTable { // PC: a shape file (ShapeFile.h), big-endian
+     unsigned char unknown00[8];
+-    int count; // +0x08
++    pc::BE<int> count; // +0x08
+     int unknown0c;
+     struct Entry {
+         int unknown00;
+-        int offset;
++        pc::BE<int> offset;
+     } entries[1]; // +0x10; each shape's offset from the table.
+ };
+ class VD_SUBTITLE {

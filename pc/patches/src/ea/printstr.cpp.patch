@@ -1,0 +1,19 @@
+--- a/src/ea/printstr.cpp
++++ b/src/ea/printstr.cpp
+@@ -70,15 +70,11 @@
+     }
+ }
+ 
+-/* inferred: va_start written as a copy of the record __builtin_saveregs builds,
+-   so the copy is inline; the header's __builtin_memcpy form calls memcpy here. */
+-#define VA_START(ap) (*(ap) = *(__va_list_tag*)__builtin_saveregs())
+-
+ extern "C" {
+ void PRINT_string(PRINTCHANNEL channel, const char* format, ...) {
+     va_list args;
+ 
+-    VA_START(args);
++    va_start(args, format);
+     PRINT_vstring(channel, format, args);
+     va_end(args);
+ }

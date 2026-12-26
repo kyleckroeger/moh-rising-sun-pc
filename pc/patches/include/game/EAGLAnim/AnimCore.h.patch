@@ -1,0 +1,33 @@
+--- a/include/game/EAGLAnim/AnimCore.h
++++ b/include/game/EAGLAnim/AnimCore.h
+@@ -27,6 +27,8 @@
+ // Names follow the reference AnimUtil.h; no original symbol exists.
+ static inline int AlignSize2(int x) { return (x + 1) & ~1; }
+ static inline int AlignSize4(int x) { return (x + 3) & ~3; }
++// PC: the same for an address.
++static inline GameAddr AlignAddress(GameAddr x, int size) { return (x + size - 1) & ~(GameAddr)(size - 1); }
+ // Observed as fctiwz; reference name FloatToInt.
+ static inline int FloatToInt(float f) { return (int)f; }
+ 
+@@ -47,10 +49,10 @@
+     AnimTypeId() {}
+     AnimTypeId(const AnimTypeId &other) : mId(other.mId) {}
+     ~AnimTypeId() {}
+-    Type GetType() const { return static_cast<Type>(mId); }
++    Type GetType() const { return static_cast<Type>(mId.get()); }
+ 
+   private:
+-    unsigned short mId; // reference name
++    pc::BE<unsigned short> mId; // reference name. PC: bank data
+ };
+ 
+ // Four-byte header shared by memory-mapped animations (observed: DeltaF1 data
+@@ -62,7 +64,7 @@
+ 
+   protected:
+     AnimTypeId mAnimTypeId;
+-    unsigned short mTargetCheckSum;
++    pc::BE<unsigned short> mTargetCheckSum; // PC: bank data
+ };
+ 
+ // Original symbols: BoneMask::SetBone(int, bool) (0x801ede64).

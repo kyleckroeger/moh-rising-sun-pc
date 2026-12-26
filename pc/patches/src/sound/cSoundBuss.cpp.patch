@@ -1,0 +1,13 @@
+--- a/src/sound/cSoundBuss.cpp
++++ b/src/sound/cSoundBuss.cpp
+@@ -27,8 +27,8 @@
+         switch ((unsigned int)columns[i].type) {
+         case 0:
+         case 1: byteValue = *(signed char *)field; break;
+-        case 2: shortValue = *(short *)field; break;
+-        case 5: realValue = *(float *)field; break;
++        case 2: shortValue = pc::readBE<short>(field); break;
++        case 5: realValue = pc::readBE<float>(field); break;
+         }
+         switch (columns[i].nameCRC) {
+         case 0x93aa5f9d: event.minTime = shortValue; break;

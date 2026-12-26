@@ -1,0 +1,57 @@
+--- a/src/sound/ea/spktplay.c
++++ b/src/sound/ea/spktplay.c
+@@ -30,7 +30,8 @@
+ }
+ 
+ int SNDPKTPLAYI_overhead(int packets) {
+-    return packets * 32 + 156;
++    /* PC: the record holds one packet already, so this is a packet more than needed, as in the original */
++    return packets * sizeof(SNDPKTPLAYPACKET) + sizeof(SNDPKTPLAYER);
+ }
+ 
+ extern "C" int SNDPKTPLAY_overhead(int packets) {
+@@ -48,7 +49,7 @@
+     if (i < sndgs.opts.packetPlayers) {
+         SNDPKTPLAYER** table = sndpps.players;
+         for (; i < sndgs.opts.packetPlayers; ++i) {
+-            SNDPKTPLAYER** slot = (SNDPKTPLAYER**)((char*)table + (i << 2));
++            SNDPKTPLAYER** slot = &table[i];
+             if (!*slot)
+                 goto found;
+         }
+@@ -65,7 +66,7 @@
+     memory = (char*)memory + SNDPLATFORM_packetoverhead();
+     size -= SNDPLATFORM_packetoverhead();
+     SNDPKTPLAYER* player = (SNDPKTPLAYER*)memory;
+-    player->maxpackets = (size - 156) / 32;
++    player->maxpackets = (size - sizeof(SNDPKTPLAYER)) / sizeof(SNDPKTPLAYPACKET);
+     player->memory = base;
+     player->release = release;
+     player->framesdone = framesdone;
+@@ -248,7 +249,7 @@
+ }
+ 
+ /* inferred: defers a callback until the next flush */
+-static inline void addcallback(int type, int index, int data) {
++static inline void addcallback(int type, int index, __INTPTR_TYPE__ data) {
+     SNDPKTCALLBACK* callback = &sndpps.callbacks[sndpps.count];
+ 
+     callback->type = type;
+@@ -266,7 +267,7 @@
+ 
+         callback->type = 1;
+         callback->player = index;
+-        callback->data = (int)packet->data[0];
++        callback->data = (__INTPTR_TYPE__)packet->data[0];
+         sndpps.count++;
+     }
+     player->released++;
+@@ -293,7 +294,7 @@
+ 
+             entry->type = 1;
+             entry->player = index;
+-            entry->data = (int)oldest->data[0];
++            entry->data = (__INTPTR_TYPE__)oldest->data[0];
+             sndpps.count++;
+         }
+         player->released++;

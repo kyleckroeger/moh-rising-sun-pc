@@ -1,0 +1,42 @@
+--- a/include/game/EAGLAnim/RawLinearChannel.h
++++ b/include/game/EAGLAnim/RawLinearChannel.h
+@@ -7,21 +7,21 @@
+   public:
+     int GetNumDOFs() const { return mNumDOFs; }
+     int GetNumFrames() const { return mNumFrames; }
+-    const unsigned short *GetDOFIndex() const { return reinterpret_cast<const unsigned short *>(this + 1); }
+-    const float *GetAnimData() const {
+-        return reinterpret_cast<const float *>(GetDOFIndex() + AlignSize2(mNumDOFs));
++    const pc::BE<unsigned short> *GetDOFIndex() const { return reinterpret_cast<const pc::BE<unsigned short> *>(this + 1); }
++    const pc::BE<float> *GetAnimData() const {
++        return reinterpret_cast<const pc::BE<float> *>(GetDOFIndex() + AlignSize2(mNumDOFs));
+     }
+-    const float *GetFrame(int i) const { return GetAnimData() + i * mNumDOFs; }
++    const pc::BE<float> *GetFrame(int i) const { return GetAnimData() + i * mNumDOFs; }
+     void EvalFrame(int frame, float *output) const {
+-        const float *data = GetFrame(frame);
+-        const unsigned short *indices = GetDOFIndex();
++        const pc::BE<float> *data = GetFrame(frame);
++        const pc::BE<unsigned short> *indices = GetDOFIndex();
+         for (int i = 0; i < GetNumDOFs(); i++)
+             output[indices[i]] = data[i];
+     }
+     void EvalInterpFrame(float t, int frame0, int frame1, float *output) const {
+-        const float *data0 = GetFrame(frame0);
+-        const float *data1 = GetFrame(frame1);
+-        const unsigned short *indices = GetDOFIndex();
++        const pc::BE<float> *data0 = GetFrame(frame0);
++        const pc::BE<float> *data1 = GetFrame(frame1);
++        const pc::BE<unsigned short> *indices = GetDOFIndex();
+         for (int i = 0; i < GetNumDOFs(); i++)
+             output[indices[i]] = t * (data1[i] - data0[i]) + data0[i];
+     }
+@@ -41,7 +41,7 @@
+     }
+ 
+   private:
+-    unsigned short mNumDOFs, mNumFrames;
++    pc::BE<unsigned short> mNumDOFs, mNumFrames; // PC: bank data
+ };
+ class FnRawLinearChannel : public FnAnimMemoryMap {
+   public:

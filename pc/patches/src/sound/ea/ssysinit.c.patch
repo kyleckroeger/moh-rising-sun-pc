@@ -1,0 +1,20 @@
+--- a/src/sound/ea/ssysinit.c
++++ b/src/sound/ea/ssysinit.c
+@@ -41,7 +41,7 @@
+ 
+ extern "C" {
+ extern char sndlibauthor[];
+-void *memset(void*, int, unsigned int);
++void *memset(void*, int, __SIZE_TYPE__);
+ void SNDSYS_entercritical();
+ void SNDSYS_leavecritical();
+ }
+@@ -120,7 +120,7 @@
+ }
+ 
+ extern "C" {
+-int SNDfxinitbus(int bus, int level, int type, int param1, int param2);
++int SNDfxinitbus(int bus, int level, int type, GameAddr param1, int param2);
+ void SNDstopall(void);
+ int SNDSYS_inited(void);
+ }

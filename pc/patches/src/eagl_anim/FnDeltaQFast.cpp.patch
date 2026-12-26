@@ -1,0 +1,10 @@
+--- a/src/eagl_anim/FnDeltaQFast.cpp
++++ b/src/eagl_anim/FnDeltaQFast.cpp
+@@ -384,6 +384,6 @@
+ 
+ inline DeltaQFastPhysical *DeltaQFast::GetConstPhysical() {
+     unsigned char *data = GetConstBoneIdx() + mNumConstBones;
+-    return reinterpret_cast<DeltaQFastPhysical *>(AlignSize2(reinterpret_cast<unsigned int>(data)));
++    return reinterpret_cast<DeltaQFastPhysical *>(AlignAddress(reinterpret_cast<GameAddr>(data), 2));
+ }
+ } // namespace EAGLAnim

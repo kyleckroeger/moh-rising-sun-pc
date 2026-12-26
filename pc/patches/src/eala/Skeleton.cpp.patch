@@ -1,0 +1,12 @@
+--- a/src/eala/Skeleton.cpp
++++ b/src/eala/Skeleton.cpp
+@@ -12,8 +12,7 @@
+ namespace Character {
+ 
+ // Skeleton.cpp's file-local current partition.
+-extern const Skeleton::Partition *currentPartition
+-    __asm__("_49_GLOBAL_.N.__Q44EALA9Character8Skeleton9Partition.g_pCurrentPartition");
++static const Skeleton::Partition *currentPartition = 0; // PC: was in the decomp's data tables
+ 
+ Skeleton::Partition::Partition() : mask(false) {
+     field_24 = 0;

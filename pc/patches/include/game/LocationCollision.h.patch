@@ -1,0 +1,27 @@
+--- a/include/game/LocationCollision.h
++++ b/include/game/LocationCollision.h
+@@ -13,16 +13,20 @@
+ namespace Character {
+ class CollisionBox {
+   public:
+-    float extent[3], right[3], front[3], up[3], center[3];
+-    int priority, feature;
+-    SerializedString joint; // +0x44
++    // PC: used in place, big-endian, with a 32-bit pointer.
++    pc::BE<float> extent[3], right[3], front[3], up[3], center[3];
++    pc::BE<int> priority, feature;
++    struct JointName {
++        pc::BEPtr32<char> text;
++        pc::BE<int> length;
++    } joint; // +0x44
+     CVolBox GetVolumeBox() const;
+ };
+ typedef char CollisionBoxSizeCheck[1]; /* GameCube layout check */
+ 
+ class CollisionData {
+   public:
+-    unsigned short unknown_00;
++    pc::BE<unsigned short> unknown_00; // PC
+     unsigned char count;
+     CollisionBox boxes[1]; // Variable-length tail.
+ 

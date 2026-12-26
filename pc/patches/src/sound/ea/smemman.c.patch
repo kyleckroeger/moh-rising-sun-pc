@@ -1,0 +1,36 @@
+--- a/src/sound/ea/smemman.c
++++ b/src/sound/ea/smemman.c
+@@ -7,6 +7,8 @@
+ // the additions.
+ #include "SNDGlobals.h"
+ 
++#include <string.h>
++
+ extern "C" int SNDMEM_gethighwater();
+ 
+ void SNDMEMI_constrain(unsigned int* start, int* gap) {
+@@ -18,11 +20,11 @@
+     sndgs.pool = (SNDMEMPOOLVIEW*)memory;
+     ((SNDMEMPOOLVIEW*)memory)->size = size;
+     sndgs.pool->records = (SNDMEMRECORDVIEW*)((char*)memory + size - 8);
+-    sndgs.pool->base = (char*)memory + 24;
++    sndgs.pool->base = (char*)memory + sizeof(SNDMEMPOOLVIEW);
+     sndgs.pool->base += 15;
+-    sndgs.pool->base = (char*)((int)sndgs.pool->base & ~15);
++    sndgs.pool->base = (char*)((GameAddr)sndgs.pool->base & ~(GameAddr)15);
+     size -= 15;
+-    sndgs.pool->free = size - 32;
++    sndgs.pool->free = size - (int)(sizeof(SNDMEMPOOLVIEW) + sizeof(SNDMEMRECORDVIEW));
+     sndgs.pool->lowest = size;
+ }
+ 
+@@ -96,6 +98,9 @@
+ 
+         if (remaining < sndgs.pool->lowest)
+             sndgs.pool->lowest = remaining;
++        /* PC: cleared. With wider pointers the parts of a block that its owner leaves unset would hold other old data than on
++           the GameCube, halves of freed pointers among it */
++        memset(result, 0, aligned);
+         return result;
+     }
+ fail:

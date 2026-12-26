@@ -1,0 +1,44 @@
+--- a/include/game/EAGLAnim/Csis.h
++++ b/include/game/EAGLAnim/Csis.h
+@@ -8,16 +8,18 @@
+ 
+ // total size: 0x8
+ struct CsisEvent {
+-    short unsigned int mGlobalIndex; // offset 0x0, size 0x2
+-    short unsigned int mLocalIndex;  // offset 0x2, size 0x2
+-    float triggerTime;               // offset 0x4, size 0x4
++    // PC: bank data
++    pc::BE<unsigned short> mGlobalIndex; // offset 0x0, size 0x2
++    pc::BE<unsigned short> mLocalIndex;  // offset 0x2, size 0x2
++    pc::BE<float> triggerTime;           // offset 0x4, size 0x4
+ };
+ 
+ struct CsisMetaData {
+-    int mEventId;                     // offset 0x0, size 0x4
+-    short unsigned int mNumParams;    // offset 0x4, size 0x2
+-    short unsigned int mInterfaceCRC; // offset 0x6, size 0x2
+-    int mParamIdx;                    // offset 0x8, size 0x4
++    // PC: bank data
++    pc::BE<int> mEventId;                 // offset 0x0, size 0x4
++    pc::BE<unsigned short> mNumParams;    // offset 0x4, size 0x2
++    pc::BE<unsigned short> mInterfaceCRC; // offset 0x6, size 0x2
++    pc::BE<int> mParamIdx;                // offset 0x8, size 0x4
+ };
+ 
+ // Twelve-byte serialized prefix, followed by variable twelve-byte metadata records.
+@@ -44,10 +46,11 @@
+         return mParamNumBits[mMetaData[index].mParamIdx + paramIndex];
+     }
+ 
+-    int mNumCsis;                 // offset 0x0, size 0x4
+-    int *mParamStartValue;        // offset 0x4, size 0x4
+-    unsigned char *mParamNumBits; // offset 0x8, size 0x4
+-    CsisMetaData mMetaData[1];    // offset 0xC, size 0xC
++    // PC: bank data
++    pc::BE<int> mNumCsis;                            // offset 0x0, size 0x4
++    pc::ScriptPtr<pc::BE<int> > mParamStartValue;    // offset 0x4, size 0x4
++    pc::ScriptPtr<unsigned char> mParamNumBits;      // offset 0x8, size 0x4
++    CsisMetaData mMetaData[1];                       // offset 0xC, size 0xC
+ };
+ 
+ // total size: 0x10

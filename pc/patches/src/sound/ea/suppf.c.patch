@@ -1,0 +1,11 @@
+--- a/src/sound/ea/suppf.c
++++ b/src/sound/ea/suppf.c
+@@ -4,7 +4,7 @@
+ #include "SNDUnpack.h"
+ 
+ extern "C" {
+-void* memset(void*, int, unsigned int);
++void* memset(void*, int, __SIZE_TYPE__);
+ }
+ void SNDPKTPLAYI_freeframes(int, int, int);
+ short* SNDPKTPLAYI_get(int, int, int*, int*);

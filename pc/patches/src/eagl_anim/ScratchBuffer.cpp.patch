@@ -1,0 +1,27 @@
+--- a/src/eagl_anim/ScratchBuffer.cpp
++++ b/src/eagl_anim/ScratchBuffer.cpp
+@@ -6,19 +6,21 @@
+ ScratchBuffer ScratchBufferHelper::mScratchBuffers[3];
+ 
+ // Stand-in for a function that the original linker dropped: only its allocation label is left.
+-inline void ScratchBuffer::AllocateBuffer(unsigned int size) {
++// PC: not inline, as other files call it.
++void ScratchBuffer::AllocateBuffer(unsigned int size) {
+     if (!mBuffer) {
+         mBuffer = EAGLInternal::EAGLMalloc(size, "ScratchBuffer::mBuffer");
+         mSize = size;
+     }
+     ++mRefCount;
+ }
+-inline void ScratchBuffer::FreeBuffer() {
++// PC: not inline, as other files call it.
++void ScratchBuffer::FreeBuffer() {
+     --mRefCount;
+     if (mBuffer && mRefCount <= 0) {
+         EAGLInternal::EAGLFree(mBuffer, mSize);
+         mBuffer = 0;
+     }
+ }
+-inline ScratchBuffer &ScratchBuffer::GetScratchBuffer(int i) { return ScratchBufferHelper::mScratchBuffers[i]; }
++ScratchBuffer &ScratchBuffer::GetScratchBuffer(int i) { return ScratchBufferHelper::mScratchBuffers[i]; }
+ } // namespace EAGLAnim

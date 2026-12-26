@@ -1,0 +1,29 @@
+--- a/include/game/SNDDriver.h
++++ b/include/game/SNDDriver.h
+@@ -11,6 +11,7 @@
+ #include <dolphin/os/OSThread.h>
+ #include <dolphin/ai.h>
+ #include <dolphin/ar.h>
++#include <dolphin/arq.h>
+ #include <dolphin/ax.h>
+ 
+ /* a driver voice (64 bytes): the first dspVoices play on AX, the rest on the software mixer */
+@@ -48,8 +49,8 @@
+     volatile int id;                 /* -1: free */
+     ARQRequest request;
+     int priority;
+-    unsigned int source;
+-    unsigned int dest;
++    GameAddr source;
++    GameAddr dest;
+     unsigned int length;
+     unsigned int time;               /* in ticks */
+     unsigned char unknown38[8];
+@@ -88,6 +89,6 @@
+ 
+ extern SNDDRVVIEW snddrv;
+ 
+-void SNDDRV_dmcallback(u32 request);
++void SNDDRV_dmcallback(GameAddr request);
+ 
+ #endif

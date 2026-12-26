@@ -1,0 +1,21 @@
+--- a/src/ea/shpsize.cpp
++++ b/src/ea/shpsize.cpp
+@@ -38,15 +38,15 @@
+     return total;
+ }
+ 
+-extern "C" unsigned int strlen(const char *);
++#include <string.h> // PC: for strlen
+ 
+ int SHAPE_size(const SHAPE *shape) {
+     const EAShapeChunk *chunk = (const EAShapeChunk *)shape;
+     int total = 0;
+     switch (chunk->type) {
+         case 112: return strlen((const char *)chunk + 4) + 5;
+-        case 111: return ((const int *)chunk)[1] + 8;
+-        case 124: return ((const int *)chunk)[1] * 8 + 8;
++        case 111: return ((const pc::BE<int> *)chunk)[1] + 8;
++        case 124: return ((const pc::BE<int> *)chunk)[1] * 8 + 8;
+         case 105:
+             if (chunk->height & 16)
+                 return (unsigned short)chunk->width + 16;

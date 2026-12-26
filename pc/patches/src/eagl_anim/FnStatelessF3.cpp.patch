@@ -1,0 +1,135 @@
+--- a/src/eagl_anim/FnStatelessF3.cpp
++++ b/src/eagl_anim/FnStatelessF3.cpp
+@@ -3,9 +3,12 @@
+ #include "EAGLAnim/FnStatelessF3.h"
+ 
+ namespace EAGLAnim {
++// PC: a constant vector of the bank, big-endian.
++struct BoneVector {
++    pc::BE<float> x, y, z;
++};
+ static inline COORD3 &StatelessVector(unsigned int slot, float *sqt) {
+-    unsigned int byteOffset = sizeof(float) * slot;
+-    float *out = reinterpret_cast<float *>(byteOffset + reinterpret_cast<unsigned int>(sqt));
++    float *out = sqt + slot; // PC: no address arithmetic in ints
+     return *reinterpret_cast<COORD3 *>(out);
+ }
+ 
+@@ -72,13 +75,13 @@
+     mPrevKey = floorKey;
+     if (!boneMask) {
+         StatelessF3::DofInfo *dofInfo = anim->GetDofInfo();
+-        short *data = anim->GetData();
+-        short *floorData = anim->GetFrameData(data, floorKey);
+-        unsigned short *dofIdxs = anim->mDofIdxs;
++        pc::BE<short> *data = anim->GetData();
++        pc::BE<short> *floorData = anim->GetFrameData(data, floorKey);
++        pc::BE<unsigned short> *dofIdxs = anim->mDofIdxs;
+         int numBones = anim->mNumBones;
+         int i;
+         if (lerpReqd) {
+-            short *ceilData = anim->GetFrameData(data, floorKey + 1);
++            pc::BE<short> *ceilData = anim->GetFrameData(data, floorKey + 1);
+             for (i = 0; i < numBones; i++) {
+                 COORD3 a, b;
+                 anim->UnQuantize(dofInfo[i], floorData, a);
+@@ -99,7 +102,7 @@
+         } else {
+             for (i = 0; i < numBones; i++) {
+                 COORD3 &out = StatelessVector(dofIdxs[i], sqt);
+-                const float *range = dofInfo[i].mRange;
++                const pc::BE<float> *range = dofInfo[i].mRange;
+                 out.x = range[0] * (floorData[0]);
+                 out.y = range[1] * (floorData[1]);
+                 out.z = range[2] * (floorData[2]);
+@@ -107,8 +110,8 @@
+             }
+         }
+         if (anim->mNumConstBones) {
+-            unsigned short *constIndices = anim->GetConstBoneIdx();
+-            COORD3 *constData = reinterpret_cast<COORD3 *>(anim->GetConstData(data));
++            pc::BE<unsigned short> *constIndices = anim->GetConstBoneIdx();
++            BoneVector *constData = reinterpret_cast<BoneVector *>(anim->GetConstData(data));
+             for (i = 0; i < anim->mNumConstBones; i++) {
+                 COORD3 &result = StatelessVector(constIndices[i], sqt);
+                 result.x = constData[i].x;
+@@ -128,9 +131,9 @@
+     }
+     StatelessF3 *anim = reinterpret_cast<StatelessF3 *>(mpAnim);
+     StatelessF3::DofInfo *dofInfo = anim->GetDofInfo();
+-    short *data = anim->GetData();
+-    short *floorData = anim->GetFrameData(data, floorKey);
+-    unsigned short *dofIdxs = anim->mDofIdxs;
++    pc::BE<short> *data = anim->GetData();
++    pc::BE<short> *floorData = anim->GetFrameData(data, floorKey);
++    pc::BE<unsigned short> *dofIdxs = anim->mDofIdxs;
+     int numBones = anim->mNumBones;
+     // The target derives the mask indices from animated DOF slots only.
+     unsigned char boneIdxs[120];
+@@ -144,7 +147,7 @@
+     // Masked channels advance the input pointers only on a hit.
+     int i, dofIdx;
+     if (lerpReqd) {
+-        short *ceilData = anim->GetFrameData(data, floorKey + 1);
++        pc::BE<short> *ceilData = anim->GetFrameData(data, floorKey + 1);
+         for (i = 0; i < numBones; i++) {
+             if (boneMask->GetBone(boneIdxs[i])) {
+                 COORD3 a, b;
+@@ -170,7 +173,7 @@
+             if (boneMask->GetBone(boneIdxs[i])) {
+                 dofIdx = dofIdxs[i];
+                 COORD3 &out = StatelessVector(dofIdx, sqt);
+-                const float *range = dofInfo[i].mRange;
++                const pc::BE<float> *range = dofInfo[i].mRange;
+                 out.x = range[0] * (floorData[0]);
+                 out.y = range[1] * (floorData[1]);
+                 out.z = range[2] * (floorData[2]);
+@@ -180,8 +183,8 @@
+     }
+     // The constant pass reuses mask indices from the start of that array.
+     if (anim->mNumConstBones) {
+-        unsigned short *constIndices = anim->GetConstBoneIdx();
+-        COORD3 *constData = reinterpret_cast<COORD3 *>(anim->GetConstData(data));
++        pc::BE<unsigned short> *constIndices = anim->GetConstBoneIdx();
++        BoneVector *constData = reinterpret_cast<BoneVector *>(anim->GetConstData(data));
+         for (i = 0; i < anim->mNumConstBones; i++) {
+             if (boneMask->GetBone(boneIdxs[i])) {
+                 dofIdx = constIndices[i];
+@@ -201,13 +204,13 @@
+     if (!boneMask) {
+         StatelessF3 *anim = reinterpret_cast<StatelessF3 *>(mpAnim);
+         StatelessF3::DofInfo *dofInfo = anim->GetDofInfo();
+-        short *data = anim->GetData();
+-        short *floorData = anim->GetFrameData(data, floorKey);
+-        unsigned short *dofIdxs = anim->mDofIdxs;
++        pc::BE<short> *data = anim->GetData();
++        pc::BE<short> *floorData = anim->GetFrameData(data, floorKey);
++        pc::BE<unsigned short> *dofIdxs = anim->mDofIdxs;
+         int numBones = anim->mNumBones;
+         int i;
+         if (lerpReqd) {
+-            short *ceilData = anim->GetFrameData(data, floorKey + 1);
++            pc::BE<short> *ceilData = anim->GetFrameData(data, floorKey + 1);
+             for (i = 0; i < numBones; i++) {
+                 COORD3 a, b;
+                 anim->UnQuantize(dofInfo[i], floorData, a);
+@@ -228,7 +231,7 @@
+         } else {
+             for (i = 0; i < numBones; i++) {
+                 COORD3 &out = StatelessVector(dofIdxs[i], sqt);
+-                const float *range = dofInfo[i].mRange;
++                const pc::BE<float> *range = dofInfo[i].mRange;
+                 out.x = range[0] * (floorData[0]);
+                 out.y = range[1] * (floorData[1]);
+                 out.z = range[2] * (floorData[2]);
+@@ -236,8 +239,8 @@
+             }
+         }
+         if (anim->mNumConstBones) {
+-            unsigned short *constIndices = anim->GetConstBoneIdx();
+-            COORD3 *constData = reinterpret_cast<COORD3 *>(anim->GetConstData(data));
++            pc::BE<unsigned short> *constIndices = anim->GetConstBoneIdx();
++            BoneVector *constData = reinterpret_cast<BoneVector *>(anim->GetConstData(data));
+             for (i = 0; i < anim->mNumConstBones; i++) {
+                 COORD3 &result = StatelessVector(constIndices[i], sqt);
+                 result.x = constData[i].x;

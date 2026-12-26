@@ -1,0 +1,17 @@
+--- a/src/ea/rcmp_mad_codec.cpp
++++ b/src/ea/rcmp_mad_codec.cpp
+@@ -71,12 +71,12 @@
+     link->next = list;
+ }
+ 
+-static inline MAD_FRAME *FrameOf(FrameLink *link) { return link ? (MAD_FRAME *)((char *)link - 8) : 0; }
++static inline MAD_FRAME *FrameOf(FrameLink *link) { return link ? (MAD_FRAME *)((char *)link - __builtin_offsetof(MAD_FRAME, link)) : 0; }
+ 
+ MAD_FRAME::MAD_FRAME(unsigned int width, unsigned int height) {
+     refs = 0;
+     unknown00 = 1;
+-    shape = (EAShapeChunk *)RCMP::rcmp_sys.allocate("MAD_FRAME::m_Shape", (width * ((height << 1) + height) >> 1) + 16, 0, 16, (int)RCMP::rcmp_sys.field8);
++    shape = (EAShapeChunk *)RCMP::rcmp_sys.allocate("MAD_FRAME::m_Shape", (width * ((height << 1) + height) >> 1) + 16, 0, 16, (GameAddr)RCMP::rcmp_sys.field8);
+     MEM_fill(shape, 0, 16);
+     shape->type = 108;
+     shape->width = width;

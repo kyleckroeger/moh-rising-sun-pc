@@ -1,0 +1,31 @@
+--- a/src/eagl_anim/StatelessQ.cpp
++++ b/src/eagl_anim/StatelessQ.cpp
+@@ -1,22 +1,15 @@
+ // AI-assisted GR8E69 reconstruction. See docs/Animation.md and NOTICE.
+-#define FN_STATELESS_CALLED
++#include <new> // PC
+ #include "EAGLAnim/FnStatelessQ.h"
+ namespace EAGLAnim {
+ void StatelessQ::InitAnimMemoryMap(AnimMemoryMap *anim) {
+-    // Populate just the vtable word in each preallocated 24-byte prefix.
+-    {
+-        FnStatelessQ temp;
+-        unsigned int *prefix = reinterpret_cast<unsigned int *>(anim) - 6;
+-        *prefix = *reinterpret_cast<unsigned int *>(&temp);
+-    }
++    // PC: an object of its own, not a table pointer in the 24 bytes before the map; see FnAnimMemoryMap.h.
++    SetEmbeddedFnAnim(anim, 24, new (EAGLInternal::EAGLMalloc(sizeof(FnStatelessQ), 0)) FnStatelessQ);
+     StatelessQ *q = static_cast<StatelessQ *>(anim);
+     if (q->mF3Ptr) {
+-        AnimMemoryMap *child = reinterpret_cast<AnimMemoryMap *>(q->mF3Ptr);
+-        FnStatelessF3 *fn = reinterpret_cast<FnStatelessF3 *>(child) - 1;
+-        {
+-            FnStatelessF3 temp;
+-            *reinterpret_cast<unsigned int *>(fn) = *reinterpret_cast<unsigned int *>(&temp);
+-        }
++        AnimMemoryMap *child = reinterpret_cast<AnimMemoryMap *>(static_cast<FnStatelessF3 *>(q->mF3Ptr));
++        FnStatelessF3 *fn = new (EAGLInternal::EAGLMalloc(sizeof(FnStatelessF3), 0)) FnStatelessF3; // PC: as above
++        SetEmbeddedFnAnim(child, 24, fn);
+         fn->SetAnimMemoryMap(child);
+         q->mF3Ptr = fn;
+     }

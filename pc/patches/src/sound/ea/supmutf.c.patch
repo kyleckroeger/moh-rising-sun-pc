@@ -1,0 +1,11 @@
+--- a/src/sound/ea/supmutf.c
++++ b/src/sound/ea/supmutf.c
+@@ -4,7 +4,7 @@
+ // name) has members inferred from offsets.
+ #include "SNDUnpack.h"
+ 
+-extern "C" void* memset(void*, int, unsigned int);
++extern "C" void* memset(void*, int, __SIZE_TYPE__);
+ 
+ int SFILTER_unpackgetframemtf(void* data) {
+     return ((UNPACKMTSTATE*)data)->position;

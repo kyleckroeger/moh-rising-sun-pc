@@ -1,0 +1,19 @@
+--- a/src/ea/inittmr.cpp
++++ b/src/ea/inittmr.cpp
+@@ -1,7 +1,6 @@
+ // REAL timer set-up: a periodic OS alarm posts a message to the timer thread,
+ // which runs the registered timer handlers.
+ #include "EACore.h"
+-#include "OSLowMem.h"
+ #include "EATimer.h"
+ #include <dolphin/os/OSAlarm.h>
+ #include <dolphin/os/OSTime.h>
+@@ -34,7 +33,7 @@
+     TIMERhz = hz;
+ 
+     OSTime now = OSGetTime();
+-    OSTime period = (int)(((OSLOWMEM*)0x80000000)->busclock / 4 * (1.0f / hz));
++    OSTime period = (int)(pcBusClock() / 4 * (1.0f / hz));
+     ttInit();
+     OSSetPeriodicAlarm(&Alarm, now, period, AlarmHandler);
+     bIsTimerInited = 1;

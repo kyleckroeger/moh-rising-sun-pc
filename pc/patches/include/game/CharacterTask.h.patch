@@ -1,0 +1,10 @@
+--- a/include/game/CharacterTask.h
++++ b/include/game/CharacterTask.h
+@@ -86,6 +86,7 @@
+     unsigned int fileSize;                // +0x1c
+     unsigned int unknown_20;
+     unsigned int substateCount;           // +0x24
++    void *blocks;                         // PC: the memory of the substates and operations; see Serialize::In.
+     Substate *substates[1];               // +0x28; allocated by SizeOf for the real count.
+ };
+ } // namespace Character

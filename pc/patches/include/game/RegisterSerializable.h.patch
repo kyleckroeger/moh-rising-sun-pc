@@ -1,0 +1,23 @@
+--- a/include/game/RegisterSerializable.h
++++ b/include/game/RegisterSerializable.h
+@@ -11,16 +11,16 @@
+   public:
+     // Registers the class under its name, read from a zeroed sample that no constructor has initialized.
+     RegisterSerializable() {
+-        unsigned int words[sizeof(T) / sizeof(unsigned int)];
++        alignas(T) unsigned char words[sizeof(T)]; // PC: aligned for pointers
+         memset(words, 0, sizeof(T));
+         T *sample = new (words) T(Serializable::NoInit());
+         IRegisterSerializable::Register(sample->ClassName(), this);
+     }
+-    virtual void Restore(Serializable *object);
++    virtual Serializable *Restore(Serialize::In &stream); // PC
+ };
+ 
+ template <class T>
+-void RegisterSerializable<T>::Restore(Serializable *object) {
+-    new (object) T(Serializable::NoInit());
++Serializable *RegisterSerializable<T>::Restore(Serialize::In &stream) { // PC: was built in place, over the file's bytes
++    return new (stream.Allocate(sizeof(T))) T(Serializable::NoInit());
+ }
+ #endif

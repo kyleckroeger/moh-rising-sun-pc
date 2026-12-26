@@ -1,0 +1,74 @@
+--- a/include/game/SoundManager.h
++++ b/include/game/SoundManager.h
+@@ -57,11 +57,13 @@
+     SoundEmitter *emitter;
+     float distance;
+     int azimuth;
+-    unsigned int emitterStorage[7]; // +0x5c through +0x77; scene emitter uses +0x74.
++    // PC: 28 bytes in the original; GameSoundEmitter.cpp checks that both emitters fit.
++    unsigned char emitterStorage[64] __attribute__((aligned(8))); // +0x5c through +0x77; scene emitter uses +0x74.
+     unsigned int eventID; // +0x78
+     float bussStep;
+     int bussStepReady;
+-    int field_84, field_88; // Callback address and event mask; preserved raw-word ABI.
++    GameAddr field_84; // Callback address and event mask. PC: an int in the original.
++    int field_88;
+     float callbackDelta;
+     int params[3];
+     unsigned int subtitleCRC;
+@@ -81,7 +83,7 @@
+     int filterEnabled; // +0xd0; gates the optional playback filter.
+     // Descriptive views of the inline dirty-bit setters used by streams.
+     void SetVolume(float value) { volume = value; updates |= 1; }
+-    void SetCallback(int callback, int mask) { field_84 = callback; field_88 = mask; }
++    void SetCallback(GameAddr callback, int mask) { field_84 = callback; field_88 = mask; }
+     void SetAzimuth(int value) { azimuth = value; updates |= 4; }
+     void SetDistance(float value) { distance = value; updates |= 2; }
+     void SetPitch(int value) { pitch = value; updates |= 8; }
+@@ -193,19 +195,19 @@
+ typedef char SoundSchedulePrefixSizeCheck[1]; /* GameCube layout check */
+ 
+ // A bank or stream row is reached through the file's column map. Field names are
+-// inferred from what the loaders do with them.
++// inferred from what the loaders do with them. PC: the file is big-endian, and read in place.
+ struct UberFileHeader {
+     unsigned char unknown_0[0xc];
+-    int hasBankTable; // +0xc
+-    int columnCount; // +0x10
+-    int rowCount;    // +0x14
+-    int rowSize;     // +0x18
+-    int slotCount;   // +0x1c; shorts of slot map between the rows and the bank table.
++    pc::BE<int> hasBankTable; // +0xc
++    pc::BE<int> columnCount; // +0x10
++    pc::BE<int> rowCount;    // +0x14
++    pc::BE<int> rowSize;     // +0x18
++    pc::BE<int> slotCount;   // +0x1c; shorts of slot map between the rows and the bank table.
+ };
+ struct ColumnMap {
+-    unsigned int nameCRC;
+-    int type;
+-    int offset;
++    pc::BE<unsigned int> nameCRC;
++    pc::BE<int> type;
++    pc::BE<int> offset;
+ };
+ // Only type names are recovered; these enumerators are descriptive placeholders.
+ enum ESoundUberTask { SoundUberTask_Sound = 0, SoundUberTask_Buss = 1 };
+@@ -216,7 +218,7 @@
+ };
+ // Copied whole from the file by LoadLevelUbr; VerifyLevelBanks tests the words in order.
+ struct SoundBankTable {
+-    int banks[33];
++    pc::BE<int> banks[33];
+ };
+ enum EUberBankTypes { UberBankUnknown };
+ class BankMan {
+@@ -247,7 +249,7 @@
+     ColumnMap *columns;        // +4
+     unsigned char *rows;       // +8
+     int rowSize;               // +0xc
+-    short *slotMap;            // +0x10; patch lookup table, follows the rows.
++    pc::BE<short> *slotMap;            // +0x10; patch lookup table, follows the rows.
+     unsigned char unknown_14[0x20 - 0x14];
+     SoundBankTable bankTable;  // +0x20
+     unsigned char unknown_a4[4];

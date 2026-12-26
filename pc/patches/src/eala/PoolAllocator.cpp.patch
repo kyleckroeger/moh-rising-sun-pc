@@ -1,0 +1,52 @@
+--- a/src/eala/PoolAllocator.cpp
++++ b/src/eala/PoolAllocator.cpp
+@@ -9,9 +9,13 @@
+ namespace EALA {
+ namespace Character {
+ 
++static const unsigned int HeaderSize = 16; // PC: the block's size, which stays in front of the memory given out; aligned.
++
+ PoolAllocator::PoolAllocator(const char *name, unsigned int size) : name(name), size(size) {
+     used = 0;
+     peak = 0;
++    size += size / 2; // PC: the callers count the objects alone, and a block's header is larger here.
++    this->size = size;
+     int excess = size - size / sizeof(Block) * sizeof(Block);
+     if (excess) {
+         unsigned int rounded = size + sizeof(Block);
+@@ -39,15 +43,13 @@
+ }
+ 
+ void *PoolAllocator::Alloc(unsigned int size) {
+-    unsigned int total = size + 4;
+-    if (total & 3)
+-        total += 4 - (total & 3);
++    unsigned int total = (size + HeaderSize + 15) & ~15u; // PC: was 4 bytes, and rounded to 4
+     Block *block = freeList;
+     while (block && block->size < total)
+         block = block->next;
+     if (block) {
+         unsigned int remaining = block->size - total;
+-        if (remaining > 11) {
++        if (remaining >= sizeof(Block)) {
+             Block *rest = (Block *)((char *)block + total);
+             rest->size = remaining;
+             rest->previous = block->previous;
+@@ -67,7 +69,7 @@
+                 freeList = block->next;
+         }
+         block->size = total;
+-        void *result = (char *)block + 4;
++        void *result = (char *)block + HeaderSize;
+         used += total;
+         if (peak < used)
+             peak = used;
+@@ -89,7 +91,7 @@
+         DWI_free(p);
+         return;
+     }
+-    Block *block = (Block *)((char *)p - 4);
++    Block *block = (Block *)((char *)p - HeaderSize);
+     block->previous = 0;
+     block->next = freeList;
+     if (freeList)

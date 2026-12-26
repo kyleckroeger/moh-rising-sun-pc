@@ -1,0 +1,11 @@
+--- a/include/game/PathTrack.h
++++ b/include/game/PathTrack.h
+@@ -79,6 +79,8 @@
+     PATHBRANCHVIEW branch[1];
+ };
+ 
++/* PC: the file is big-endian. PATH_addmapfile turns it into the host's byte order once (convertmap, path.c), as path.c is C and
++   can't use pc::BE. */
+ struct PATHMAPVIEW {
+     unsigned int magic;
+     unsigned int version;

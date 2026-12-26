@@ -1,0 +1,11 @@
+--- a/src/ea/audioplayer.cpp
++++ b/src/ea/audioplayer.cpp
+@@ -18,7 +18,7 @@
+     SNDPLAYOPTS opts;
+     SNDplaysetdef(&opts);
+     int size = SNDSTRM_overheadtap(1, 30);
+-    buffer = rcmp_sys.allocate("AV::audiobuff", size, 0, 0, (int)rcmp_sys.field8);
++    buffer = rcmp_sys.allocate("AV::audiobuff", size, 0, 0, (GameAddr)rcmp_sys.field8);
+     stream = SNDSTRM_createtap(channels, &opts, 1, 30, buffer, size);
+     request = SNDSTRM_queuerequestid(stream, -1, requestId);
+     speed = 1.0f;

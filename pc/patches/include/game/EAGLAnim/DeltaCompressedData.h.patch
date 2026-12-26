@@ -1,0 +1,37 @@
+--- a/include/game/EAGLAnim/DeltaCompressedData.h
++++ b/include/game/EAGLAnim/DeltaCompressedData.h
+@@ -9,9 +9,10 @@
+   public:
+     // total size: 0xC
+     struct DofInfo {
+-        float mQuantMin;   // offset 0x0, size 0x4
+-        float mQuantRange; // offset 0x4, size 0x4
+-        float mStartValue; // offset 0x8, size 0x4
++        // PC: bank data
++        pc::BE<float> mQuantMin;   // offset 0x0, size 0x4
++        pc::BE<float> mQuantRange; // offset 0x4, size 0x4
++        pc::BE<float> mStartValue; // offset 0x8, size 0x4
+     };
+ 
+     unsigned short GetNumDofs() const { return mNumDofs; }
+@@ -33,17 +34,17 @@
+ 
+     void DecompressValuesIndexed(int startDof, int numDofs, int prevFrame, int currFrame,
+                                  const float *prevValues, float *currValues, int valuesPerIndex,
+-                                 unsigned short *indices, float scale) const;
++                                 pc::BE<unsigned short> *indices, float scale) const;
+ 
+     void DecompressValues(int valuesPerIndex, int prevFrame, int currFrame, const float *prevValues,
+                           float *currValues, int numDofMask, const unsigned short *dofMask) const;
+ 
+     void DecompressValuesIndexed(int prevFrame, int currFrame, const float *prevValues, float *currValues,
+-                                 int valuesPerIndex, unsigned short *indices, float scale, int numDofMask,
++                                 int valuesPerIndex, pc::BE<unsigned short> *indices, float scale, int numDofMask,
+                                  const unsigned short *dofMask) const;
+ 
+   private:
+-    unsigned short mNumDofs;     // offset 0x0, size 0x2
++    pc::BE<unsigned short> mNumDofs; // PC: bank data; offset 0x0, size 0x2
+     unsigned char mNumQuantBits; // offset 0x2, size 0x1
+     unsigned char unknown_3[1];  // offset 0x3, size 0x1
+ };

@@ -1,0 +1,20 @@
+--- a/include/game/Endian.h
++++ b/include/game/Endian.h
+@@ -11,6 +11,9 @@
+ // ProDG, big-endian 32-bit target. Only the active two or four bytes
+ // participate in the swap. The eight-byte scratch union is local.
+ template <class T> static inline void SwapObjectBytes(T &value) {
++    // PC: only 32-bit pointer fields (pc/game_types.h) and scalars are file words; a native pointer here is a mistake.
++    static_assert(sizeof(T) == 2 || sizeof(T) == 4, "ChangeEndian on something that is not a file word");
++#ifndef GAME_LITTLE_ENDIAN // PC: the files the game swaps are little-endian, as the host is
+     typedef char SupportedSize[1]; /* GameCube layout check */
+     union {
+         T word;
+@@ -26,6 +29,7 @@
+         copy.bytes[2] = temp;
+     }
+     value = copy.word;
++#endif
+ }
+ 
+ template <class T> void ChangeEndian(T &value) {

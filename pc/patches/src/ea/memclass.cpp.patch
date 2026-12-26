@@ -1,0 +1,37 @@
+--- a/src/ea/memclass.cpp
++++ b/src/ea/memclass.cpp
+@@ -17,19 +17,19 @@
+         flags |= MB_SENTINEL;
+     if (named)
+         flags |= MB_NAME;
+-    int lowsize = tailsize + 124;
++    int lowsize = tailsize + 16 + sizeof(MEMCLASS); // PC: 124, with a 108-byte class, in the original
+     int rounding = alignment + 47;
+-    block = (MEMBLOCK*)((((int)low + lowsize + rounding) & -alignment) - 16);
++    block = (MEMBLOCK*)((((GameAddr)low + lowsize + rounding) & ~(GameAddr)(alignment - 1)) - 16);
+     int highsize = tailsize + 48;
+-    high = (MEMBLOCK*)((int)low + size - highsize);
++    high = (MEMBLOCK*)((GameAddr)low + size - highsize);
+     cls = (MEMCLASS*)((char*)low + 16);
+     sprintf(buffer, "%s LOW", name);
+-    MEM_initblock(low, buffer, 108, tailsize, flags | 0x8000, 0, block);
+-    MEM_initblock(block, 0, (int)high - (int)block - 16, tailsize, flags, low, high);
++    MEM_initblock(low, buffer, sizeof(MEMCLASS), tailsize, flags | 0x8000, 0, block);
++    MEM_initblock(block, 0, (int)((char*)high - (char*)block) - 16, tailsize, flags, low, high);
+     sprintf(buffer, "%s HIGH", name);
+     MEM_initblock(high, buffer, 0, tailsize, flags | 0x8100, block, 0);
+     memclass[index & 0x3f] = cls;
+-    MEM_fill(cls, 0, 108);
++    MEM_fill(cls, 0, sizeof(MEMCLASS));
+     strcpy(cls->name, name);
+     cls->low = low;
+     cls->high = high;
+@@ -63,7 +63,7 @@
+     if (cls) {
+         if (cls->locked)
+             MUTEX_destroy(&cls->mutex);
+-        MEM_fill(cls, 0, 108);
++        MEM_fill(cls, 0, sizeof(MEMCLASS));
+         memclass[index & 0x3f] = 0;
+         result = 1;
+     }

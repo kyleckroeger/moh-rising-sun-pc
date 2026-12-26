@@ -1,0 +1,109 @@
+--- a/src/flexprop/flexprop.cpp
++++ b/src/flexprop/flexprop.cpp
+@@ -33,19 +33,17 @@
+             ChangeEndian(record->fields[j].offset);
+             ChangeEndian(record->fields[j].crc);
+         }
+-        record->name = g_pStringTable->LookupString(reinterpret_cast<int>(record->name));
+-        it = g_classes.find(record->name);
+-        g_classes[record->name] = record;
++        record->name = g_pStringTable->LookupString(record->name.raw());
++        it = g_classes.find((char *)record->name);
++        g_classes[(char *)record->name] = record;
+         record = reinterpret_cast<FlexPropClassFormat *>(
+             reinterpret_cast<char *>(record) + record->recordSize);
+     }
+     for (it = g_classes.begin(); it != g_classes.end(); ++it) {
+         FlexPropClassFormat *parentRecord = it->second;
+         if (parentRecord->parent) {
+-            parentRecord->parent = reinterpret_cast<FlexPropClassFormat *>(
+-                g_pStringTable->LookupString(reinterpret_cast<int>(parentRecord->parent)));
+             _STL::map<_STL::string, FlexPropClassFormat *>::iterator parent =
+-                g_classes.find(reinterpret_cast<char *>(parentRecord->parent));
++                g_classes.find(g_pStringTable->LookupString(parentRecord->parent.raw())); // PC
+             parentRecord->parent = parent->second;
+         }
+     }
+@@ -73,12 +71,12 @@
+         for (; word != end; ++word) {
+             ChangeEndian(*word);
+         }
+-        record->name = g_pStringTable->LookupString(reinterpret_cast<int>(record->name));
++        record->name = g_pStringTable->LookupString(record->name.raw());
+         classIt = g_classes.find(
+-            g_pStringTable->LookupString(reinterpret_cast<int>(record->description)));
++            g_pStringTable->LookupString(record->description.raw()));
+         record->description = classIt->second;
+-        propIt = g_properties_map.find(record->name);
+-        g_properties_map[record->name] = record;
++        propIt = g_properties_map.find((char *)record->name);
++        g_properties_map[(char *)record->name] = record;
+         g_properties.push_back(record);
+         FlexPropClassFormat *description = record->description;
+         while (description) {
+@@ -87,7 +85,7 @@
+                 if (field->type == 6) {
+                     int &value = *reinterpret_cast<int *>(
+                         reinterpret_cast<char *>(record->fields) + field->offset);
+-                    value += reinterpret_cast<int>(base);
++                    value += GAME_ADDR32(base); // PC
+                 }
+             }
+             description = description->parent;
+@@ -130,7 +128,7 @@
+     query.crc = key;
+     FlexPropField *result;
+     do {
+-        result = static_cast<FlexPropField *>(bsearch(&query, d->fields, d->count, 12, field_key_compare));
++        result = static_cast<FlexPropField *>(bsearch(&query, d->fields, d->count, sizeof(FlexPropField), field_key_compare));
+         if (result)
+             break;
+         if (!d->parent)
+@@ -144,7 +142,7 @@
+     FlexPropFormat *f = format;
+     FlexPropField *field = f->GetField(key);
+     if (field)
+-        return reinterpret_cast<char *>(f) + 60 + field->offset;
++        return reinterpret_cast<char *>(f) + sizeof(FlexPropFormat) + field->offset;
+     else
+         return 0;
+ }
+@@ -154,7 +152,7 @@
+     return field ? field->offset : -1;
+ }
+ 
+-void *FlexProp::GetData(int offset) const { return reinterpret_cast<char *>(format) + 60 + offset; }
++void *FlexProp::GetData(int offset) const { return reinterpret_cast<char *>(format) + sizeof(FlexPropFormat) + offset; }
+ 
+ bool FlexProp::IsFieldValid(const char *key) const { return IsFieldValid(GetStringCRC(key)); }
+ 
+@@ -224,7 +222,7 @@
+ 
+ FlexPropList *FlexProp::GetList(int key) const {
+     static FlexPropList empty = {0};
+-    FlexPropList **p = static_cast<FlexPropList **>(GetDataPtr(key));
++    GAME_PTR32(FlexPropList) *p = static_cast<GAME_PTR32(FlexPropList) *>(GetDataPtr(key)); // PC
+     if (p)
+         return *p;
+     else {
+@@ -298,9 +296,9 @@
+     : data(reinterpret_cast<StringTableData *>(base)) {
+     ChangeEndian(data->count);
+     for (int i = 0; i < data->count; ++i) {
+-        char *&entry = data->strings[i];
++        GAME_PTR32(char) &entry = data->strings[i]; // PC
+         ChangeEndian(entry);
+-        entry = base + reinterpret_cast<unsigned int>(entry);
++        entry = base + entry.raw();
+     }
+ }
+ 
+@@ -308,6 +306,6 @@
+     if (!index)
+         return 0;
+     // The serialized buffer begins with a count before the pointer array.
+-    char *entry = (char *)data + index * sizeof(char *);
+-    return *(char **)(entry + sizeof(data->count));
++    char *entry = (char *)data + index * sizeof(data->strings[0]); // PC: 32-bit pointers
++    return *(GAME_PTR32(char) *)(entry + sizeof(data->count));
+ }

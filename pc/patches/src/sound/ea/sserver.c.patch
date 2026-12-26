@@ -1,0 +1,11 @@
+--- a/src/sound/ea/sserver.c
++++ b/src/sound/ea/sserver.c
+@@ -78,7 +78,7 @@
+                     SNDstop(voice->handle);
+                     continue;
+                 }
+-                int* segment = voice->envelope + voice->envStage * 2;
++                pc::BE<int>* segment = voice->envelope + voice->envStage * 2;
+                 int duration = segment[0];
+                 voice->envTime = duration;
+                 if (duration < 0)

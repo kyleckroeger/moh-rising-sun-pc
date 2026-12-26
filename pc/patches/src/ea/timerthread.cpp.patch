@@ -1,0 +1,17 @@
+--- a/src/ea/timerthread.cpp
++++ b/src/ea/timerthread.cpp
+@@ -33,11 +33,11 @@
+ 
+ static void* TimerThreadFunc(void*) {
+     void* message = 0;
+-    while ((int)message != 2) {
++    while ((GameAddr)message != 2) {
+         OSReceiveMessage(&TimerThreadMsgQ, &message, 1);
+-        if ((int)message == 0)
++        if ((GameAddr)message == 0)
+             ttDoTimerMsg();
+-        else if ((int)message == 1)
++        else if ((GameAddr)message == 1)
+             ttDoVTimerMsg();
+     }
+     return 0;

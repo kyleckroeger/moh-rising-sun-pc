@@ -1,0 +1,11 @@
+--- a/include/game/StringTable.h
++++ b/include/game/StringTable.h
+@@ -11,7 +11,7 @@
+ 
+ struct StringTableData {
+     int count;
+-    char *strings[0]; // Variable tail; stored offsets become pointers in place.
++    GAME_PTR32(char) strings[0]; // Variable tail; stored offsets become pointers in place. PC: 32 bits wide.
+ };
+ 
+ class StringTableImpl : public StringTable {

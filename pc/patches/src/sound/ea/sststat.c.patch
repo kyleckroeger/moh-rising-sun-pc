@@ -1,0 +1,13 @@
+--- a/src/sound/ea/sststat.c
++++ b/src/sound/ea/sststat.c
+@@ -4,8 +4,8 @@
+ #include "SNDStream.h"
+ 
+ extern "C" {
+-unsigned int SNDPKTPLAY_framesoutstanding(int);
+-unsigned int STREAM_gettable(int);
++int SNDPKTPLAY_framesoutstanding(int);
++int STREAM_gettable(int);
+ }
+ 
+ extern "C" int SNDSTRM_status(int stream, SNDSTREAMSTATUS* status) {

@@ -1,0 +1,18 @@
+--- a/src/ea/systask.cpp
++++ b/src/ea/systask.cpp
+@@ -2,6 +2,7 @@
+ // once their tick deadline has passed. The entry layout is inferred from the
+ // offsets; its type and member names are not original.
+ #include "EACore.h"
++#include <pc/os.h>
+ 
+ struct SyncTaskEntry {
+     SyncTaskFunc func;
+@@ -65,6 +66,7 @@
+     int i;
+     int result = 0;
+ 
++    pcOSSafePoint(); // PC: loops that wait for the file thread or the timer call this and nothing else
+     lastsystemtask = libticks;
+     for (i = 0; i < 16; i++) {
+         SyncTaskFunc func = systemtasksubs[i].func;

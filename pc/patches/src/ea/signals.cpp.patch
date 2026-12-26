@@ -1,0 +1,11 @@
+--- a/src/ea/signals.cpp
++++ b/src/ea/signals.cpp
+@@ -16,7 +16,7 @@
+ }
+ 
+ void SIGNAL_wait(SIGNAL* signal) {
+-    int message;
++    void* message; // PC: as wide as a pointer
+ 
+     OSReceiveMessage(&signal->queue, &message, 1);
+ }

@@ -1,0 +1,47 @@
+--- a/src/sound/ea/spat2hdr.c
++++ b/src/sound/ea/spat2hdr.c
+@@ -8,7 +8,7 @@
+ #include "SNDTypes.h"
+ #include "SNDGlobals.h"
+ 
+-extern "C" void* memset(void*, int, unsigned int);
++extern "C" void* memset(void*, int, __SIZE_TYPE__);
+ 
+ void* SNDMEMI_allocz(int);
+ void SNDI_patchtohdrgen(void*, Sndgendef::GENTAGGEDPATCH*, SNDSAMPLEFORMAT*, SNDSAMPLEATTR*, SNDSAMPLEDESC*);
+@@ -18,13 +18,13 @@
+     int offsets[6] = {0};
+     int extra = 0;
+     unsigned int flags = 512;
+-    int* loop = 0;
++    pc::BE<int>* loop = 0;
+     int i;
+     unsigned char* id = (unsigned char*)patch;
+ 
+-    memset(format, 0, 4);
+-    memset(attr, 0, 104);
+-    memset(desc, 0, 28);
++    memset(format, 0, sizeof(*format));
++    memset(attr, 0, sizeof(*attr));
++    memset(desc, 0, sizeof(*desc));
+     if (!(id[0] == 'P' && id[1] == 'T') && id[0] == 'G' && id[1] == 'S' && id[2] == 'T' && id[3] == 'R') {
+         SNDI_patchtohdrgen(0, (Sndgendef::GENTAGGEDPATCH*)patch, format, attr, desc);
+         if (generic)
+@@ -93,7 +93,7 @@
+         else if (info.tag == 133)
+             desc->frames = info.value;
+         else if (info.tag == 138)
+-            loop = (int*)info.data;
++            loop = (pc::BE<int>*)info.data;
+         else if (info.tag == 19)
+             attr->fxSend = info.value;
+         else if (info.tag == 10)
+@@ -126,7 +126,7 @@
+             offsets[i] = 0;
+         attr->azimuths[i] = sndgs.pan[format->channels - 1][i] + offsets[i];
+         if ((attr->rendermode & 20) != 0 || attr->rendermode == 0)
+-            desc->address[i] = (int)bank + desc->address[i];
++            desc->address[i] = (GameAddr)bank + desc->address[i];
+         if ((attr->rendermode & 776) != 0 && loop) {
+             if (i == 0)
+                 desc->address[i] = loop[0];

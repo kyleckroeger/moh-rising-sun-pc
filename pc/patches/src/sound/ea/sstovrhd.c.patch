@@ -1,0 +1,17 @@
+--- a/src/sound/ea/sstovrhd.c
++++ b/src/sound/ea/sstovrhd.c
+@@ -1,3 +1,5 @@
++#include "SNDStream.h"
++
+ // Memory needed by a stream (40 bytes per channel plus 272), its packet
+ // player, and (non-tap streams) its file stream.
+ extern "C" {
+@@ -5,7 +7,7 @@
+ int STREAM_overhead(int, int, int);
+ 
+ int SNDSTRM_overheadtap(int channels, int buffers) {
+-    int size = channels * 40 + 312;
++    int size = channels * sizeof(SNDSTREAMREQUEST) + sizeof(SNDSTREAMCHANNEL);
+ 
+     size += SNDPKTPLAY_overhead(buffers);
+     return size;

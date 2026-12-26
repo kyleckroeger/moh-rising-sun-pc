@@ -1,0 +1,11 @@
+--- a/include/game/SNDTypes.h
++++ b/include/game/SNDTypes.h
+@@ -53,7 +53,7 @@
+ /* where a sample's data is */
+ struct SNDSAMPLEDESC {
+     unsigned int frames;
+-    int address[6];
++    GameAddr address[6];             /* PC: an offset, or an address in game memory */
+ };
+ 
+ /* what a user-data client is called with */

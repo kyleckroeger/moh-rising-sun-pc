@@ -1,0 +1,83 @@
+--- a/src/sound/Moh3SoundEvent.cpp
++++ b/src/sound/Moh3SoundEvent.cpp
+@@ -152,7 +152,7 @@
+ }
+ 
+ ScriptSoundAliasEvent::ScriptSoundAliasEvent() {
+-    field_08 = (int)NotifyScriptCallback;
++    field_08 = (GameAddr)NotifyScriptCallback;
+     field_1c = 3;
+ }
+ 
+@@ -174,7 +174,7 @@
+         const int *params = (*active.begin())->params;
+         if (params[0]) {
+             int event = params[1];
+-            if (event != -1) BSObjectTriggerEvent((BSObject *)params[0], event, 0, 0, false);
++            if (event != -1) BSObjectTriggerEvent(pc::scriptPointer<BSObject>(params[0]), event, 0, 0, false);
+         }
+     }
+ }
+@@ -187,7 +187,7 @@
+ void ScriptSoundAliasEvent::NotifyScriptCallback(SoundEntry *entry, SoundCBEventCode code) {
+     if (code & 2) {
+         int *args = entry->params;
+-        BSObject *object = (BSObject *)args[0];
++        BSObject *object = pc::scriptPointer<BSObject>(args[0]);
+         if (object) {
+             int event = args[1];
+             if (event != -1) BSObjectTriggerEvent(object, event, 0, 0, false);
+@@ -319,7 +319,7 @@
+ }
+ 
+ ScriptDialogSoundAliasEvent::ScriptDialogSoundAliasEvent() {
+-    field_08 = (int)NotifyScriptCallback;
++    field_08 = (GameAddr)NotifyScriptCallback;
+     field_1c = 3;
+ }
+ 
+@@ -411,7 +411,7 @@
+         (*it)->SetAzimuth(field_24);
+         (*it)->SetDistance(field_28);
+         (*it)->SetEmitter(emitter);
+-        (*it)->SetCallback((int)NotifyCallback, 2);
++        (*it)->SetCallback((GameAddr)NotifyCallback, 2);
+     }
+     unsigned int handle = g_SoundMan.GetSchedule().AddSounds(s_soundEntries);
+     if (handle) {
+@@ -601,7 +601,7 @@
+         (*it)->SetAzimuth(field_24);
+         (*it)->SetDistance(field_28);
+         (*it)->SetEmitter(0);
+-        (*it)->SetCallback((int)NotifyCallback, 10);
++        (*it)->SetCallback((GameAddr)NotifyCallback, 10);
+     }
+     field_4c = g_SoundMan.GetSchedule().AddSounds(s_soundEntries);
+     field_50 = MathFunRandomReal(0.0f, 1.0f) * 10.0f + 5.0f;
+@@ -778,7 +778,7 @@
+     for (dwi::list<SoundEntry *>::iterator it = entries.begin(); it != entries.end(); it++) {
+         (*it)->SetAzimuth(field_24);
+         (*it)->SetDistance(field_28);
+-        (*it)->SetCallback((int)NotifyCallback, 2);
++        (*it)->SetCallback((GameAddr)NotifyCallback, 2);
+         (*it)->SetEmitter(emitter);
+     }
+     SoundEntryPool &pool = s_soundEntries;
+@@ -975,7 +975,7 @@
+     if (!pool.GetEntries().count) return 0;
+     for (dwi::list<SoundEntry *>::iterator it = pool.GetEntries().begin();
+          it != pool.GetEntries().end(); it++) {
+-        (*it)->SetCallback((int)NotifyCallback, 8);
++        (*it)->SetCallback((GameAddr)NotifyCallback, 8);
+         (*it)->SetEmitter(&source);
+     }
+     return g_SoundMan.GetSchedule().AddSounds(pool);
+@@ -1117,7 +1117,7 @@
+         return;
+     for (dwi::list<SoundEntry *>::iterator it = s_soundEntries.GetEntries().begin();
+          it != s_soundEntries.GetEntries().end(); it++) {
+-        (*it)->SetCallback((int)NotifyCallback, 2);
++        (*it)->SetCallback((GameAddr)NotifyCallback, 2);
+         (*it)->SetEmitter(&source);
+     }
+     handle = g_SoundMan.GetSchedule().AddSounds(s_soundEntries);

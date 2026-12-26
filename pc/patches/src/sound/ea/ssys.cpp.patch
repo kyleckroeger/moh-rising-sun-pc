@@ -1,0 +1,11 @@
+--- a/src/sound/ea/ssys.cpp
++++ b/src/sound/ea/ssys.cpp
+@@ -103,7 +103,7 @@
+         SNDSYSTEM opts;
+         SNDSYSTEM *record = &opts;
+         SNDSYS_getopts(record);
+-        opts.opts.aramBase = (unsigned int)heap;
++        opts.opts.aramBase = (unsigned int)(GameAddr)heap;
+         opts.opts.aramSize = size;
+         SNDSYS_setopts(record);
+         break;

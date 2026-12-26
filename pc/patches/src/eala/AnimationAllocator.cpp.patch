@@ -1,0 +1,69 @@
+--- a/src/eala/AnimationAllocator.cpp
++++ b/src/eala/AnimationAllocator.cpp
+@@ -20,7 +20,7 @@
+     void SetSize(unsigned int size) { flagsAndSize = (flagsAndSize & Allocated) | size; }
+     void SetFree() { flagsAndSize &= SizeMask; }
+     char *End() { return (char *)this + Size(); }
+-    void SetFooter() { *(AnimationBlock **)(End() - 4) = this; }
++    void SetFooter() { *(AnimationBlock **)(End() - sizeof(AnimationBlock *)) = this; }
+     bool Adjacent(AnimationBlock *other) {
+         if (End() == (char *)other)
+             return true;
+@@ -75,7 +75,7 @@
+     head->SetFree();
+     head->previous = 0;
+     head->next = 0;
+-    *(AnimationBlock **)(start + capacity - 4) = (AnimationBlock *)start;
++    *(AnimationBlock **)(start + capacity - sizeof(AnimationBlock *)) = (AnimationBlock *)start;
+     ++generation;
+ }
+ 
+@@ -88,7 +88,7 @@
+         if (p->Size() < size)
+             continue;
+         unsigned int spare = p->Size() - size;
+-        if (spare >= 32) {
++        if (spare >= sizeof(AnimationBlock) + 16) { // PC: was 32; room for the header and the footer
+             char *cursor = (char *)p + spare;
+             AnimationBlock *block = (AnimationBlock *)cursor;
+             block->SetSize(size);
+@@ -97,7 +97,7 @@
+             cursor += size;
+             ((AnimationBlock **)cursor)[-1] = block;
+             p->SetSize(p->Size() - size);
+-            *(AnimationBlock **)((char *)block - 4) = p;
++            *(AnimationBlock **)((char *)block - sizeof(AnimationBlock *)) = p;
+             return block + 1;
+         }
+         if (p->previous)
+@@ -127,7 +127,7 @@
+     block->SetFree();
+     AnimationBlock *cursor = block;
+     while ((char *)cursor > start) {
+-        AnimationBlock *before = *(AnimationBlock **)((char *)cursor - 4);
++        AnimationBlock *before = *(AnimationBlock **)((char *)cursor - sizeof(AnimationBlock *));
+         if (!(before->flagsAndSize & AnimationBlock::Allocated)) {
+             block->previous = before;
+             block->next = before->next;
+@@ -166,7 +166,7 @@
+     }
+ }
+ 
+-inline EAGLAnim::MemoryPoolManager::~MemoryPoolManager() {}
++// PC: MemoryPoolManager.cpp has the destructor; a second copy would clash with it in the link.
+ 
+ namespace EALA {
+ namespace Character {
+@@ -193,9 +193,9 @@
+ };
+ 
+ namespace {
+-    // Pool sizes used by the GR8E69 constructor.
+-    const unsigned int primaryBytes = 112 * 1024;
+-    const unsigned int secondaryBytes = 32 * 1024;
++    // Pool sizes used by the GR8E69 constructor. PC: doubled, as the objects and the block headers are larger.
++    const unsigned int primaryBytes = 2 * 112 * 1024;
++    const unsigned int secondaryBytes = 2 * 32 * 1024;
+ }
+ 
+ Animation::Allocator::Allocator() : overflow(0), resetting(0) {

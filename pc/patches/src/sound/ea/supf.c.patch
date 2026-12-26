@@ -1,0 +1,11 @@
+--- a/src/sound/ea/supf.c
++++ b/src/sound/ea/supf.c
+@@ -4,7 +4,7 @@
+ #include "SNDUnpack.h"
+ 
+ extern "C" {
+-void* memset(void*, int, unsigned int);
++void* memset(void*, int, __SIZE_TYPE__);
+ }
+ 
+ int SFILTER_unpackfgetframe(void* state) {

@@ -1,0 +1,17 @@
+--- a/include/game/SoundEntryPool.h
++++ b/include/game/SoundEntryPool.h
+@@ -2,11 +2,12 @@
+ #ifndef GAME_SOUND_ENTRY_POOL_H
+ #define GAME_SOUND_ENTRY_POOL_H
+ #include "DwiList.h"
+-class SoundEntry;
++#include "SoundManager.h"
+ // A free slot overlays the storage of a destroyed entry.
+ struct SoundFreeEntry {
+     SoundFreeEntry *next;
+-    unsigned char storage[240 - sizeof(SoundFreeEntry *)];
++    // PC: room for either kind of entry (240 bytes in the original, a stream entry's size)
++    unsigned char storage[(sizeof(SoundEntryStream) > sizeof(SoundEntryBank) ? sizeof(SoundEntryStream) : sizeof(SoundEntryBank)) - sizeof(SoundFreeEntry *)];
+ };
+ // The prefix is initialized before the virtual table and destroyed last.
+ // Model it as a base. The historical declaration is unknown.

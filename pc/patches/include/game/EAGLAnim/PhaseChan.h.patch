@@ -1,0 +1,11 @@
+--- a/include/game/EAGLAnim/PhaseChan.h
++++ b/include/game/EAGLAnim/PhaseChan.h
+@@ -35,7 +35,7 @@
+         return 1;
+     }
+     bool FindMatchTime(const MatchPhaseInput &, float &) const;
+-    unsigned short mNumFrames, mStartTime;
++    pc::BE<unsigned short> mNumFrames, mStartTime; // PC: bank data
+     unsigned char mFlag, mNumCycles, mCycles[2];
+ };
+ } // namespace EAGLAnim

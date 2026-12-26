@@ -1,0 +1,11 @@
+--- a/src/eala/SkeletonData.cpp
++++ b/src/eala/SkeletonData.cpp
+@@ -102,7 +102,7 @@
+         CharacterString joint(name + 1);
+         void *value;
+         loader->GetAddr(EAGL::DynamicLoader::BoneType, symbol.name, value);
+-        int bone = *(int *)value;
++        int bone = pc::readBE<int>(value); // PC
+         jointMap[joint] = bone;
+     }
+ done:

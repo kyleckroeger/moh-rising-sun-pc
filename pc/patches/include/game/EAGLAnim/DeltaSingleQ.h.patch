@@ -1,0 +1,45 @@
+--- a/include/game/EAGLAnim/DeltaSingleQ.h
++++ b/include/game/EAGLAnim/DeltaSingleQ.h
+@@ -23,7 +23,7 @@
+     unsigned char mIndex;
+ };
+ struct DeltaSingleQMinRange {
+-    unsigned short mConst0, mConst1, mMin[2], mRange[2], mIndex;
++    pc::BE<unsigned short> mConst0, mConst1, mMin[2], mRange[2], mIndex; // PC: bank data
+     void GetAlignment(float &c0, float &c1) {
+         const float angleScale = 6.28318530717958647692f / 65535.0f;
+         c0 = mConst0 * angleScale + (-3.14159265358979323846f);
+@@ -54,23 +54,25 @@
+     }
+ };
+ struct DeltaSingleQDelta {
+-    unsigned char mV : 4, mW : 4;
++    // PC: the upper 4 bits are the axis's component, the lower 4 are w.
++    unsigned char mVW;
+     void UnQuantize(const DeltaSingleQMinRangef &f, COORD4 &q) {
+         q.x = q.y = q.z = 0.0f;
+         if (f.mIndex == 0)
+-            q.x = f.mRange[0] * (1.0f / 15.0f) * mV + f.mMin[0];
++            q.x = f.mRange[0] * (1.0f / 15.0f) * (mVW >> 4) + f.mMin[0];
+         else if (f.mIndex == 1)
+-            q.y = f.mRange[0] * (1.0f / 15.0f) * mV + f.mMin[0];
++            q.y = f.mRange[0] * (1.0f / 15.0f) * (mVW >> 4) + f.mMin[0];
+         else
+-            q.z = f.mRange[0] * (1.0f / 15.0f) * mV + f.mMin[0];
+-        q.w = f.mRange[1] * (1.0f / 15.0f) * mW + f.mMin[1];
++            q.z = f.mRange[0] * (1.0f / 15.0f) * (mVW >> 4) + f.mMin[0];
++        q.w = f.mRange[1] * (1.0f / 15.0f) * (mVW & 15) + f.mMin[1];
+     }
+ };
+ struct DeltaSingleQ : AnimMemoryMap {
+-    unsigned short mNumKeys;
++    // PC: bank data
++    pc::BE<unsigned short> mNumKeys;
+     unsigned char mNumBones, mBinLengthPower;
+-    unsigned short *mTimes;
+-    unsigned char *mBoneIdxs;
++    pc::ScriptPtr<pc::BE<unsigned short> > mTimes;
++    pc::ScriptPtr<unsigned char> mBoneIdxs;
+     int GetNumFrames() const {
+         if (!mTimes)
+             return mNumKeys;

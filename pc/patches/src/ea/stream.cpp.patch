@@ -1,0 +1,135 @@
+--- a/src/ea/stream.cpp
++++ b/src/ea/stream.cpp
+@@ -3,6 +3,7 @@
+ // REQUESTSTRUCTtag and STREAMCHUNKHDR are named by the mangled symbols. Their members and the other types are inferred.
+ #include "EACore.h"
+ #include <string.h>
++#include <pc/os.h>
+ 
+ /* inferred: a stream request (state, type, file size) */
+ // Not the REQUESTSTRUCTtag of hlafile.cpp: the symbols give two different types this name.
+@@ -26,6 +27,7 @@
+     int mask;
+     int value;
+     int type;
++    int unknown0c; // PC: keeps the taps that follow the table aligned
+ };
+ 
+ /* inferred: the chunks buffered for one type */
+@@ -92,16 +94,16 @@
+ static void restartstream(STREAMHEADERtag* header, int priority);
+ static void startnextrequest(STREAMHEADERtag* header, int priority);
+ 
+-// A handle is the address of a tap.
++// A handle is the address of a tap. PC: a slot for it, as a sound stream's memory is a static buffer (pc/script_ptr.h).
+ static int validatehandle(int handle, STREAMHEADERtag** header, TAPSTRUCTtag** tap) {
+     STREAMHEADERtag* owner;
+ 
+     if (!handle)
+         return 1;
+-    owner = ((TAPSTRUCTtag*)handle)->header;
++    owner = pc::scriptPointer<TAPSTRUCTtag>(handle)->header;
+     if (owner->magic != 0x4D525453)
+         return 1;
+-    *tap = (TAPSTRUCTtag*)handle;
++    *tap = pc::scriptPointer<TAPSTRUCTtag>(handle);
+     *header = owner;
+     return 0;
+ }
+@@ -250,7 +252,7 @@
+         if (header->requestStart + size > header->write)
+             break;
+         if (STREAM_GET32(chunk) == request->id) {
+-            int rest = (unsigned int)header->requestStart & 31;
++            int rest = (int)(GameAddr)header->requestStart & 31;
+ 
+             size = ((size + rest + 31) & ~31) - rest;
+         }
+@@ -293,7 +295,7 @@
+         }
+         if (done) {
+             if (STREAM_GET32(chunk) != request->id) {
+-                int rest = (unsigned int)header->requestStart & 31;
++                int rest = (int)(GameAddr)header->requestStart & 31;
+ 
+                 size = ((size + rest + 31) & ~31) - rest;
+                 put32(chunk + 4, size | (type << 24));
+@@ -523,7 +525,7 @@
+     header->typeCount = types;
+     header->lists = (TAPSTRUCTtag*)(header->types + types);
+     header->listCount = taps;
+-    start = (unsigned char*)(((unsigned int)(header->lists + taps) & ~31) + 32);
++    start = (unsigned char*)(((GameAddr)(header->lists + taps) & ~(GameAddr)31) + 32);
+     header->bufferStart = start;
+     header->chunkStart = start;
+     header->bufferEnd = (unsigned char*)memory + size;
+@@ -574,7 +576,7 @@
+         tap->number = i + 1;
+         tap->size = 0;
+     }
+-    return (int)header->lists;
++    return pc::scriptSlot(header->lists);
+ }
+ 
+ // Sets a chunk type's match and its tap (or -1 or -2) while the stream is idle. The last type only matches everything.
+@@ -611,6 +613,8 @@
+         if (THREAD_iscurrent(0))
+             SYNCTASK_run(0);
+         THREAD_yield(0);
++        if (header->state == 1)
++            pcOSIdle(); // PC: sleeps instead of spinning
+     }
+     header->magic = 0;
+     MUTEX_destroy(&header->mutex);
+@@ -652,14 +656,14 @@
+     }
+ }
+ 
+-void* STREAM_taphandle(int handle, int tap) {
++int STREAM_taphandle(int handle, int tap) {
+     TAPSTRUCTtag* stream;
+     STREAMHEADERtag* header;
+     if (validatehandle(handle, &header, &stream) != 0)
+         return 0;
+     if (tap < 1 || tap > header->listCount)
+         return 0;
+-    return &header->lists[tap - 1];
++    return pc::scriptSlot(&header->lists[tap - 1]);
+ }
+ 
+ int STREAM_queuefile(int handle, const char* name, int size, int id) {
+@@ -809,8 +813,8 @@
+             }
+         } else if (inbetween((char*)start, (char*)end, (char*)stream->first)) {
+             do {
+-                chunk = STREAM_get((int)stream);
+-                STREAM_release((int)stream, chunk);
++                chunk = STREAM_get(pc::scriptSlot(stream));
++                STREAM_release(pc::scriptSlot(stream), chunk);
+             } while (stream->size > 0 && inbetween((char*)start, (char*)end, (char*)stream->first));
+         }
+     }
+@@ -870,7 +874,7 @@
+             tail->requestStart = tail->bufferStart;
+             tail->chunkStart = tail->requestStart;
+         } else {
+-            int pad = 32 - ((unsigned int)tail->requestStart & 31);
++            int pad = 32 - ((int)(GameAddr)tail->requestStart & 31);
+             unsigned char* sizefield;
+ 
+             if (pad == 32)
+@@ -954,12 +958,12 @@
+     }
+ }
+ 
+-void* STREAM_gettable(int handle) {
++int STREAM_gettable(int handle) {
+     TAPSTRUCTtag* stream;
+     STREAMHEADERtag* header;
+     if (validatehandle(handle, &header, &stream) != 0)
+         return 0;
+-    return (void*)stream->size;
++    return stream->size;
+ }
+ 
+ int STREAM_state(int handle) {

@@ -1,0 +1,16 @@
+--- a/src/ea/shpsubs.cpp
++++ b/src/ea/shpsubs.cpp
+@@ -2,10 +2,10 @@
+ #include "ShapeFile.h"
+ 
+ extern "C" char *SHAPE_name(const void *base, int index, char *name) {
+-    int *directory = (int *)base;
+-    int key = 0;
++    pc::BE<int> *directory = (pc::BE<int> *)base;
++    int key = 0; // PC: the name's four characters, as they are in the file
+     if (index < directory[2])
+-        key = directory[4 + 2 * index];
++        key = ((int *)base)[4 + 2 * index];
+     *(int *)name = key;
+     return name;
+ }

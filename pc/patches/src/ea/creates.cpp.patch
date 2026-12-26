@@ -1,0 +1,39 @@
+--- a/src/ea/creates.cpp
++++ b/src/ea/creates.cpp
+@@ -74,7 +74,7 @@
+     image.type = type;
+     image.width = width;
+     image.height = height;
+-    image.detail.levels = levels;
++    image.SetLevels(levels);
+ 
+     EAShapeChunk *current = &image;
+     char *end = (char *)current + (16 + SHAPE_imagesize(width, height, depth, levels));
+@@ -83,7 +83,7 @@
+         int paletteType = SHAPE_cluttype(paletteDepth);
+         int bits = paletteDepth == 15 ? 16 : paletteDepth;
+         end = (char *)current + ((end - (char *)current + 31) & ~31);
+-        current->next = end - (char *)current;
++        current->SetNext(end - (char *)current);
+         EAShapeChunk *palette = (EAShapeChunk *)end;
+         MEM_fill(palette, 0, 16);
+         palette->type = paletteType;
+@@ -105,15 +105,15 @@
+     }
+ 
+     if (extra) {
+-        current->next = end - (char *)current;
++        current->SetNext(end - (char *)current);
+         MEM_fill(end, 0, extra + 8);
+         current = (EAShapeChunk *)end;
+-        ((int *)current)[1] = extra;
++        ((pc::BE<int> *)current)[1] = extra;
+         current->type = 111;
+         end += extra + 8;
+     }
+     if (info) {
+-        current->next = end - (char *)current;
++        current->SetNext(end - (char *)current);
+         MEM_fill(end, 0, info + 16);
+         EAShapeChunk *metadata = (EAShapeChunk *)end;
+         metadata->type = 105;

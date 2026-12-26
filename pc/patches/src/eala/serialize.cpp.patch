@@ -1,0 +1,146 @@
+--- a/src/eala/serialize.cpp
++++ b/src/eala/serialize.cpp
+@@ -2,6 +2,10 @@
+ #pragma implementation "SerializeInput.h"
+ #include "profile.h"
+ #include "SerializeInput.h"
++#include <string.h> // PC
++
++extern "C" void *DWI_alloc(const char *, int, int); // PC
++extern "C" void DWI_free(void *);
+ 
+ class Serialize_MemManager {
+   public:
+@@ -21,7 +25,31 @@
+ void Serializable::operator delete(void *) {}
+ 
+ namespace Serialize {
+-In::In(char *data, unsigned int length) : base(data), size(length) {}
++In::In(char *data, unsigned int length) : base(data), size(length), cursor(0), heldCursor(0), blocks(0) {} // PC: the last three
++
++// PC: see SerializeInput.h.
++void *In::Allocate(unsigned int bytes) {
++    const unsigned int header = 16; // Keeps the memory behind it aligned.
++    char *block = (char *)DWI_alloc("source/system/serialize.cpp", header + bytes, 1024);
++    memset(block, 0, header + bytes);
++    *(void **)block = *blocks;
++    *blocks = block;
++    return block + header;
++}
++
++void In::FreeBlocks(void *block) {
++    while (block) {
++        void *next = *(void **)block;
++        DWI_free(block);
++        block = next;
++    }
++}
++
++const char *In::Field(unsigned int length) {
++    unsigned int offset = RoundUp((unsigned int)(cursor - base), length);
++    cursor = base + offset + length;
++    return base + offset;
++}
+ 
+ int In::serialized(const void *data) const {
+     Ranges::const_iterator it = ranges->lower_bound(data);
+@@ -33,11 +61,24 @@
+     return it != end;
+ }
+ 
+-void In::serialize(void *, unsigned int, unsigned int) {}
++void In::serialize(void *data, unsigned int length, unsigned int count) {
++    if (!cursor) // PC
++        return;
++    for (unsigned int i = 0; i < count; i++) {
++        const char *field = Field(length);
++        char *value = (char *)data + i * length;
++        for (unsigned int j = 0; j < length; j++)
++            value[j] = field[length - 1 - j]; // Big-endian in the file.
++    }
++}
+ 
+ int In::serialize_ptr(void *slot, void *offset) {
++    if (cursor) { // PC
++        offset = (void *)(GameAddr)pc::readBE<unsigned int>(Field(4));
++        *(void **)slot = 0;
++    }
+     if (offset) {
+-        void *data = base + (unsigned int)offset;
++        void *data = base + (unsigned int)(GameAddr)offset;
+         *(void **)slot = data;
+         if (!serialized(data))
+             return 1;
+@@ -47,9 +88,18 @@
+ 
+ void In::start(void *data, unsigned int length, unsigned int) {
+     (*ranges)[data] = length;
++    if (cursor) { // PC
++        heldCursor = cursor;
++        cursor = 0;
++    }
+ }
+ 
+-void In::finish(void *) {}
++void In::finish(void *) {
++    if (heldCursor) { // PC
++        cursor = heldCursor;
++        heldCursor = 0;
++    }
++}
+ } // namespace Serialize
+ 
+ unsigned int size_of(Serializable &object) {
+@@ -69,25 +119,24 @@
+ }
+ 
+ Serialize::Any &operator<<(Serialize::Any &stream, Serializable *&object) {
+-    if (stream.serialize_ptr(&object, object)) {
+-        int *slot = (int *)object;
+-        int saved = *slot;
+-        int key = saved;
+-        if (stream.out())
+-            key = HashClassName(object->ClassName());
+-        else {
+-            IRegisterSerializable::DoRestore(key, object);
+-            saved = *slot;
+-        }
+-        stream.start(object, size_of(*object), 4);
+-        if (stream.out()) {
+-            *slot = key;
+-            stream << *slot;
+-            *slot = saved;
+-        }
+-        object->Serialize(stream);
+-        stream.finish(object);
++    // PC: the original turns the file's bytes into the object: it writes the class's table pointer over the hash in the
++    // first word. Here the object is new, and Serialize reads its fields from behind the hash. In is the only stream.
++    Serialize::In &in = static_cast<Serialize::In &>(stream);
++    void *data = 0;
++    in.serialize_ptr(&data, object);
++    if (!data) {
++        object = 0;
++        return stream;
++    }
++    Serializable *&known = in.objects[data];
++    if (!known) {
++        known = IRegisterSerializable::DoRestore(pc::readBE<int>(data), in);
++        const char *outer = in.cursor;
++        in.cursor = (const char *)data + 4;
++        known->Serialize(in);
++        in.cursor = outer;
+     }
++    object = known;
+     return stream;
+ }
+ 
+@@ -103,7 +152,7 @@
+     getRegistryMap()[key] = handler;
+ }
+ 
+-void IRegisterSerializable::DoRestore(int key, Serializable *object) {
+-    getRegistryMap()[key]->Restore(object);
++Serializable *IRegisterSerializable::DoRestore(int key, Serialize::In &stream) {
++    return getRegistryMap()[key]->Restore(stream);
+ }
+ 

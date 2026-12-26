@@ -1,0 +1,48 @@
+--- a/src/ea/hwvideodisplaylist.cpp
++++ b/src/ea/hwvideodisplaylist.cpp
+@@ -8,6 +8,7 @@
+ #include <dolphin/gx/GXGet.h>
+ #include <dolphin/gx/GXLighting.h>
+ #include <dolphin/gx/GXTransform.h>
++#include <dolphin/gx/GXVert.h>
+ #include <dolphin/os/OSCache.h>
+ 
+ inline void *GCHW_VD::operator new(__SIZE_TYPE__ size) { return RCMP::rcmp_sys.Allocate("", size); }
+@@ -68,29 +69,22 @@
+         decoder->ReleaseFrame(frame);
+ }
+ 
+-extern "C" void PPCSync();
++#include <dolphin/base/PPCArch.h> // PC: for PPCSync
+ // Each FIFO vertex carries XYZ, a packed color and two texture coordinates.
+-union VideoPort {
+-    float value;
+-    unsigned int colour;
+-};
+-
+-volatile VideoPort videoFifo __attribute__((address(0xcc008000)));
+-
+ static inline void VideoVertex(float x, float y, float z, float u, float v) {
+-    videoFifo.value = x;
+-    videoFifo.value = y;
+-    videoFifo.value = z;
+-    videoFifo.colour = 0xffffffff;
+-    videoFifo.value = u;
+-    videoFifo.value = v;
++    pcWGPipe.f32 = x;
++    pcWGPipe.f32 = y;
++    pcWGPipe.f32 = z;
++    pcWGPipe.u32 = 0xffffffff;
++    pcWGPipe.f32 = u;
++    pcWGPipe.f32 = v;
+ }
+ 
+ void GCHW_VD::iDraw() {
+     EAShapeChunk *image = frame->shape;
+     unsigned char *luma;
+     if (image->flags & 0x10000000)
+-        luma = (unsigned char *)image + *(unsigned int *)(image + 1);
++        luma = (unsigned char *)image + pc::readBE<unsigned int>(image + 1);
+     else
+         luma = (unsigned char *)(image + 1);
+     int w = image->width;

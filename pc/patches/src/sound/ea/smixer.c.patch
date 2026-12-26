@@ -1,0 +1,41 @@
+--- a/src/sound/ea/smixer.c
++++ b/src/sound/ea/smixer.c
+@@ -16,7 +16,7 @@
+ void MIX_reset(void);
+ void mixc(int, float, float*, float*);
+ void decode16x87(int, short*, float*);
+-void* memset(void*, int, unsigned int);
++void* memset(void*, int, __SIZE_TYPE__);
+ SNDMIX sndmix;
+ }
+ 
+@@ -127,15 +127,17 @@
+     (SNDMIXOPTS&)sndmix = *opts;
+     SNDSYS_entercritical();
+     for (i = 0; i < 2; i++) {
+-        sndmix.work[i] = SNDMEMI_allocz(5308);
++        // PC: 5308 in the original, 1320 samples. A voice at four times its pitch takes 645, and time-stretching more than twice
++        // that for them (SFILTER_timestretch).
++        sndmix.work[i] = SNDMEMI_allocz(STRETCHMAXFRAMES * 4 + 128);
+         sndmix.alignedWork[i] = (float*)((char*)sndmix.work[i] + 8);
+-        while ((unsigned int)sndmix.alignedWork[i] & 63)
++        while ((GameAddr)sndmix.alignedWork[i] & 63)
+             sndmix.alignedWork[i]++;
+     }
+     for (i = 0; i < sndmix.outputs; i++) {
+         sndmix.mix[i] = SNDMEMI_allocz(704);
+         sndmix.alignedMix[i] = (float*)sndmix.mix[i];
+-        while ((unsigned int)sndmix.alignedMix[i] & 63)
++        while ((GameAddr)sndmix.alignedMix[i] & 63)
+             sndmix.alignedMix[i]++;
+     }
+     if (sndmix.voiceCount) {
+@@ -251,7 +253,7 @@
+     if (stretch) {
+         if (memory)
+             index = -1;
+-        voice->stretch = (TIMESTRETCHSTATE*)SNDMEMI_allocz(6184);
++        voice->stretch = (TIMESTRETCHSTATE*)SNDMEMI_allocz(sizeof(TIMESTRETCHSTATE));
+         voice->stretch->restore = 0;
+         voice->stretch->priority = 200;
+         voice->stretch->port = port;
