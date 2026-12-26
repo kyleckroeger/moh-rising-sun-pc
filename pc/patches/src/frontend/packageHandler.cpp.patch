@@ -1,0 +1,9 @@
+--- a/src/frontend/packageHandler.cpp
++++ b/src/frontend/packageHandler.cpp
+@@ -521,5 +521,5 @@
+     else result = -3;
+     return result;
+ }
+-void PackageHandler::QueueMessage(unsigned int message) { engine->QueueMessage(message, 0, package, (FEObject *)0xfffffffd, 0); }
++void PackageHandler::QueueMessage(unsigned int message) { engine->QueueMessage(message, 0, package, (FEObject *)-3, 0); }
+ void PackageHandler::HandleTick() {}

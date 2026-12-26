@@ -4,6 +4,7 @@
 #include <SDL3/SDL_scancode.h>
 #include <dolphin/pad.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <vector>
 
@@ -29,18 +30,24 @@ constexpr s8 kStick = 72;
 
 struct Press {
   int frame;
+  int frames;
   u16 button;
+  s8 moveX, moveY, lookX, lookY;
 };
 
 struct Name {
   const char* name;
   u16 button;
+  s8 moveX = 0, moveY = 0, lookX = 0, lookY = 0;
 };
 
 constexpr Name kNames[] = {
     {"start", PAD_BUTTON_START}, {"a", PAD_BUTTON_A},       {"b", PAD_BUTTON_B},       {"x", PAD_BUTTON_X},
     {"y", PAD_BUTTON_Y},         {"z", PAD_TRIGGER_Z},      {"l", PAD_TRIGGER_L},      {"r", PAD_TRIGGER_R},
     {"up", PAD_BUTTON_UP},       {"down", PAD_BUTTON_DOWN}, {"left", PAD_BUTTON_LEFT}, {"right", PAD_BUTTON_RIGHT},
+    {"forward", 0, 0, kStick},   {"back", 0, 0, -kStick},   {"strafeleft", 0, -kStick},    {"straferight", 0, kStick},
+    {"lookup", 0, 0, 0, 0, kStick},                         {"lookdown", 0, 0, 0, 0, -kStick},
+    {"lookleft", 0, 0, 0, -kStick},                         {"lookright", 0, 0, 0, kStick},
 };
 
 constexpr int kPressFrames = 6;
@@ -60,19 +67,27 @@ bool setScriptedPresses(const std::string& list) {
     at = end + 1;
     char* rest = nullptr;
     const long frame = std::strtol(item.c_str(), &rest, 10);
-    if (rest == item.c_str() || *rest != ':' || frame < 0) {
+    if (rest == item.c_str() || frame < 0) {
       return false;
     }
-    u16 button = 0;
+    int frames = kPressFrames;
+    if (*rest == '-') {  // FROM-TO: held from FROM through TO
+      frames = static_cast<int>(std::strtol(rest + 1, &rest, 10) - frame + 1);
+    }
+    if (*rest != ':' || frames <= 0) {
+      return false;
+    }
+    const Name* found = nullptr;
     for (const Name& name : kNames) {
       if (name.name == std::string(rest + 1)) {
-        button = name.button;
+        found = &name;
       }
     }
-    if (button == 0) {
+    if (found == nullptr) {
       return false;
     }
-    g_presses.push_back({static_cast<int>(frame), button});
+    g_presses.push_back({static_cast<int>(frame), frames, found->button, found->moveX, found->moveY, found->lookX,
+                         found->lookY});
   }
   return true;
 }
@@ -81,8 +96,12 @@ void updateKeyboardPad(int frame) {
   if (!g_presses.empty()) {
     PADStatus pad{};
     for (const Press& press : g_presses) {
-      if (frame >= press.frame && frame < press.frame + kPressFrames) {
+      if (frame >= press.frame && frame < press.frame + press.frames) {
         pad.button |= press.button;
+        pad.stickX = static_cast<s8>(std::clamp(pad.stickX + press.moveX, -128, 127));  // presses can overlap
+        pad.stickY = static_cast<s8>(std::clamp(pad.stickY + press.moveY, -128, 127));
+        pad.substickX = static_cast<s8>(std::clamp(pad.substickX + press.lookX, -128, 127));
+        pad.substickY = static_cast<s8>(std::clamp(pad.substickY + press.lookY, -128, 127));
       }
     }
     pad.triggerLeft = (pad.button & PAD_TRIGGER_L) ? 255 : 0;
