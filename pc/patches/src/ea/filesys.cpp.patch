@@ -85,15 +85,19 @@
      iFILE_ExecCommand(op);
      return op->id.value;
  }
-@@ -450,7 +453,7 @@
+@@ -450,10 +453,10 @@
          MEM_copy(buffer, temp, big->size);
          gFileSysOpts.mfree(temp);
          big->buffer = buffer;
 -        op = FILESYS_read((int)big->handle, big->size, (char*)big->buffer + big->size, size - big->size,
 +        op = FILESYS_read(GAME_ADDR32(big->handle), big->size, (char*)big->buffer + big->size, size - big->size,
                            priority, big);
++        big->size = size; // PC: before the callback, which runs at once when the read has already finished
          FILESYS_callbackop(op, iFILE_addbigreadcallback);
-         big->size = size;
+-        big->size = size;
+     } else {
+         big->next = gFileDevice.links;
+         gFileDevice.links = big;
 @@ -486,7 +489,7 @@
          if (!strncmp(name, big->handle->name, 255)) {
              op->handle = big->handle;

@@ -9,6 +9,15 @@
  extern "C" double tan(double);
  extern "C" float acosf(float);
  extern "C" int printf(const char *, ...);
+@@ -93,7 +93,7 @@
+ int ChooseTargetByID(CAIObject *, BSObject *);
+ void SetMovePoint(EMovePointType, ISceneNode *, CVector3 &, float);
+ void RegisterNavPoint(int, BSObject *);
+-int GetNavPoint(int);
++BSObject *GetNavPoint(int); // PC: was declared int
+ int IsPlayerHoldingWeapon();
+ void SwapHierObject(CHierObject *, int, int);
+ void DelayDestroyObject(BSGO_Basic *);
 @@ -761,7 +761,7 @@
  struct BuiltinData {
      int unknown; // The loader leaves the first word untouched.
@@ -407,6 +416,15 @@
      CVector3 point;
      int found = soldier->gameObject->GetSceneNode()->GetAIObject()->FindRunAwayPoint(from, distance, &point, flag);
      if (found)
+@@ -1452,7 +1454,7 @@
+ 
+ void BIFunc_GetNavPoint(int **stack, void *) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    int point = GetNavPoint(args[1]);
++    int point = GAME_ADDR32(GetNavPoint(args[1])); // PC
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+     **stack = point;
+ }
 @@ -1467,7 +1469,7 @@
  
  void BIFunc_Soldier_AIFireAtCurrentTarget(int **stack, void *) {

@@ -30,6 +30,8 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   --exit-after N     stop after N frames
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,...
                      (start a b x y z l r up down left right)
+  --lockstep         for tests: game time moves only when the game waits, so the same presses give the same
+                     game every time, as fast as the PC can go
   --verbose          log everything Aurora reports
 )";
 
@@ -75,6 +77,8 @@ Options parseOptions(int argc, char** argv) {
       o.presses = value();
     } else if (arg == "--restart-state") {  // internal: restart.cpp passes it
       o.restartState = value();
+    } else if (arg == "--lockstep") {
+      o.lockstep = true;
     } else if (arg == "--headless") {
       o.headless = true;
     } else if (arg == "--fullscreen") {

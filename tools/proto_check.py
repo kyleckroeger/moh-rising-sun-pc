@@ -9,11 +9,13 @@ every integer and pointer is a full register, so it did no harm. On PC these do:
   - the caller uses a result wider than the function returns (the upper bits are garbage),
     or the result of a function that returns nothing;
   - one side has a pointer and the other an integer;
-  - the caller passes fewer arguments than the function takes.
+  - the caller passes fewer arguments than the function takes;
+  - one side has a float and the other an integer, a pointer or a double. The GameCube passes floats in registers of
+    their own, so there their place among the arguments didn't matter either.
 
 Results nobody reads, and narrower reads of a wider result, are fine and not listed.
 Compiles every game file to LLVM IR in a temporary folder and compares calls with
-definitions. Checks build/gen/game as it is, unsaved edits included.
+definitions, and the declarations of functions whose address a file takes. Checks build/gen/game as it is, unsaved edits included.
 
 Usage: tools/proto_check.py [--jobs N]
 Exits non-zero if a harmful call is found.
@@ -33,6 +35,7 @@ import gen_sources  # noqa: E402
 
 DEFINE = re.compile(r"^define (?!.*\binternal\b)(.*?)@([\w.$]+)\(")
 CALL = re.compile(r"^\s+(?:(%[\w.]+) = )?(?:tail |musttail |notail )?(?:call|invoke) (.*?)@([\w.$]+)\(")
+DECLARE = re.compile(r"^declare (.*?)@([\w.$]+)\(")
 INT = re.compile(r"i(\d+)$")
 
 
@@ -78,6 +81,10 @@ def parse(ir):
                 defines[m.group(2)] = (m.group(1).split()[-1], split_args(line[m.end():]))
         elif line == "}":
             finish()
+        elif line.startswith("declare"):
+            m = DECLARE.match(line)
+            if m and not m.group(2).startswith("llvm."):
+                calls.append((m.group(2), None, split_args(line[m.end():]), False))
         else:
             body.append(line)
     return defines, calls
@@ -96,10 +103,13 @@ def harm(define, ret, args, used):
             return f"uses a {ret} result, but it returns {dret}"
         if (dret == "ptr") != (ret == "ptr"):
             return f"uses a {ret} result, but it returns {dret}"
+    args = [a for a in args if a != "..."]
     if len(args) < len(dargs):
         return f"passes {len(args)} arguments, but it takes {len(dargs)}"
     for i, (d, a) in enumerate(zip(dargs, args), 1):
         if (d == "ptr") != (a == "ptr"):
+            return f"passes {a} as argument {i}, but it takes {d}"
+        if d != a and ("float" in (d, a) or "double" in (d, a)):
             return f"passes {a} as argument {i}, but it takes {d}"
     return None
 

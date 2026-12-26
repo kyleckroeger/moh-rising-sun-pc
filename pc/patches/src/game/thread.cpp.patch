@@ -1,6 +1,14 @@
 --- a/src/game/thread.cpp
 +++ b/src/game/thread.cpp
-@@ -48,7 +48,7 @@
+@@ -18,6 +18,7 @@
+ extern "C" int THREAD_getpriority(OSThread *);
+ extern "C" int THREAD_setpriority(OSThread *, int);
+ extern "C" void THREAD_yieldticks(int);
++extern "C" void THREAD_yield(int);
+ 
+ void ThreadJob::Init(void (*runFunction)(ThreadJob &), void (*beginFunction)(ThreadJob &), void (*endFunction)(ThreadJob &), Thread *owner, void *userData, int jobPriority) {
+     run = runFunction;
+@@ -48,7 +49,7 @@
          return 0;
      stackSize = size;
      jobCount = count;
@@ -9,3 +17,16 @@
      stack = (char *)DWI_alloc("source/system/thread.cpp:106", stackSize, 1024);
      stackEnd = stack + stackSize;
      DWI_intfill(stack, stackSize, 0xbad4c0de);
+@@ -125,7 +126,11 @@
+         }
+         self->currentJob = 0;
+         THREAD_setpriority((OSThread *)self->thread, -3);
+-        THREAD_yieldticks(10);
++        // PC: with nothing to do, looks again a millisecond later rather than 10 ticks (0.25 us), which kept the PC busy
++        if (self->HasJobs())
++            THREAD_yieldticks(10);
++        else
++            THREAD_yield(1);
+     }
+     THREAD_exit(); // Does not return.
+ }

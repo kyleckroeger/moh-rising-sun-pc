@@ -9,6 +9,15 @@
  }
  
  void GetCompartmentCDBNameFromIndex(int index, char *name, int size) {
+@@ -578,7 +578,7 @@
+     if (!TLT_LoadFile_Async_Load(&buffer, &size)) {
+         g_toilet.relocationBufferSize = size;
+         g_toilet.relocationBuffer = buffer;
+-        g_toilet.rtcFile.SetArchiveBuffer(buffer, operator delete);
++        g_toilet.rtcFile.SetArchiveBuffer(buffer, [](void *p) { operator delete(p); }); // PC: see tools/game_object.py
+         g_toilet.rtcFile.Dearchive();
+         return 1;
+     }
 @@ -780,13 +780,21 @@
      int version;                        // +0x00
      int checksum;                       // +0x04

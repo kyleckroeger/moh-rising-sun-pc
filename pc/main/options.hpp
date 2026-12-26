@@ -15,6 +15,7 @@ struct Options {
   int dumpEvery = 60;
   int exitAfter = 0;  // frames; 0 runs until the window closes
   bool headless = false;
+  bool lockstep = false;  // reproducible runs (pcOSSetLockstep); no sound output
   bool fullscreen = false;
   bool vsync = true;
   bool verbose = false;

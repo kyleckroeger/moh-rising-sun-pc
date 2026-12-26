@@ -1,0 +1,9 @@
+--- a/src/sound/ea/smixc.c
++++ b/src/sound/ea/smixc.c
+@@ -1,5 +1,5 @@
+ // mixc: add a scaled channel into a mix buffer.
+-extern "C" void mixc(int count, float* source, float* dest, float gain) {
++extern "C" void mixc(int count, float gain, float* source, float* dest) { // PC: the order its caller uses
+     int i;
+ 
+     for (i = 0; i < count; i++)
