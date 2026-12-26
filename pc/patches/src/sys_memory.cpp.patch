@@ -1,0 +1,14 @@
+--- a/src/sys_memory.cpp
++++ b/src/sys_memory.cpp
+@@ -78,6 +78,11 @@
+ }
+ 
+ extern "C" void *DWI_allocalign(const char *label, int size, int align, int flags) {
++    // PC: the first allocation may come here. In the original an STLport map's made the heap before.
++    if (!g_bMemInitialized) {
++        g_bMemInitialized = 1;
++        mallocinit();
++    }
+     if (align < 64)
+         align = 64;
+     int small = (flags >> 7) & 1;

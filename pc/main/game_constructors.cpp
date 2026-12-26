@@ -14,17 +14,20 @@ namespace {
 using Constructor = void (*)();
 }
 
-// The linker sorts .gctor's parts by what follows the $: these two go around the game's .gctor$m.
+// The linker sorts .gctor's parts by what follows the $: these two go around the game's .gctor$m. Not const, or they
+// would go to a read-only section of the same name.
 extern "C" {
-__attribute__((section(".gctor$a"), used)) const Constructor pcGameConstructorsBegin = nullptr;
-__attribute__((section(".gctor$z"), used)) const Constructor pcGameConstructorsEnd = nullptr;
+__attribute__((section(".gctor$a"), used)) Constructor pcGameConstructorsBegin = nullptr;
+__attribute__((section(".gctor$z"), used)) Constructor pcGameConstructorsEnd = nullptr;
 }
 
 namespace pc {
 
 void runGameConstructors() {
-  const Constructor* const begin = &pcGameConstructorsBegin;
-  for (const Constructor* c = &pcGameConstructorsEnd; --c != begin;) {
+  const Constructor* begin = &pcGameConstructorsBegin;
+  const Constructor* c = &pcGameConstructorsEnd;
+  __asm__("" : "+r"(begin), "+r"(c));  // to the compiler, two variables that no pointer leads between
+  while (--c != begin) {
     if (*c != nullptr) {  // padding between two files' parts
       (*c)();
     }

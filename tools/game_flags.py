@@ -43,7 +43,7 @@ Include order: the port's own headers first, then Aurora's SDK headers (they rep
 include/dolphin-sdk, which is GameCube layouts), then the game's. The game's sources and headers are the generated
 copy in build/gen/game (tools/game_src.py), where `long` is 32 bits and the port's patches are applied. The C and C++
 libraries are the host's: the game's STLport is replaced by libc++, under STLport's namespace name (_STL, in the
-prelude), and the containers still allocate from the game's heap through its operator new.
+prelude) and with an ABI namespace of its own (pc/game_libcxx/__config_site), and the containers still allocate from the game's heap through its operator new.
 """
 import os
 from pathlib import Path
@@ -77,7 +77,7 @@ CXX_ONLY = ("-fno-sized-deallocation", "-fno-aligned-allocation", "-Wno-c++11-na
 
 
 def include_dirs(decomp, game_src=GAME_SRC):
-    return [ROOT / "pc/sdk/include", ROOT / "extern/aurora/include", game_src / "include/game",
+    return [ROOT / "pc/game_libcxx", ROOT / "pc/sdk/include", ROOT / "extern/aurora/include", game_src / "include/game",
             game_src / "include/game-containers", game_src / "include", game_src / "src/lua",
             game_src / "src/endian", game_src / "src/bpd", game_src / "src/triggers", game_src / "src/flexprop"]
 

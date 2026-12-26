@@ -1,0 +1,6 @@
+// libc++'s configuration, for the game's files only (tools/game_flags.py): their copies of its templates get a
+// namespace of their own, std::__game. The game's allocate from its heap, through its operator new (pc/game_prelude.h);
+// under libc++'s usual names the linker would keep one copy for the game, Aurora and the port together.
+#include_next <__config_site>
+#undef _LIBCPP_ABI_NAMESPACE
+#define _LIBCPP_ABI_NAMESPACE __game
