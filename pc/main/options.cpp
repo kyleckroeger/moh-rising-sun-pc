@@ -28,8 +28,8 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   --dump-every N     write every Nth frame (default 60)
   --dump-audio FILE  write the sound to FILE as a .wav
   --exit-after N     stop after N frames
-  --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 5_1 to 5_5 on the first disc) without
-                     the shell
+  --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 1_11 on the first disc) without the
+                     shell; mission 5 is the co-op campaign, which needs a second player and crashes without one
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
                      them from one frame through another: FROM-TO:BUTTON
                      (start a b x y z l r up down left right; forward back strafeleft straferight on the main
