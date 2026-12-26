@@ -1,5 +1,23 @@
 --- a/src/eagl/Moh3_Cpt_Texture2Envmap.cpp
 +++ b/src/eagl/Moh3_Cpt_Texture2Envmap.cpp
+@@ -71,7 +71,7 @@
+     GXLoadTexMtxImm(textureTransform.m, GX_TEXMTX0, GX_MTX3x4);
+     TARExtension::SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX3x4, GX_TG_TEX0, GX_TEXMTX0, 0, GX_PTIDENTITY);
+     if (data.textureDirty[1])
+-        ((TARExtension*)((unsigned char*)data.parameters[11].value+4))->Use(GX_TEXMAP1, 1);
++        ((TAR*)data.parameters[11].value)->extension.Use(GX_TEXMAP1, 1);
+     textureTransform = *(Transform*)data.parameters[16].value;
+     Transform::Transpose(textureTransform, textureTransform);
+     GXLoadTexMtxImm(textureTransform.m, GX_TEXMTX1, GX_MTX3x4);
+@@ -114,7 +114,7 @@
+     GXLoadTexMtxImm(textureTransform.m, GX_TEXMTX0, GX_MTX3x4);
+     TARExtension::SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX3x4, GX_TG_TEX0, GX_TEXMTX0, 0, GX_PTIDENTITY);
+     if (data.textureDirty[1])
+-        ((TARExtension*)((unsigned char*)data.parameters[11].value+4))->Use(GX_TEXMAP1, 1);
++        ((TAR*)data.parameters[11].value)->extension.Use(GX_TEXMAP1, 1);
+     textureTransform = *(Transform*)data.parameters[16].value;
+     Transform::Transpose(textureTransform, textureTransform);
+     GXLoadTexMtxImm(textureTransform.m, GX_TEXMTX1, GX_MTX3x4);
 @@ -208,7 +208,7 @@
      }
      if (data.variationCode) {
