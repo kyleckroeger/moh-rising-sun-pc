@@ -40,7 +40,8 @@ In the menus: arrow keys or W A S D to move, Enter or Space to accept, Esc or Ba
 at an item, left-click to accept, right-click to go back. Where a name or a password is asked for, type it.
 
 F1 opens the settings in any menu or while playing: video, sound, controls with every key, and cheats with a level
-select. Alt+Enter switches between a window and full screen. To quit: Quit game, at the bottom right of the settings.
+select. Alt+Enter switches between a window and full screen. To quit: Esc on the first
+menu, or Quit game at the bottom right of the settings.
 
 The game runs 30 updates a second, as on the GameCube, but the port draws as many frames as your display shows, with
 the view, soldiers and vehicles moving smoothly between updates (Smooth motion, on by default).

@@ -37,6 +37,9 @@ void overlayDumpedFrame(int frame, const unsigned char* rgba, unsigned width, un
 
 bool overlayOpen();
 
+// Asks "QUIT THE GAME?" alone, without the settings: Escape on the first menu (bindings.cpp).
+void askQuitGame();
+
 // Opens the overlay at the next game frame, as F1 does.
 void openOverlay();
 // Closes it at the next one.

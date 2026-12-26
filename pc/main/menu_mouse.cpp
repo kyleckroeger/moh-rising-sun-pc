@@ -370,6 +370,10 @@ void pointMenuMouse(float x, float y) {
 
 bool menuSeen(const std::string& name) { return g_seen.count(name + ".fng") != 0; }
 
+bool menuOnTop(const std::string& name) {
+  return g_sinceButtons <= kGone && !g_packages.empty() && g_packages.back().name == name + ".fng";
+}
+
 bool menuKeyboard() { return g_sinceButtons <= kGone && !g_packages.empty() && keyboard() != nullptr; }
 
 void typeMenuKey(const std::string& name) {

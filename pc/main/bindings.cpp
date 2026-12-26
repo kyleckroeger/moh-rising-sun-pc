@@ -12,6 +12,7 @@
 #include "bindings.hpp"
 
 #include "menu_mouse.hpp"
+#include "settings_overlay.hpp"
 
 #include "focus_pause.hpp"
 #include "settings.hpp"
@@ -853,6 +854,14 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
           active |= now[input] && !g_suppressed[input] && !pauseKeys[input];
         }
         active |= menuMouse(action, clicked, now);
+        // Back does nothing on the first menu, there being nothing before it: it asks about quitting.
+        if (std::string_view{action.name} == "back") {
+          static bool before = false;
+          if (active && !before && menuOnTop("Single_Multiplayer_selection")) {
+            askQuitGame();
+          }
+          before = active;
+        }
       }
       if (!active) {
         continue;

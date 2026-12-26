@@ -90,6 +90,8 @@ int g_clickPhase = 0;
 bool g_dumpNow = false;
 bool g_quit = false;     // and was answered YES
 bool g_askQuit = false;  // the Quit game button's question is up
+std::atomic_bool g_askAlone{false};  // askQuitGame: show it without the settings
+bool g_quitOnly = false;  // and it is
 int g_dumpEvery = 60;
 
 // --- fonts and style ---
@@ -266,6 +268,7 @@ void setOpen(bool open) {
     return;
   }
   g_open = open;
+  g_quitOnly = false;
   setBindingsBlocked(open);
   setMouseFreed(open);
   if (open) {
@@ -883,6 +886,9 @@ void buildUi() {
   ImGui::PushFont(g_fonts[g_fontIndex]);
   if (firstStartOpen()) {
     drawFirstStart(scale);
+  } else if (g_quitOnly) {
+    ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, io.DisplaySize, kDimBehind);
+    quitQuestion();
   } else if (g_open) {
     drawWindow(scale);
   }
@@ -1185,6 +1191,10 @@ void overlayFrame(int frame) {
   if (g_toggle.exchange(false) && !firstStartOpen()) {  // not over the first start's question
     setOpen(!g_open);
   }
+  if (g_askAlone.exchange(false) && !g_open && !firstStartOpen()) {
+    setOpen(true);
+    g_askQuit = g_quitOnly = true;
+  }
   const bool escape = g_escape.exchange(false);
   if (escape && firstStartOpen()) {
     skipFirstStart();
@@ -1194,6 +1204,9 @@ void overlayFrame(int frame) {
     } else {
       setOpen(false);
     }
+  }
+  if (g_quitOnly && !g_askQuit && !g_quit) {
+    setOpen(false);  // answered NO
   }
   // A scripted click's press is heard as the real one is: by the event watch (bindings.cpp), in the same frame as
   // the overlay sees it.
@@ -1223,6 +1236,8 @@ void overlayDumpedFrame(int frame, const unsigned char* rgba, unsigned width, un
 }
 
 bool overlayOpen() { return g_open; }
+
+void askQuitGame() { g_askAlone = true; }
 
 bool overlayQuit() { return g_quit && !pcCARDBusy(); }
 

@@ -19,6 +19,9 @@ int menuMouseKey(bool down);
 // Whether a menu (its package, without ".fng") has had the pad yet, for scripts.
 bool menuSeen(const std::string& name);
 
+// Whether a menu (as above) is up and has the pad, with none on top of it.
+bool menuOnTop(const std::string& name);
+
 // The screen for typing a name is up: a picture of a keyboard, its keys buttons named after what they type.
 bool menuKeyboard();
 

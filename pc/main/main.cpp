@@ -44,6 +44,7 @@
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
 #include <dolphin/vi.h>
+#include <pc/dvd.h>
 #include <pc/gx.h>
 #include <pc/os.h>
 #include <pc/restart.h>
@@ -242,6 +243,29 @@ void hostIdle() {
 }
 
 // Other game threads may be parked anywhere, so nothing is unwound.
+// A message box, in a player's run only.
+void tellPlayer(const char* message) {
+  pc::flushLog(500);
+  if (g_window != nullptr && !pc::scriptedInput()) {
+    MessageBoxA(nullptr, message, kAppName, MB_OK | MB_ICONERROR);
+  }
+}
+
+// A read from the disc image failed: it is cut short or damaged (the first run's check would have said so, unless the
+// player chose to play anyway). The game has no way on from it, so the port says so and stops, rather than the game
+// going on with data that isn't there. On Aurora's disc thread.
+void discReadFailed(u32 offset, s32 length, s32 result) {
+  char message[1024];
+  std::snprintf(message, sizeof message,
+                "The game can't read the disc image %s (a read of %d bytes at 0x%x in a file gave %d). It may be cut "
+                "short or damaged: dump the disc again (Dolphin's Verify checks an image).",
+                g_options.disc.c_str(), static_cast<int>(length), static_cast<unsigned>(offset), static_cast<int>(result));
+  std::fprintf(stderr, "%s\n", message);
+  tellPlayer(message);
+  std::fflush(nullptr);
+  std::_Exit(2);
+}
+
 [[noreturn]] void quit(int code) {
   pc::saveWindowSettings();
   std::fflush(nullptr);
@@ -435,10 +459,10 @@ int main(int argc, char** argv) {
   const AuroraInfo info = aurora_initialize(argc, argv, &config);
   // Compile every pipeline the game is known to draw with (the player's pipeline cache, seeded from
   // initial_pipeline_cache.db) before it starts, so none is compiled mid-game. After the first run Dawn's own
-  // cache makes this quick.
+  // cache makes this quick; the first time takes some seconds, and goes on behind the first screens after three.
   {
     const auto start = std::chrono::steady_clock::now();
-    const bool all = aurora_wait_for_pipelines(30000);
+    const bool all = aurora_wait_for_pipelines(3000);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     pc::logOnly("compiled %llu pipelines in %.0f ms%s",
                 static_cast<unsigned long long>(aurora_get_pipeline_stats().compiled), ms,
@@ -504,6 +528,7 @@ int main(int argc, char** argv) {
   }
   pc::initAudio((!g_options.headless || g_options.playSound) && !g_options.lockstep, g_options.dumpAudio, audio);
   pc::initOS();
+  pcDVDSetReadFailedHook(discReadFailed);
   pc::openFirstDisc(g_options);
 
   pcVISetFrameHook(onFrame);
@@ -512,6 +537,8 @@ int main(int argc, char** argv) {
   pumpEvents();
   beginFrame();
   if (!pc::loadOriginalData()) {
+    tellPlayer("The game can't read its own program from the disc image. The image may be cut short or damaged: dump the "
+               "disc again (Dolphin's Verify checks an image).");
     quit(2);
   }
   if (g_options.restartState.empty() && pc::firstStartWanted(!interactive)) {

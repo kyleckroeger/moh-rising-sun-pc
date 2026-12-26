@@ -208,3 +208,7 @@ the game's block. The level select leaves the level as the pause screen does and
 Script limits the soak test found: a level's guns and soldiers exist only while their area is loaded, and its pool of
 message records (4000) fills when areas pile up. The original then reads and writes address 0, ordinary memory on the
 GameCube; the port's lookups return nothing instead. Warping gets there; ordinary play hasn't been seen to.
+
+- Quitting: Escape on the first menu (`Single_Multiplayer_selection`), where the game's own B does nothing, shows the
+  settings' quit question alone (`askQuitGame`). On the main menu Escape is the game's: it asks about leaving the profile.
+- A disc read that fails stops the game with a message (`discReadFailed` in `main.cpp`).
