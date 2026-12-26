@@ -1,0 +1,11 @@
+--- a/src/scene/thrown_obj.cpp
++++ b/src/scene/thrown_obj.cpp
+@@ -254,7 +254,7 @@
+     lastVelocity = velocity;
+     ForceUpdateProximityTriggerStatus(&scriptNode, true);
+     if (pendingSound > 0) {
+-        if (impactSound == 1) PlayImpactSound(*(unsigned short *)((char *)&pendingSound + 2), 4, animPosition, false);
++        if (impactSound == 1) PlayImpactSound((unsigned short)pendingSound /* PC: the low half */, 4, animPosition, false);
+         pendingSound = -1;
+     }
+     if (!(lifetime <= 0.0f) && state) {

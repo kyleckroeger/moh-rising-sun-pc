@@ -1,0 +1,44 @@
+--- a/src/scene/anim_obj.cpp
++++ b/src/scene/anim_obj.cpp
+@@ -481,7 +481,7 @@
+ 
+ void CAnimObject::Draw(CDrawContext &context) {
+     if (!poseEvaluated) {
+-        DebugMsg("CAnimObject::Draw(): animation for 0x%08x has not been updated.\n                     Skipping draw that would result in a frame of still pose.\n\n", this);
++        DebugMsg("CAnimObject::Draw(): animation for %p has not been updated.\n                     Skipping draw that would result in a frame of still pose.\n\n", this);
+         return;
+     }
+     CMatrix *saved = context.modelView;
+@@ -489,8 +489,8 @@
+     void (*execute)(CDrawContext &, void **) = DrawMesh;
+     DrawCommand command;
+     EAGL::Model *model = mesh->model;
+-    command.sortKey = (int)model;
+-    command.secondKey = (unsigned int)this;
++    command.sortKey = pc::stableAddr32(model) /* PC */;
++    command.secondKey = pc::stableAddr32(this) /* PC */;
+     command.execute = execute;
+     command.parameters[0] = this;
+     command.parameters[1] = mesh;
+@@ -499,7 +499,8 @@
+     int flag = mesh->noSortedPass;
+     if (!flag) {
+         // The original passes the address of the context's pointer, not the matrix it points to.
+-        const MATRIX4 *viewMatrix = (const MATRIX4 *)&context.modelView;
++        const CMatrix view = ContextAsMatrix(context); // PC
++        const MATRIX4 *viewMatrix = (const MATRIX4 *)&view;
+         COORD3 center;
+         center.x = model->boundCenter.x;
+         center.y = model->boundCenter.y;
+@@ -523,9 +524,9 @@
+         depth *= 256.0f;
+         DrawCommand command2;
+         command2.sortKey = (int)depth;
+-        command2.secondKey = (unsigned int)model;
++        command2.secondKey = pc::stableAddr32(model) /* PC */;
+         command2.execute = execute;
+-        command2.unknown_08 = (unsigned int)this;
++        command2.unknown_08 = pc::stableAddr32(this) /* PC */;
+         command2.parameters[0] = this;
+         command2.parameters[1] = mesh;
+         command2.parameters[2] = (void *)flag;

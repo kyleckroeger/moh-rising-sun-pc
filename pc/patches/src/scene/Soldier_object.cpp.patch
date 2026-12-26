@@ -1,0 +1,217 @@
+--- a/src/scene/Soldier_object.cpp
++++ b/src/scene/Soldier_object.cpp
+@@ -62,10 +62,8 @@
+ #include "ScriptSystem.h"
+ #include "CDB.h"
+ 
+-extern "C" int MUTEX_create(void *);
+-extern "C" void MUTEX_lock(void *);
+-extern "C" void MUTEX_unlock(void *);
+-extern "C" int MUTEX_destroy(void *);
++// PC: from their header, not declared here.
++#include "EACore.h"
+ void *AllocateBoxVolume();
+ void FreeBoxVolume(void *);
+ extern CSprite *g_pAlliedIcon, *g_pJapaneseIcon;
+@@ -78,15 +76,8 @@
+ extern "C" float fmodf(float, float);
+ int LUAEvaluateState(void *, const char *, int, const char *);
+ 
+-// The sound library's filter state. The input callback uses the channel byte.
+-struct LipSyncInput {
+-    int (*update)(LipSyncInput *, int, void *, void *, int);
+-};
+-struct LipSyncFilterState {
+-    unsigned char unknown_0[8];
+-    LipSyncInput *input;
+-    unsigned char unknown_0c[0x1a - 0xc];
+-    unsigned char channel;
++// The sound library's filter state. PC: its 28-byte head is SFILTER, which holds pointers.
++struct LipSyncFilterState : SFILTER {
+     unsigned int slot; // +0x1c; its place in g_lipSyncSoldier.
+ };
+ 
+@@ -306,7 +297,8 @@
+     state->SetCullEnable(false);
+ }
+ 
+-inline CSoldierObject::Mutex::Mutex() { MUTEX_create(storage); }
++static_assert(sizeof(MUTEX) <= sizeof(CSoldierObject::Mutex::storage)); // PC
++inline CSoldierObject::Mutex::Mutex() { MUTEX_create((MUTEX *)storage); }
+ 
+ CSoldierObject::CSoldierObject()
+     : constraints(this), aimClient(this), lookAtClient(this),
+@@ -316,12 +308,13 @@
+     lipSyncSamples = 0.0f;
+     lipSyncSum = 0.0f;
+     lipsynchEnabled = 0;
+-    lipSyncFilterDef.field_4 = 32;
+-    lipSyncFilterDef.field_8 = 31;
++    lipSyncFilterDef.size = sizeof(LipSyncFilterState); // PC: was 32
++    lipSyncFilterDef.unknown08 = 0; // PC: the two halves of an int of 31
++    lipSyncFilterDef.priority = 31;
+     lipSyncFilterDef.init = LipSyncFilterInit;
+-    lipSyncFilterDef.update = LipSyncFilterUpdate;
++    lipSyncFilterDef.process = LipSyncFilterUpdate;
+     lipSyncFilterDef.restore = LipSyncFilterRestore;
+-    lipSyncFilterDef.owner = this;
++    lipSyncFilterDef.args = this;
+ }
+ 
+ void CSoldierObject::Init() {
+@@ -489,7 +482,7 @@
+ CAIObject *CSoldierObject::GetAIObject() { return (CAIObject *)aiObject; }
+ 
+ CSoldierObject::~CSoldierObject() {
+-    MUTEX_destroy(lipsyncMutex.storage);
++    MUTEX_destroy((MUTEX *)lipsyncMutex.storage);
+     if (localVolumeType0) delete localVolumeType0;
+     if (worldVolumeType0) delete worldVolumeType0;
+ }
+@@ -671,15 +664,15 @@
+ void CSoldierObject::Draw(CDrawContext &context) {
+     if (!g_cheats.unknown_2c && ShouldDrawFlag(context)) {
+         DrawCommand command;
+-        command.sortKey = (int)mesh->model;
+-        command.secondKey = (unsigned int)this;
++        command.sortKey = pc::stableAddr32(mesh->model);
++        command.secondKey = pc::stableAddr32(this) /* PC */;
+         command.execute = DrawTeamFlag;
+         command.parameters[0] = this;
+         command.parameters[1] = &transform;
+         context.AddCommand((ERenderBins)9, command);
+     }
+     if (!poseEvaluated) {
+-        DebugMsg("CSoldierObject::Draw(): animation for 0x%08x has not been updated.\n                        Skipping draw that would result in a frame of still pose.\n\n", this);
++        DebugMsg("CSoldierObject::Draw(): animation for %p has not been updated.\n                        Skipping draw that would result in a frame of still pose.\n\n", this);
+         return;
+     }
+     CMatrix *saved = context.modelView;
+@@ -695,8 +688,8 @@
+             void (*execute)(CDrawContext &, void **) = DrawMesh;
+             DrawCommand command;
+             EAGL::Model *model = headMesh->model;
+-            command.sortKey = (int)model;
+-            command.secondKey = (unsigned int)this;
++            command.sortKey = pc::stableAddr32(model) /* PC */;
++            command.secondKey = pc::stableAddr32(this) /* PC */;
+             command.execute = execute;
+             command.parameters[0] = this;
+             command.parameters[1] = headMesh;
+@@ -704,7 +697,8 @@
+             context.AddCommand((ERenderBins)5, command);
+             int flag = headMesh->noSortedPass;
+             if (!flag) {
+-                const MATRIX4 *viewMatrix = (const MATRIX4 *)&context.modelView;
++                const CMatrix view = ContextAsMatrix(context); // PC: was the address of context.modelView
++                const MATRIX4 *viewMatrix = (const MATRIX4 *)&view;
+                 COORD3 center;
+                 center.x = model->boundCenter.x;
+                 center.y = model->boundCenter.y;
+@@ -728,9 +722,9 @@
+                 depth *= 256.0f;
+                 DrawCommand command2;
+                 command2.sortKey = (int)depth;
+-                command2.secondKey = (unsigned int)model;
++                command2.secondKey = pc::stableAddr32(model) /* PC */;
+                 command2.execute = execute;
+-                command2.unknown_08 = (unsigned int)this;
++                command2.unknown_08 = pc::stableAddr32(this) /* PC */;
+                 command2.parameters[0] = this;
+                 command2.parameters[1] = headMesh;
+                 command2.parameters[2] = (void *)flag;
+@@ -741,7 +735,7 @@
+     context.modelView = saved;
+     CMatrix attachment;
+     for (unsigned int i = 0; i < 8; ++i) {
+-        context.drawArgument = (int)this;
++        context.drawArgument = (GameAddr)this /* PC */;
+         if (!attachSlots[i].active)
+             continue;
+         attachment = transform;
+@@ -789,7 +783,7 @@
+             PreMultiply(world, scale);
+         }
+     } else {
+-        CAttachableObject::AttachMesh *mesh = *(CAttachableObject::AttachMesh **)mountedGun->model;
++        CAttachableObject::AttachMesh *mesh = (CAttachableObject::AttachMesh *)(void *)mountedGun->model->mesh /* PC: the vtable is first here */;
+         int count = mesh->nodeCount;
+         CAttachableObject::AttachMesh::Node *node = mesh->nodes;
+         world = mountedGun->transform;
+@@ -1406,7 +1400,7 @@
+         weapon->DoneReloading();
+         weapons[index]->AddAmo(20);
+     }
+-    CAttachableObject::AttachMesh *mesh = *(CAttachableObject::AttachMesh **)gun->model;
++    CAttachableObject::AttachMesh *mesh = (CAttachableObject::AttachMesh *)(void *)gun->model->mesh /* PC: the vtable is first here */;
+     int n = mesh->nodeCount;
+     CAttachableObject::AttachMesh::Node *node = mesh->nodes;
+     CMatrix emitter;
+@@ -1586,7 +1580,7 @@
+         return 0;
+     }
+     if (nodeId) {
+-        CAttachableObject::AttachMesh *mesh = *(CAttachableObject::AttachMesh **)staticMesh;
++        CAttachableObject::AttachMesh *mesh = (CAttachableObject::AttachMesh *)(void *)staticMesh->mesh /* PC */;
+         int count = mesh->nodeCount;
+         CAttachableObject::AttachMesh::Node *node = mesh->nodes;
+         for (int j = 0; j < count; j++, node++) {
+@@ -1636,9 +1630,8 @@
+ }
+ 
+ void CSoldierObject::SetBulletEmitter(CStaticObject *object, char *name) {
+-    int flash = (int)weapons[currentWeaponSlot]->muzzleFlash;
+-    if (!flash) {
+-        emitterActive = flash;
++    if (!weapons[currentWeaponSlot]->muzzleFlash) { // PC: the pointer went through an int
++        emitterActive = 0;
+         return;
+     }
+     int i = GetAttachPoint(name);
+@@ -1766,7 +1759,7 @@
+ }
+ 
+ float CSoldierObject::GetLipsynchBlendWeight() {
+-    void *mutex = lipsyncMutex.storage;
++    MUTEX *mutex = (MUTEX *)lipsyncMutex.storage;
+     MUTEX_lock(mutex);
+     float weight = lipsyncBlendWeight;
+     MUTEX_unlock(mutex);
+@@ -1778,7 +1771,7 @@
+         weight = 0.0f;
+     else if (!(weight <= 1.0f))
+         weight = 1.0f;
+-    void *mutex = lipsyncMutex.storage;
++    MUTEX *mutex = (MUTEX *)lipsyncMutex.storage;
+     MUTEX_lock(mutex);
+     lipsyncBlendWeight = weight;
+     MUTEX_unlock(mutex);
+@@ -2082,7 +2075,7 @@
+ 
+ int g_nextLipSyncSoldier = 0;
+ 
+-void CSoldierObject::LipSyncFilterInit(void *filter, int soldier, int channel) {
++void CSoldierObject::LipSyncFilterInit(SFILTER *filter, void *soldier, int channel) {
+     if (channel) {
+         DebugMsg("<!!!> LIPSYNC: Ignoring channel %d.", channel);
+     } else if (filter) {
+@@ -2090,7 +2083,7 @@
+         state->slot = g_nextLipSyncSoldier++;
+         if (g_nextLipSyncSoldier > 31)
+             g_nextLipSyncSoldier = 0;
+-        g_lipSyncSoldier[state->slot].Assign((ISubject *)soldier);
++        g_lipSyncSoldier[state->slot].Assign((ISubject *)(CSoldierObject *)soldier);
+     }
+ }
+ 
+@@ -2114,8 +2107,8 @@
+     CSoldierObject *soldier = (CSoldierObject *)g_lipSyncSoldier[state->slot].GetSubject();
+     if (!soldier)
+         return count;
+-    if (state->input) {
+-        int result = state->input->update(state->input, count, arg, buffer, state->channel);
++    if (state->in[0]) {
++        int result = state->in[0]->process(state->in[0], count, arg, buffer, state->port);
+         if (result <= 0) {
+             soldier->SetLipsynchBlendWeight(0.0f);
+             return result;

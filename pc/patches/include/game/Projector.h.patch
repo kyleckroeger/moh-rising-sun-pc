@@ -1,0 +1,13 @@
+--- a/include/game/Projector.h
++++ b/include/game/Projector.h
+@@ -63,9 +63,8 @@
+ // A pool element: Create constructs a 608-byte CProjector, so the link at +608 lies outside it and the
+ // stride is 624. The allocation's tag names source/system/freepool.h; this shape is inferred.
+ struct CProjectorPoolNode {
+-    unsigned char object[sizeof(CProjector)];
++    alignas(16) unsigned char object[sizeof(CProjector)]; // PC: aligned
+     CProjectorPoolNode *next;
+-    unsigned char unknown_264[12];
+ };
+ // The global pool, with the same shape as the particle system pool.
+ struct ProjectorList {

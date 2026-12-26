@@ -1,0 +1,145 @@
+--- a/include/game/PlayerObject.h
++++ b/include/game/PlayerObject.h
+@@ -132,54 +132,59 @@
+     };
+ 
+     struct Flags {
+-        bool pitchWhileMounted : 1; // Bit 31; name inferred from SetTMLocalToWorld.
+-        bool hideWeapon : 1;    // Bit 30: IsDrawEnabled answers no while set; name inferred.
+-        bool headingOverride : 1; // Bit 29: GetHeading reads +0x1c8c; name inferred.
+-        bool fallingDamage : 1; // Bit 28: SetFallingDamageState.
+-        bool flag27 : 1;
+-        unsigned int canCrouch : 1;     // Bit 26: BIFunc_PlayerCanCrouch.
+-        bool motionShake : 1;   // Bit 25: set by DoMotionShake for a positive amount.
+-        bool flag24 : 1;
+-        unsigned int wielding : 1;      // Bit 23: BIFunc_SetPlayerWielding.
+-        bool triggerChecks : 1; // Bit 22: BIFunc_TogglePlayerVsTriggerChecks.
+-        unsigned int superAimMode : 1;  // Bit 21: BIFunc_PlayerSuperAimMode.
+-        unsigned int bit20 : 1;
+-        bool bit19 : 1;
+-        bool bit18 : 1;
+-        bool bit17 : 1;
+-        bool mmgFreeDown : 1; // MMGDontRestrictAimDown.
+-        bool mmgRotateWithMech : 1; // MMGRotatesWithMech.
+-        bool bit14 : 1;
+-        bool flag13 : 1;
++        // PC: in reverse order, as bit-fields start at the low bit here and masks are used too; one-byte types, so that
++        // they pack into 32 bits.
++        unsigned char : 8;
++        unsigned char : 3;
++        unsigned char invincible : 1;    // Bit 11: BIFunc_MakePlayerInvincible.
+         bool flag12 : 1;
+-        unsigned int invincible : 1;    // Bit 11: BIFunc_MakePlayerInvincible.
+-        unsigned int unknown_low : 11;
++        bool flag13 : 1;
++        bool bit14 : 1;
++        bool mmgRotateWithMech : 1; // MMGRotatesWithMech.
++        bool mmgFreeDown : 1; // MMGDontRestrictAimDown.
++        bool bit17 : 1;
++        bool bit18 : 1;
++        bool bit19 : 1;
++        unsigned char bit20 : 1;
++        unsigned char superAimMode : 1;  // Bit 21: BIFunc_PlayerSuperAimMode.
++        bool triggerChecks : 1; // Bit 22: BIFunc_TogglePlayerVsTriggerChecks.
++        unsigned char wielding : 1;      // Bit 23: BIFunc_SetPlayerWielding.
++        bool flag24 : 1;
++        bool motionShake : 1;   // Bit 25: set by DoMotionShake for a positive amount.
++        unsigned char canCrouch : 1;     // Bit 26: BIFunc_PlayerCanCrouch.
++        bool flag27 : 1;
++        bool fallingDamage : 1; // Bit 28: SetFallingDamageState.
++        bool headingOverride : 1; // Bit 29: GetHeading reads +0x1c8c; name inferred.
++        bool hideWeapon : 1;    // Bit 30: IsDrawEnabled answers no while set; name inferred.
++        bool pitchWhileMounted : 1; // Bit 31; name inferred from SetTMLocalToWorld.
+     };
+     struct PathFlagBits {
+-        bool unknown_31 : 1;
+-        bool peekAllowed : 1;   // Bit 30; set for a floor contact too.
+-        bool bit29 : 1;         // Bit 29; a shallower contact.
+-        bool bit28 : 1;
+-        bool bit27 : 1;
+-        bool bit26 : 1;
+-        bool bit25 : 1;
+-        bool binoculars : 1;    // Bit 24: BIFunc_UseBinoculars.
+-        bool climbing : 1;      // Bit 23: SetClimbingState.
+-        bool crouched : 1;      // Bit 22; names from Frontline.
+-        bool crouching : 1;     // Bit 21.
+-        bool peeking : 1;       // Bit 20.
+-        bool bit19 : 1;
+-        bool bit18 : 1;
+-        bool bit17 : 1;
+-        bool climbCleared : 1;  // Bit 16: cleared when climbing starts.
+-        bool meleeImmune : 1;   // Bit 15: BIFunc_CanMeleeTarget returns 0.
+-        bool noShells : 1;      // Bit 14: suppresses BIFunc_PlayerEjectShell.
+-        bool peekStarted : 1;   // Bit 13.
+-        bool bit12 : 1;
+-        bool bit11 : 1;
+-        bool bit10 : 1;
++        // PC: in reverse order, as above.
++        unsigned char : 8;
++        unsigned char : 1;
+         bool mmgBlocked : 1;    // Bit 9: skips BIFunc_AttachPlayerToMountedMachineGun in multiplayer.
+-        unsigned int unknown_8_0 : 9;
++        bool bit10 : 1;
++        bool bit11 : 1;
++        bool bit12 : 1;
++        bool peekStarted : 1;   // Bit 13.
++        bool noShells : 1;      // Bit 14: suppresses BIFunc_PlayerEjectShell.
++        bool meleeImmune : 1;   // Bit 15: BIFunc_CanMeleeTarget returns 0.
++        bool climbCleared : 1;  // Bit 16: cleared when climbing starts.
++        bool bit17 : 1;
++        bool bit18 : 1;
++        bool bit19 : 1;
++        bool peeking : 1;       // Bit 20.
++        bool crouching : 1;     // Bit 21.
++        bool crouched : 1;      // Bit 22; names from Frontline.
++        bool climbing : 1;      // Bit 23: SetClimbingState.
++        bool binoculars : 1;    // Bit 24: BIFunc_UseBinoculars.
++        bool bit25 : 1;
++        bool bit26 : 1;
++        bool bit27 : 1;
++        bool bit28 : 1;
++        bool bit29 : 1;         // Bit 29; a shallower contact.
++        bool peekAllowed : 1;   // Bit 30; set for a floor contact too.
++        bool unknown_31 : 1;
+     };
+     CPlayerObject();
+     virtual ~CPlayerObject();
+@@ -339,7 +344,7 @@
+         unsigned int pathFlags; // +0xd44; bit 19 enables path movement, bit 27 is set while aiming.
+         PathFlagBits pathBits;
+     };
+-    int field_d48;           // +0xd48
++    BSObject *field_d48;     // +0xd48; PC: a pointer, not an int
+     Flags flags;
+     float field_d50;         // +0xd50
+     float spawnProtectTime;  // +0xd54; Respawn sets it. While positive it blocks damage in coop and multiplayer and the HUD flashes the health meter. Name inferred.
+@@ -381,7 +386,7 @@
+     CHierObject *mmgHierarchy; // +0xe7c
+     CStaticObject *mmgBase; // +0xe80; set by BIFunc_AttachHierBaseToMMG.
+     CStaticObject *mountedGun; // +0xe84; SetZoom reads the zoom limit in its aim value.
+-    int field_e88;           // +0xe88
++    CStaticObject *field_e88; // +0xe88; PC: a pointer, not an int
+     int field_e8c;           // +0xe8c
+     int field_e90;           // +0xe90
+     CWeapon *turretWeapon;   // +0xe94; SetDetonationTimeForPlayerTurret writes through it.
+@@ -425,8 +430,9 @@
+     union {
+         int viewWord;        // +0x10d8; compared with the draw binding's owner by CPlayerWeaponObject::Draw.
+         struct {
+-            short viewWordHigh; // The word here compares to a draw view's owner in CAnimatedPlayer::Draw.
++            // PC: the halves in little-endian order.
+             short promptSlot;   // +0x10da; prompt buffer used by BIFunc_AddPlayerAmmo.
++            short viewWordHigh; // The word here compares to a draw view's owner in CAnimatedPlayer::Draw.
+         };
+     };
+     int playerIndex;         // +0x10dc; read as a word and as its low byte.
+@@ -445,8 +451,8 @@
+     union {
+         int teamWord;        // +0x1c80; written whole by InitMultiplayer.
+         struct {
++            unsigned char team; // +0x1c83; PC: the low byte
+             unsigned char unknown_1c80[3];
+-            unsigned char team; // +0x1c83
+         };
+     };
+     int field_1c84;

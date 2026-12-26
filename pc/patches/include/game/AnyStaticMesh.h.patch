@@ -1,0 +1,11 @@
+--- a/include/game/AnyStaticMesh.h
++++ b/include/game/AnyStaticMesh.h
+@@ -18,7 +18,7 @@
+     int ticksPerFrame() const;
+     CStaticMesh *ptr();
+     int type;
+-    unsigned char storage[40];
++    alignas(CStaticAnimMesh) unsigned char storage[sizeof(CStaticAnimMesh) > sizeof(CStaticMesh) ? sizeof(CStaticAnimMesh) : sizeof(CStaticMesh)]; // PC: was 40
+ };
+ inline CStaticMesh *CAnyStaticMesh::ptr() { return type < 0 ? 0 : (CStaticMesh *)storage; }
+ #endif

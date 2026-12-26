@@ -1,0 +1,28 @@
+--- a/src/camera/projector.cpp
++++ b/src/camera/projector.cpp
+@@ -16,6 +16,7 @@
+ #include "CMatrix.h"
+ #include "MatrixProduct.h"
+ #include "ProjectorSystemDef.h"
++#include "ShapeFile.h" // PC
+ #include "TARExtension.h"
+ #include "Toilet.h"
+ 
+@@ -47,7 +48,7 @@
+     int size;
+     bool flag;
+     char *data = (char *)TLT_LoadFromRepository((const char *)resource->data[1]->values[0], &size, &flag);
+-    SHAPE *shape = (SHAPE *)(data + *(int *)(data + 20));
++    SHAPE *shape = (SHAPE *)((ShapeFile *)data)->Shape(0) /* PC: big-endian offsets */;
+     EAGL::TAR *tar = new ("source/display/projector.cpp:152") EAGL::TAR(shape);
+     tar->SetClampMode(EAGL::CM_CLAMP);
+     file = data;
+@@ -158,7 +159,7 @@
+     m_pScene = scene;
+     ProjectorList &list = g_ProjectorList;
+     list.capacity = 16;
+-    list.storage = (CProjectorPoolNode *)DWI_alloc("source/system/freepool.h:38", 9984, 1024);
++    list.storage = (CProjectorPoolNode *)DWI_alloc("source/system/freepool.h:38", list.capacity * sizeof(CProjectorPoolNode) /* PC: was 9984 */, 1024);
+     list.active = 0;
+     list.free = list.storage;
+     list.count = 0;

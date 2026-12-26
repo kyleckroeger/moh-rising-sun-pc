@@ -1,0 +1,11 @@
+--- a/src/weapons/weapon.cpp
++++ b/src/weapons/weapon.cpp
+@@ -70,7 +70,7 @@
+     muzzleFlashStatus = 0;
+     field_36c = 1.0f;
+     field_24 = 0;
+-    reserveAmmo = ammo > data->infoValue1 ? data->infoValue1 : ammo;
++    reserveAmmo = ammo > data->infoValue1 ? (short)data->infoValue1 /* PC: big-endian */ : ammo;
+     DoneReloading();
+     Clear(position);
+     if (holder) {

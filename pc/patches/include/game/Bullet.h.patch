@@ -1,0 +1,57 @@
+--- a/include/game/Bullet.h
++++ b/include/game/Bullet.h
+@@ -81,36 +81,39 @@
+ inline void CBullet::SetExplosionParticleSystem(unsigned int, CBullet::EXPLOSION_PARTICLE_TYPE) {}
+ 
+ // The property records: only the fields the accessors read are named.
++// PC: records of weapbul_*.dat, big-endian, copied whole.
+ struct ProjectileBulletProperties_struct {
+-    unsigned int crc;      // +0x00; searched by CBulletFactory::GetBulletByCRC.
+-    float weight;          // +0x04; returned by CBulletFactory::GetBulletWeight; the speed scale in Init.
++    pc::BE<unsigned int> crc;      // +0x00; searched by CBulletFactory::GetBulletByCRC.
++    pc::BE<float> weight;          // +0x04; returned by CBulletFactory::GetBulletWeight; the speed scale in Init.
+     unsigned char unknown_08[39 - 8];
+     char name[72 - 39];    // +0x27; the sprite name loaded by LoadBulletGUISprites.
+-    void *sprite;          // +0x48
+-    float damage;          // +0x4c
+-    short lifeFrames;      // +0x50; name from Frontline.
++    pc::BEPtr32<void> sprite;          // +0x48
++    pc::BE<float> damage;          // +0x4c
++    pc::BE<short> lifeFrames;      // +0x50; name from Frontline.
+     unsigned char unknown_52[84 - 82];
+-    float width;           // +0x54; Draw does nothing while it is zero. Name from Frontline.
+-    float lifeSeconds;     // +0x58
++    pc::BE<float> width;           // +0x54; Draw does nothing while it is zero. Name from Frontline.
++    pc::BE<float> lifeSeconds;     // +0x58
+     unsigned char unknown_5c[96 - 92]; // The factory indexes the table in 96-byte steps.
+ };
+ struct ThrownBulletProperties_struct {
+-    unsigned int crc;      // +0x00
+-    float weight;          // +0x04
++    pc::BE<unsigned int> crc;      // +0x00
++    pc::BE<float> weight;          // +0x04
+     unsigned char unknown_08[39 - 8];
+     char name[72 - 39];    // +0x27; the sprite name.
+-    void *sprite;          // +0x48
++    pc::BEPtr32<void> sprite;          // +0x48
+     unsigned char unknown_4c[84 - 76];
+-    float friction;        // +0x54; names from Frontline.
+-    float bounce;          // +0x58
+-    float damage;          // +0x5c
+-    float blastRadius;     // +0x60
+-    short fuseFrames;      // +0x64; GrenadeCheck subtracts the remaining frame count.
++    pc::BE<float> friction;        // +0x54; names from Frontline.
++    pc::BE<float> bounce;          // +0x58
++    pc::BE<float> damage;          // +0x5c
++    pc::BE<float> blastRadius;     // +0x60
++    pc::BE<short> fuseFrames;      // +0x64; GrenadeCheck subtracts the remaining frame count.
+     unsigned char timed;   // +0x66; SetDetonationTime is ignored unless set.
+     bool IsTimed() const { return timed != 0; }
+     unsigned char unknown_67; // The factory indexes the table in 104-byte steps.
+ };
+ 
++static_assert(sizeof(ProjectileBulletProperties_struct) == 96 && sizeof(ThrownBulletProperties_struct) == 104);
++
+ enum EProjectileBulletTypes { ProjectileBulletTypeUnknown = 0 };
+ enum EThrownBulletTypes { ThrownBulletTypeUnknown = 0 };
+ // Bit 28 (counting from the least significant bit) of the word at +0x10c.

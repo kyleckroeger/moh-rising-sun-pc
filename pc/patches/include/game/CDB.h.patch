@@ -1,0 +1,85 @@
+--- a/include/game/CDB.h
++++ b/include/game/CDB.h
+@@ -3,15 +3,16 @@
+ #ifndef GAME_CDB_H
+ #define GAME_CDB_H
+ 
++// PC: the database is used in place as it is on the disc, big-endian. Init turns its offsets into 32-bit addresses.
+ struct CDBVector {
+-    float x, y, z;
++    pc::BE<float> x, y, z;
+ };
+ 
+ // A triangle: vertex pointers, then surface and flag words read for the pass-through test.
+ struct CDBTri {
+-    CDBVector *vertex[3];
+-    short flags;
+-    unsigned short surface;
++    pc::BEPtr32<CDBVector> vertex[3];
++    pc::BE<short> flags;
++    pc::BE<unsigned short> surface;
+ };
+ 
+ struct CDBMaterial;
+@@ -41,43 +42,43 @@
+ 
+ // A node's type is 1 for a branch.
+ struct CDBNode {
+-    int type;
++    pc::BE<int> type;
+ };
+ 
+ struct CDBLeafNode : CDBNode {
+     CDBBox box;
+-    int groupCount;
+-    CDBTriGroup *groups[1];
++    pc::BE<int> groupCount;
++    pc::BEPtr32<CDBTriGroup> groups[1];
+ };
+ 
+ struct CDBBranchNode : CDBNode {
+-    const CDBBranchNode *front;
+-    const CDBBranchNode *back;
++    pc::BEPtr32<const CDBBranchNode> front;
++    pc::BEPtr32<const CDBBranchNode> back;
+     CDBVector normal;
+-    float distance;
++    pc::BE<float> distance;
+ };
+ 
+ struct CDBTriGroup {
+     CDBVector normal;
+-    float distance;
+-    int mark;
+-    CDBTri *tris[1];
++    pc::BE<float> distance;
++    pc::BE<int> mark;
++    pc::BEPtr32<CDBTri> tris[1];
+ };
+ 
+ // The collision database: the fields here are read by the CCDBObject tests. Their
+ // names are descriptive.
+ class CDB {
+   public:
+-    unsigned int unknown00, byteSize;
++    pc::BE<unsigned int> unknown00, byteSize;
+     unsigned char unknown08[12];
+-    int groupCount, leafCount;
+-    int branchCount;
+-    int surfaceTypeCount;
+-    CDBTri *triangles;
+-    CDBTriGroup *groups;
+-    CDBLeafNode *leafRoot;
+-    CDBBranchNode *branchRoot;
+-    CDBMaterial *surfaceTypes;
++    pc::BE<int> groupCount, leafCount;
++    pc::BE<int> branchCount;
++    pc::BE<int> surfaceTypeCount;
++    pc::BEPtr32<CDBTri> triangles;
++    pc::BEPtr32<CDBTriGroup> groups;
++    pc::BEPtr32<CDBLeafNode> leafRoot;
++    pc::BEPtr32<CDBBranchNode> branchRoot;
++    pc::BEPtr32<void> surfaceTypes; // Of CDBMaterial, which surfacetype.cpp defines under its own name.
+     CDBBox bounds;
+ };
+ #endif

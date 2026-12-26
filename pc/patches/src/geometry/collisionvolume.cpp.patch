@@ -1,0 +1,20 @@
+--- a/src/geometry/collisionvolume.cpp
++++ b/src/geometry/collisionvolume.cpp
+@@ -58,7 +58,7 @@
+ 
+ // The event block's layout is read from this function; the name is descriptive.
+ struct BulletHitEvent {
+-    int shooter;
++    int shooter; // PC: a script slot
+     float damage;
+     int side;
+     int type;
+@@ -73,7 +73,7 @@
+     event->damage = bullet->GetDamage();
+     ISceneNode *shooter = bullet->GetFiredBy();
+     if (shooter)
+-        event->shooter = (int)shooter->GetScriptObject();
++        event->shooter = pc::scriptSlot(shooter->GetScriptObject()) /* PC */;
+     else
+         event->shooter = 0;
+     CVector3 hitDirection;

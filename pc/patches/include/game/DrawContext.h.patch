@@ -1,0 +1,29 @@
+--- a/include/game/DrawContext.h
++++ b/include/game/DrawContext.h
+@@ -36,7 +36,7 @@
+     void *lights;           // +0xf0: the scene's lists of visible lights, shadows and projectors, filled before a draw.
+     void *shadows;
+     void *projectors;       // +0xf8
+-    int drawArgument;       // +0xfc: a thrown bullet passes its argument to its model's draw here.
++    GameAddr drawArgument;  // PC: holds an object's address. +0xfc: a thrown bullet passes its argument to its model's draw here.
+     unsigned int clipFlags; // +0x100, cleared by CVolBox::TestVisibility
+     float screenLow[2];     // +0x104, projected bounds from volume visibility
+     float screenHigh[2];    // +0x10c
+@@ -52,6 +52,17 @@
+     virtual bool IsSphereInView(const CVector3 &center, float radius) = 0;
+     static int b_ReverseParticleVsTranslucentSorting;
+ };
++// PC: CAnimObject::Draw and others pass the address of the context's modelView pointer as a matrix, so theirs is the
++// GameCube's words from +0xc0. The addresses among them are denormals as floats and add nothing; scale is what is left.
++static inline CMatrix ContextAsMatrix(const CDrawContext &context) {
++    CMatrix matrix;
++    for (int i = 0; i < 4; i++)
++        matrix.row[i].x = matrix.row[i].y = matrix.row[i].z = matrix.row[i].w = 0.0f;
++    matrix.row[2].x = context.scale.x;
++    matrix.row[2].y = context.scale.y;
++    matrix.row[2].z = context.scale.z;
++    return matrix;
++}
+ typedef char DrawContextBaseSizeCheck[1]; /* GameCube layout check */
+ 
+ #endif

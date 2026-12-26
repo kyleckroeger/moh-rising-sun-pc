@@ -1,0 +1,52 @@
+--- a/src/particles/particlesystem.cpp
++++ b/src/particles/particlesystem.cpp
+@@ -292,30 +292,23 @@
+     }
+ }
+ 
+-// The graphics FIFO, written as floats and as colour bytes.
+-// The type and the helper names in this file are inferred.
+-union ParticlePort {
+-    float real;
+-    unsigned char byte;
+-};
+-volatile ParticlePort particlePort __attribute__((address(0xcc008000)));
+-
++// PC: the graphics FIFO is pcWGPipe. The helper names in this file are inferred.
+ static inline void Position(float x, float y, float z) {
+-    particlePort.real = x;
+-    particlePort.real = y;
+-    particlePort.real = z;
++    pcWGPipe.f32 = x;
++    pcWGPipe.f32 = y;
++    pcWGPipe.f32 = z;
+ }
+ 
+ static inline void Color(unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
+-    particlePort.byte = r;
+-    particlePort.byte = g;
+-    particlePort.byte = b;
+-    particlePort.byte = a;
++    pcWGPipe.u8 = r;
++    pcWGPipe.u8 = g;
++    pcWGPipe.u8 = b;
++    pcWGPipe.u8 = a;
+ }
+ 
+ static inline void TexCoord(float s, float t) {
+-    particlePort.real = s;
+-    particlePort.real = t;
++    pcWGPipe.f32 = s;
++    pcWGPipe.f32 = t;
+ }
+ 
+ static inline void Difference(CVector3 &out, const CVector3 &a, const CVector3 &b) {
+@@ -876,7 +869,7 @@
+         DrawCommand command;
+         CVector3 offset;
+         SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
+-        command.sortKey = (int)(offset.LengthSquared() + definition->contents->data[49]->scalar);
++        command.sortKey = pcFloatToInt(offset.LengthSquared() + definition->contents->data[49]->scalar) /* PC */;
+         command.secondKey = 0;
+         command.execute = ExecuteDraw;
+         command.parameters[0] = this;

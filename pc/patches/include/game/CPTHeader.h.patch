@@ -1,0 +1,114 @@
+--- a/include/game/CPTHeader.h
++++ b/include/game/CPTHeader.h
+@@ -4,26 +4,27 @@
+ #ifndef GAME_CPT_HEADER_H
+ #define GAME_CPT_HEADER_H
+ 
++// PC: the file stays big-endian and its pointers 32 bits wide; ReadCompartment turns the offsets into addresses.
+ class PartitionNode;
+ struct MaterialAnimList;
+ 
+ struct CompartmentModelData {
+     struct Entry {
+-        void *data;
+-        int size;
++        pc::BEPtr32<void> data;
++        pc::BE<int> size;
+     };
+-    int count;
++    pc::BE<int> count;
+     Entry entries[1]; // Counted array starting at +4.
+ };
+ 
+ // A model placed several times.
+ struct InstanceDef {
+-    CompartmentModelData *models;
+-    int variationCount;
+-    int type; // 1: every variation has its own model.
++    pc::BEPtr32<CompartmentModelData> models;
++    pc::BE<int> variationCount;
++    pc::BE<int> type; // 1: every variation has its own model.
+     unsigned int unknown0c;
+     struct Variation {
+-        unsigned int matrix[16];
++        unsigned int matrix[16]; // PC: ReadInstance turns it into host order, for the code that uses it as a CMatrix.
+         unsigned int scale, offset; // Colours of the instance, four bytes each.
+         unsigned int unknown48[2];
+     } variations[1];
+@@ -31,18 +32,18 @@
+ typedef char CheckInstanceDefSize[1]; /* GameCube layout check */
+ 
+ struct CompartmentInstanceTable {
+-    int count;
+-    InstanceDef *entries[1];
++    pc::BE<int> count;
++    pc::BEPtr32<InstanceDef> entries[1];
+ };
+ 
+ // The groups of one model that belong together, by first group.
+ struct PrimerTable {
+-    int unknown00;
+-    int count;
+-    int end;
++    pc::BE<int> unknown00;
++    pc::BE<int> count;
++    pc::BE<int> end;
+     struct Range {
+-        int unknown00;
+-        int start;
++        pc::BE<int> unknown00;
++        pc::BE<int> start;
+     } ranges[1];
+ };
+ 
+@@ -51,30 +52,30 @@
+     unsigned int name; // The shape's four characters.
+     char group[40];
+     int model; // Little endian.
+-    int shapeIndex; // Set by Init: the index among the compartment's swap shapes.
++    pc::BE<int> shapeIndex; // Set by Init: the index among the compartment's swap shapes.
+ };
+ 
+ class CPTHeader {
+   public:
+-    unsigned int unknown00, size;
+-    const char *textures;
+-    int textureSize;
+-    unsigned int unknown10;
+-    CompartmentModelData *animated;
+-    unsigned int unknown18;
+-    CompartmentModelData *registered;
+-    unsigned int unknown20;
+-    CompartmentModelData *swaps;
+-    unsigned int unknown28;
+-    CompartmentModelData *models;
+-    unsigned int unknown30;
+-    CompartmentInstanceTable *instances;
+-    unsigned int unknown38;
+-    MaterialAnimList *materialAnims;
+-    unsigned int unknown40;
+-    PrimerTable *primers[2]; // One per model.
+-    PartitionNode *root;
+-    unsigned int detailOffset; // Of the detail collision database, which ends the file.
++    pc::BE<unsigned int> unknown00, size;
++    pc::BEPtr32<const char> textures;
++    pc::BE<int> textureSize;
++    pc::BE<unsigned int> unknown10;
++    pc::BEPtr32<CompartmentModelData> animated;
++    pc::BE<unsigned int> unknown18;
++    pc::BEPtr32<CompartmentModelData> registered;
++    pc::BE<unsigned int> unknown20;
++    pc::BEPtr32<CompartmentModelData> swaps;
++    pc::BE<unsigned int> unknown28;
++    pc::BEPtr32<CompartmentModelData> models;
++    pc::BE<unsigned int> unknown30;
++    pc::BEPtr32<CompartmentInstanceTable> instances;
++    pc::BE<unsigned int> unknown38;
++    pc::BEPtr32<MaterialAnimList> materialAnims;
++    pc::BE<unsigned int> unknown40;
++    pc::BEPtr32<PrimerTable> primers[2]; // One per model.
++    pc::BEPtr32<PartitionNode> root;
++    pc::BE<unsigned int> detailOffset; // Of the detail collision database, which ends the file.
+ };
+ typedef char CheckCPTHeaderSize[1]; /* GameCube layout check */
+ #endif

@@ -1,0 +1,43 @@
+--- a/src/particles/meshparticlesystem.cpp
++++ b/src/particles/meshparticlesystem.cpp
+@@ -137,7 +137,7 @@
+ }
+ 
+ void MeshParticleSystem::AddParticles(float dt) {
+-    TLTResourceEntry **entries = definition->contents->data;
++    GAME_PTR32(TLTResourceEntry) *entries = definition->contents->data;
+     unsigned int limit = entries[3]->value;
+     float life = entries[6]->scalar;
+     float lifeRange = entries[7]->scalar;
+@@ -350,8 +350,6 @@
+     }
+ }
+ 
+-typedef _STL::_List_node<MeshParticle> ParticleNode;
+-
+ static inline void ScaleRows(CMatrix &m, float scale) {
+     m.row[0].x *= scale;
+     m.row[0].y *= scale;
+@@ -381,9 +379,8 @@
+     void *second[4] = {mesh, (void *)3, movingNode, (void *)1};
+     MeshParticleIterator it;
+     for (it = system->particles.begin(); it != system->particles.end(); ++it) {
+-        ParticleNode *entry = (ParticleNode *)it._M_node;
+-        MeshParticle *particle = &entry->_M_data;
+-        rotation.SetFromEuler(entry->_M_data.angles.x, entry->_M_data.angles.y, entry->_M_data.angles.z);
++        MeshParticle *particle = &*it; // PC: was read through STLport's list node
++        rotation.SetFromEuler(particle->angles.x, particle->angles.y, particle->angles.z);
+         rotation.GetMatrix(matrix);
+         ScaleRows(matrix, particle->scale);
+         matrix.SetPos(particle->position);
+@@ -470,8 +467,8 @@
+         DrawCommand command;
+         CVector3 offset;
+         SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
+-        command.sortKey = (int)offset.LengthSquared();
+-        command.secondKey = (unsigned int)definition->mesh;
++        command.sortKey = pcFloatToInt(offset.LengthSquared()) /* PC */;
++        command.secondKey = pc::stableAddr32(definition->mesh) /* PC */;
+         command.execute = DrawParticles;
+         command.parameters[0] = this;
+         context.AddCommand((ERenderBins)9, command);

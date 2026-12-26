@@ -1,0 +1,29 @@
+--- a/src/scene/world_object.cpp
++++ b/src/scene/world_object.cpp
+@@ -174,7 +174,7 @@
+     int count = (size - 1) / m_sCompartmentSize + 1;
+     for (int i = 0; i < count; i++) {
+         void **block = blockPool.Take();
+-        if (!lowest || (int)lowest > (int)block)
++        if (!lowest || lowest > block /* PC */)
+             lowest = block;
+         borrowedBlocks[i] = block;
+     }
+@@ -385,7 +385,7 @@
+ }
+ 
+ static inline void AlignCursor(char *&cursor, unsigned int alignment) {
+-    cursor = (char *)(((unsigned int)cursor + alignment - 1) & ~(alignment - 1));
++    cursor = (char *)(((GameAddr)cursor + alignment - 1) & ~(GameAddr)(alignment - 1)) /* PC */;
+ }
+ 
+ static inline bool Available(const CWorldObject::BlockPool &pool) {
+@@ -704,7 +704,7 @@
+     if (triangle->flags != -1) {
+         for (CompartmentList::iterator it = compartments.begin(); it != compartments.end(); ++it) {
+             CCompartment *part = *it;
+-            if (contact->subVolume == (int)part->GetLocalBoundingVolume((ISceneNode::EVolumeType)5)) {
++            if (contact->subVolume == (GameAddr)part->GetLocalBoundingVolume((ISceneNode::EVolumeType)5)) {
+                 hit = part->DoTextureSwap(triangle->flags);
+                 break;
+             }

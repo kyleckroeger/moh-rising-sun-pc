@@ -1,0 +1,19 @@
+--- a/src/particles/particledef.cpp
++++ b/src/particles/particledef.cpp
+@@ -8,6 +8,7 @@
+ #include "Sphere.h"
+ #include "TARExtension.h"
+ #include "ParticleDef.h"
++#include "ShapeFile.h" // PC
+ #include "Toilet.h"
+ 
+ CParticleDef::CParticleDef() {}
+@@ -27,7 +28,7 @@
+     int size;
+     bool inRepository;
+     char *data = (char *)TLT_LoadFromRepository(contents->data[2]->text, &size, &inRepository);
+-    const SHAPE *shape = (const SHAPE *)(data + *(int *)(data + 20));
++    const SHAPE *shape = (const SHAPE *)((ShapeFile *)data)->Shape(0) /* PC: big-endian offsets */;
+     EAGL::TAR *tar = new ("source/gfx/particledef.cpp:101") EAGL::TAR(shape);
+     tar->SetClampMode(EAGL::CM_CLAMP);
+     shapeFile = data;

@@ -1,0 +1,11 @@
+--- a/src/bullets/projectilebullet.cpp
++++ b/src/bullets/projectilebullet.cpp
+@@ -240,7 +240,7 @@
+     DrawCommand command;
+     CVector3 offset;
+     SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
+-    command.sortKey = (int)offset.LengthSquared();
++    command.sortKey = pcFloatToInt(offset.LengthSquared()) /* PC */;
+     command.secondKey = shutDown;
+     command.execute = ExecuteDraw;
+     command.parameters[0] = this;

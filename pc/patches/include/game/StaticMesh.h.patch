@@ -1,6 +1,6 @@
 --- a/include/game/StaticMesh.h
 +++ b/include/game/StaticMesh.h
-@@ -13,10 +13,7 @@
+@@ -13,39 +13,56 @@
  class CAnimObject;
  struct MaterialAnimList; // See MaterialAnim.h.
  namespace EAGL { class Model; }
@@ -12,3 +12,67 @@
  
  
  // A mesh file's image, read in place.
++// PC: big-endian, with 32-bit pointers. The models and loaders are set at run time.
++// The reference-counted pointer to a loader, EALA::Resource::Pointer, in the image's 32 bits.
++struct MeshLoaderPointer {
++    typedef EALA::Resource::Pointer<EALA::EAGLLoader> Pointer;
++    pc::BEPtr32<EALA::EAGLLoader> value;
++    MeshLoaderPointer &operator=(const Pointer &other) {
++        EALA::EAGLLoader *next = other;
++        EALA::EAGLLoader *previous = value;
++        if (next != previous) {
++            value = next;
++            if (next)
++                ++next->field_00;
++            if (previous)
++                previous->Release();
++        }
++        return *this;
++    }
++    EALA::EAGLLoader *operator->() const { return value; }
++};
+ struct StaticMesh {
+-    unsigned int unknown00, size;
++    pc::BE<unsigned int> unknown00, size;
+     struct ShapeNames {
+-        int count;
++        pc::BE<int> count;
+         char names[1]; // Zero-terminated, one after the other.
+-    } *shapes;
+-    int shapeBytes;
++    };
++    pc::BEPtr32<ShapeNames> shapes;
++    pc::BE<int> shapeBytes;
+     struct Block {
+-        void *data;
+-        unsigned int size;
++        pc::BEPtr32<void> data;
++        pc::BE<unsigned int> size;
+     } blocks[2]; // The files of the two models.
+     union {
+         struct {
+-            EAGL::Model *part0; // +0x20
+-            EAGL::Model *part1; // +0x24
++            pc::BEPtr32<EAGL::Model> part0; // +0x20
++            pc::BEPtr32<EAGL::Model> part1; // +0x24
+         };
+-        EAGL::Model *models[2]; // Indexed by CPlayerWeaponObject::DrawWeapon.
++        pc::BEPtr32<EAGL::Model> models[2]; // Indexed by CPlayerWeaponObject::DrawWeapon.
+     };
+-    EALA::Resource::Pointer<EALA::EAGLLoader> loaders[2]; // +0x28
+-    int nodeCount;                                        // +0x30
+-    int relocation[2], unknown3c;
+-    MaterialAnimList *materialAnims; // +0x40
++    MeshLoaderPointer loaders[2]; // +0x28
++    pc::BE<int> nodeCount;                                        // +0x30
++    pc::BE<int> relocation[2], unknown3c;
++    pc::BEPtr32<MaterialAnimList> materialAnims; // +0x40
+     unsigned int unknown44[3];
+     struct Node {
+-        CMatrix matrix;
+-        unsigned int id, unknown44, unknown48, unknown4c;
++        CMatrix matrix; // PC: ReadMesh turns it into host order.
++        pc::BE<unsigned int> id, unknown44, unknown48, unknown4c;
+     } nodes[1]; // +0x50; nodeCount of them.
+ };
+ typedef char CheckStaticMeshSize[1]; /* GameCube layout check */

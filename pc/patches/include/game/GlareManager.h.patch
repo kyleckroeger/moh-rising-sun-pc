@@ -1,0 +1,42 @@
+--- a/include/game/GlareManager.h
++++ b/include/game/GlareManager.h
+@@ -9,28 +9,30 @@
+ extern "C" void *DWI_alloc(const char *, int, int);
+ extern "C" float cosf(float);
+ 
++// PC: a view of level file data, so with 32-bit pointers.
+ struct CGlareRecord {
+     int unknown00, unknown04;
+     union {
+         int number;
+         float real;
+-        const char *text;
++        GAME_PTR32(const char) text;
+     }; // +0x08
+ };
+ // A glare level resource's value records, in order; names are inferred from their use.
+ struct CGlareRecords {
+-    CGlareRecord *id;
+-    CGlareRecord *texture;
+-    CGlareRecord *sphereRadius;
+-    CGlareRecord *fadeStart;
+-    CGlareRecord *fadeEnd;
+-    CGlareRecord *coneInner;
+-    CGlareRecord *coneOuter;
++    GAME_PTR32(CGlareRecord) id;
++    GAME_PTR32(CGlareRecord) texture;
++    GAME_PTR32(CGlareRecord) sphereRadius;
++    GAME_PTR32(CGlareRecord) fadeStart;
++    GAME_PTR32(CGlareRecord) fadeEnd;
++    GAME_PTR32(CGlareRecord) coneInner;
++    GAME_PTR32(CGlareRecord) coneOuter;
+ };
+ struct CGlareLevelResource {
+     int unknown00, unknown04;
+-    CGlareRecords *records; // +0x08
++    GAME_PTR32(CGlareRecords) records; // +0x08
+ };
++static_assert(sizeof(CGlareRecord) == 12 && sizeof(CGlareRecords) == 28 && sizeof(CGlareLevelResource) == 12);
+ 
+ class CGlareResource {
+   public:

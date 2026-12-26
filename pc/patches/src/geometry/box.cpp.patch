@@ -1,0 +1,11 @@
+--- a/src/geometry/box.cpp
++++ b/src/geometry/box.cpp
+@@ -902,7 +902,7 @@
+ // standard point/line-box distance formulation and are descriptive.
+ static inline float &At(CVector3 &v, int i) { return (&v.x)[i]; }
+ 
+-static inline const float &At(const CVector3 &v, int i) { return *(const float *)(i * 4 + (unsigned int)&v); }
++static inline const float &At(const CVector3 &v, int i) { return (&v.x)[i]; /* PC */ }
+ 
+ static inline void BoxExtent(const CVolBox &box, int i, float &extent) {
+     switch (i) {

@@ -1,0 +1,38 @@
+--- a/include/game/Proximity.h
++++ b/include/game/Proximity.h
+@@ -6,9 +6,11 @@
+ #include "SceneNode.h"
+ 
+ // Fields inferred from the masks and the ordered trigger lists in proxtrig.cpp.
++// PC: the level's tree file (.psp), in place, so with 32-bit pointers. The file is big-endian; LoadPropBSPTree puts what is
++// read here in host order.
+ struct _PropBSPNode {
+     float split;
+-    void *lower, *upper;
++    GAME_PTR32(void) lower, upper;
+     unsigned char lowerIsLeaf, upperIsLeaf;
+ };
+ 
+@@ -16,15 +18,18 @@
+     unsigned int count;
+     unsigned short count04, count06, count08, unknown0a;
+     float minX, maxX, minY, maxY;
+-    void *field1c;
+-    unsigned short *indices; // +0x20
+-    void *field24, *field28, *field2c;
++    GAME_PTR32(void) field1c;
++    GAME_PTR32(unsigned short) indices; // +0x20
++    GAME_PTR32(void) field24, field28, field2c;
+ };
++static_assert(sizeof(_PropBSPNode) == 16 && sizeof(_PropBSPLeaf) == 48);
+ 
++// PC: it lives in the game objects' int proximityData[4] (BSGameObjects.h), so it keeps its 16 bytes.
+ struct _ProximityData {
+     unsigned int prior, current;
+-    const _PropBSPLeaf *priorLeaf, *leaf;
++    GAME_PTR32(const _PropBSPLeaf) priorLeaf, leaf;
+ };
++static_assert(sizeof(_ProximityData) == 16);
+ 
+ void ForceUpdateProximityTriggerStatus(BSGO_Basic *, bool);
+ unsigned int UpdateProximityTriggerState(BSGO_Basic *, bool, bool, bool);

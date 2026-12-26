@@ -1,0 +1,47 @@
+--- a/include/game/Weapon.h
++++ b/include/game/Weapon.h
+@@ -10,26 +10,29 @@
+ 
+ // Observed fields of the weapon's property record; not a complete layout.
+ class CSprite;
++// PC: records of weapbul_*.dat, big-endian, copied whole.
+ struct WeaponProperties_struct {
+-    int crc;          // +0x00; passed to CreateDumpObject by DropMPDumpObject.
+-    short clipSize;   // +0x04; compared by BIFunc_PlayerWeaponInfo selector 4.
+-    short refireRate; // +0x06
+-    float bulletSpeedScale; // +0x08; scales the bullet weight in GetBulletSpeed.
+-    short bulletIndex; // +0x0c; index into the bullet factory's tables.
+-    short projectile; // +0x0e; nonzero for projectile weapons.
+-    short bulletsPerShot; // +0x10; FireBullet loop bound.
+-    short infoValue1; // +0x12; returned for EWeaponInfo 1; caps the reserve in AddAmo.
++    pc::BE<int> crc;          // +0x00; passed to CreateDumpObject by DropMPDumpObject.
++    pc::BE<short> clipSize;   // +0x04; compared by BIFunc_PlayerWeaponInfo selector 4.
++    pc::BE<short> refireRate; // +0x06
++    pc::BE<float> bulletSpeedScale; // +0x08; scales the bullet weight in GetBulletSpeed.
++    pc::BE<short> bulletIndex; // +0x0c; index into the bullet factory's tables.
++    pc::BE<short> projectile; // +0x0e; nonzero for projectile weapons.
++    pc::BE<short> bulletsPerShot; // +0x10; FireBullet loop bound.
++    pc::BE<short> infoValue1; // +0x12; returned for EWeaponInfo 1; caps the reserve in AddAmo.
+     char modelName[0x34 - 0x14]; // +0x14; loaded by LoadWeaponObjects.
+-    CStaticMesh *model; // +0x34; copied to the static object by Init.
++    pc::BEPtr32<CStaticMesh> model; // +0x34; copied to the static object by Init.
+     char iconName[0x58 - 0x38]; // +0x38; loaded by LoadWeaponGUISprites.
+-    CSprite *icon;    // +0x58
+-    float turretSpread; // +0x5c; passed to AdjustAim by FireAllTurret01s.
+-    short soundType;  // +0x60; returned by GetWeaponSoundType.
+-    short field_62;   // Nonzero selects alternate grenade-catching side bounds.
+-    float noise;      // +0x64; passed to MakeNoise after a successful shot.
+-    short weaponType; // +0x68; returned by the weapon-type built-ins; orders the player's weapon ring.
++    pc::BEPtr32<CSprite> icon;    // +0x58
++    pc::BE<float> turretSpread; // +0x5c; passed to AdjustAim by FireAllTurret01s.
++    pc::BE<short> soundType;  // +0x60; returned by GetWeaponSoundType.
++    pc::BE<short> field_62;   // Nonzero selects alternate grenade-catching side bounds.
++    pc::BE<float> noise;      // +0x64; passed to MakeNoise after a successful shot.
++    pc::BE<short> weaponType; // +0x68; returned by the weapon-type built-ins; orders the player's weapon ring.
+ };
+ 
++static_assert(sizeof(WeaponProperties_struct) == 108);
++
+ typedef WeaponProperties_struct WeaponProperties;
+ 
+ // Original enum tag; its members are unknown.

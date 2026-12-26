@@ -1,0 +1,13 @@
+--- a/include/game/Volume.h
++++ b/include/game/Volume.h
+@@ -13,8 +13,8 @@
+     CVector3 normal;
+     CVector3 position;
+     float separation;
+-    int feature;
+-    int subVolume;
++    GameAddr feature;   // PC: an int or a CDBTri's address
++    GameAddr subVolume; // PC: an int or a CCDBObject's address
+     SClsnContact *next;
+ };
+ 

@@ -1,0 +1,13 @@
+--- a/include/game/AnimObject.h
++++ b/include/game/AnimObject.h
+@@ -3,7 +3,9 @@
+ // original tables at 0x802e4468; return types and member names are descriptive, or Frontline's where a comment says so.
+ #ifndef GAME_ANIM_OBJECT_H
+ #define GAME_ANIM_OBJECT_H
+-#if defined(_STLP_MAP)
++#include <map> // PC: always, so that every file sees the members' real types and sizes
++#include <vector>
++#if 1 // PC: was defined(_STLP_MAP)
+ // The animation members have their real types where <map> came first, which is every file but alarm.cpp. The container
+ // headers bring the string "bad_alloc", and its string pool does not have it. It sees bytes of the same size.
+ #define GAME_ANIMATION_TYPES

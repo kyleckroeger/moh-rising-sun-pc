@@ -1,0 +1,423 @@
+--- a/src/geometry/compartment.cpp
++++ b/src/geometry/compartment.cpp
+@@ -78,7 +78,7 @@
+     } __attribute__((aligned(16)));
+     struct Slot {
+         CLightBlock block;
+-        int index; // The compartment's address.
++        GameAddr index; // The compartment's address. PC: pointer-sized.
+     };
+     static int ms_iCurrSlot, ms_iLastSlot, ms_iCurrFrame;
+     static int ms_iUnknown; // A zero after ms_iCurrFrame that nothing reads and the symbol table lacks.
+@@ -86,7 +86,7 @@
+     static CLightBlock ms_CompartmentLights;
+ 
+     // Makes a slot for the compartment current, the one it already has if it has one this frame.
+-    static void Select(int key) {
++    static void Select(GameAddr key) {
+         if (ms_iCurrFrame != GetFrameCount()) {
+             ms_iCurrFrame = GetFrameCount();
+             ms_iCurrSlot = ms_iLastSlot = 0;
+@@ -115,7 +115,7 @@
+         ms_slots[ms_iCurrSlot].block.AddLight(color, position, radius);
+     }
+     // Copies the compartment's active lights from its slot.
+-    static void Load(CLightBlock &target, int index) {
++    static void Load(CLightBlock &target, GameAddr index) {
+         Slot *slot = ms_slots;
+         for (int i = 0; i < 4; i++, slot++) {
+             if (index == slot->index) {
+@@ -232,7 +232,7 @@
+     Entry *&Bucket(int key) {
+         // A negative remainder addresses the tail of the entry storage.
+         int offset = key % 4096 * (int)sizeof(Entry *);
+-        char *base = (char *)this + sizeof(count) + sizeof(entries);
++        char *base = (char *)buckets; // PC: the members before it are padded here.
+         return *(Entry **)(base + offset);
+     }
+     void Insert(int key, Variable *const &v) {
+@@ -274,9 +274,7 @@
+ static CFrustum *g_pFrustum = 0;
+ static int g_SharedCompartmentSize = 0;
+ static CCompartment g_GlobalCpt; // The parts that every compartment of the level uses.
+-RegisterSerializable<PartitionNode> g_registerPartitionNode;
+-RegisterSerializable<BranchNode> g_registerBranchNode;
+-RegisterSerializable<LeafNode> g_registerLeafNode;
++// PC: the partition nodes need no registration; see PartitionNodes.h.
+ int CLightCache::ms_iCurrSlot = 0;
+ int CLightCache::ms_iLastSlot = 0;
+ int CLightCache::ms_iCurrFrame = -1;
+@@ -325,23 +323,11 @@
+ }
+ 
+ // Inferred: one 128-byte aligned block in the stream; the size is rounded up to the alignment.
+-struct FileBlock {
+-    void *pointer;
+-    void *data;
+-    unsigned int size;
+-    unsigned int align;
+-    FileBlock(void *&pointer, unsigned int size, unsigned int alignment) : pointer(&pointer), data(pointer), size(size) {
+-        align = alignment;
+-        this->size = RoundUp(this->size, align);
+-    }
+-};
+-
+-static inline void ReadBlock(Serialize::Any &stream, void *&data, unsigned int size) {
+-    FileBlock block(data, size, 128);
+-    if (stream.serialize_ptr(block.pointer, block.data)) {
+-        stream.start(block.data, block.size, block.align);
+-        stream.serialize(block.data, 1, block.size);
+-        stream.finish(block.data);
++// PC: for a file's 32-bit pointer. The stream only notes the range; it reads nothing.
++template <class T> static inline void ReadBlock(Serialize::Any &stream, pc::BEPtr32<T> &data, unsigned int size) {
++    if (pc::serializePtr(stream, data)) {
++        stream.start((void *)(T *)data, RoundUp(size, 128u), 128);
++        stream.finish((void *)(T *)data);
+     }
+ }
+ 
+@@ -351,8 +337,8 @@
+     return padded - padded % align;
+ }
+ 
+-static inline Serialize::Any &operator<<(Serialize::Any &stream, CompartmentModelData *&files) {
+-    if (!stream.serialize_ptr(&files, files))
++static inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<CompartmentModelData> &files) {
++    if (!pc::serializePtr(stream, files)) // PC
+         return stream;
+     stream.start(files, PadSize(sizeof(CompartmentModelData) + (files->count - 1) * sizeof(CompartmentModelData::Entry), 4), 4);
+     CompartmentModelData &table = *files;
+@@ -366,8 +352,8 @@
+     return stream;
+ }
+ 
+-static inline void ReadMaterial(Serialize::Any &stream, MaterialAnim *&slot) {
+-    if (stream.serialize_ptr(&slot, slot)) {
++static inline void ReadMaterial(Serialize::Any &stream, pc::BEPtr32<MaterialAnim> &slot) {
++    if (pc::serializePtr(stream, slot)) { // PC
+         stream.start(slot, sizeof(MaterialAnim), 4);
+         MaterialAnim &m = *slot;
+         stream << m.rate << m.mode << m.reverse << m.frame;
+@@ -380,8 +366,8 @@
+     }
+ }
+ 
+-static inline Serialize::Any &operator<<(Serialize::Any &stream, MaterialAnimList *&materials) {
+-    if (!stream.serialize_ptr(&materials, materials))
++static inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<MaterialAnimList> &materials) {
++    if (!pc::serializePtr(stream, materials)) // PC
+         return stream;
+     stream.start(materials, 4 + 4 * materials->count, 4);
+     MaterialAnimList &table = *materials;
+@@ -393,8 +379,8 @@
+     return stream;
+ }
+ 
+-static inline void ReadInstance(Serialize::Any &stream, InstanceDef *&slot) {
+-    if (stream.serialize_ptr(&slot, slot)) {
++static inline void ReadInstance(Serialize::Any &stream, pc::BEPtr32<InstanceDef> &slot) {
++    if (pc::serializePtr(stream, slot)) { // PC
+         stream.start(slot, sizeof(InstanceDef), 4);
+         InstanceDef &def = *slot;
+         stream << def.models;
+@@ -406,14 +392,16 @@
+             stream << m[4] << m[5] << m[6] << m[7];
+             stream << m[8] << m[9] << m[10] << m[11];
+             stream << m[12] << m[13] << m[14] << m[15];
++            for (int k = 0; k < 16; ++k)
++                pc::swapInPlace(m[k]); // PC: Draw uses it as a CMatrix.
+             stream << v.scale << v.offset;
+         }
+         stream.finish(slot);
+     }
+ }
+ 
+-static inline Serialize::Any &operator<<(Serialize::Any &stream, CompartmentInstanceTable *&instances) {
+-    if (!stream.serialize_ptr(&instances, instances))
++static inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<CompartmentInstanceTable> &instances) {
++    if (!pc::serializePtr(stream, instances)) // PC
+         return stream;
+     stream.start(instances, 4 + 4 * instances->count, 4);
+     CompartmentInstanceTable &table = *instances;
+@@ -425,8 +413,8 @@
+     return stream;
+ }
+ 
+-static inline Serialize::Any &operator<<(Serialize::Any &stream, PrimerTable *&primers) {
+-    if (!stream.serialize_ptr(&primers, primers))
++static inline Serialize::Any &operator<<(Serialize::Any &stream, pc::BEPtr32<PrimerTable> &primers) {
++    if (!pc::serializePtr(stream, primers)) // PC
+         return stream;
+     // The stream reserves 20 bytes per range but visits pairs of consecutive words.
+     stream.start(primers, 12 + 20 * primers->count, 4);
+@@ -447,7 +435,7 @@
+     stream << header->unknown00;
+     stream << header->size;
+     stream << header->textureSize;
+-    ReadBlock(stream, (void *&)header->textures, header->textureSize);
++    ReadBlock(stream, header->textures, header->textureSize);
+     stream << header->unknown10 << header->animated;
+     stream << header->unknown18 << header->registered;
+     stream << header->unknown20 << header->swaps;
+@@ -457,7 +445,7 @@
+     stream << header->unknown40;
+     stream << header->primers[0];
+     stream << header->primers[1];
+-    stream << (Serializable *&)header->root;
++    stream << header->root; // PC: PartitionNodes.h
+     stream << header->detailOffset;
+     stream.finish(header);
+     stream.ranges = 0;
+@@ -511,7 +499,7 @@
+     int count = table->count;
+     CompartmentModelData::Entry *files = table->entries;
+     for (int i = 0; i < count; ++i)
+-        EAGL::DynamicLoader::UnRegisterShapes((char *)files[i].data);
++        EAGL::DynamicLoader::UnRegisterShapes((char *)(void *)files[i].data);
+ }
+ 
+ static inline void GetVariable(EAGL::Model::VariableTable *table, const char *name, void *&value) {
+@@ -560,7 +548,7 @@
+     for (; found != CompartmentSymbols::Iterator(); ++found) {
+         EAGL::Model::Variable *var = found.entry->variable;
+         if (strcmp(var->name, name) == 0) {
+-            data = var->IsModifiable() ? var->data : 0;
++            data = var->IsModifiable() ? (void *)var->data : 0;
+             break;
+         }
+     }
+@@ -593,13 +581,13 @@
+             CompartmentModelData::Entry &entry = files[i];
+             SHAPE_name(entry.data, 0, textureName + 6);
+             textureName[10] = 0;
+-            ShapeFile *shapes = (ShapeFile *)entry.data;
++            ShapeFile *shapes = (ShapeFile *)(void *)entry.data;
+             SHAPE *first = shapes->Shape(0);
+             bool found = false;
+             EAGL::DynamicLoader::GetRegisteredVar(textureName, found);
+             if (!found)
+                 EAGL::DynamicLoader::RegisterVar(textureName, first);
+-            animShapes.push_back(AnimShape(*(ShapeFile *)entry.data));
++            animShapes.push_back(AnimShape(*(ShapeFile *)(void *)entry.data));
+         }
+     }
+     if (primerTable->registered) {
+@@ -608,7 +596,7 @@
+         for (int i = 0; i < count; ++i) {
+             SHAPE_name(files[i].data, 0, textureName + 6);
+             textureName[10] = 0;
+-            ShapeFile *shapes = (ShapeFile *)files[i].data;
++            ShapeFile *shapes = (ShapeFile *)(void *)files[i].data;
+             SHAPE *first = shapes->Shape(0);
+             bool found = false;
+             EAGL::DynamicLoader::GetRegisteredVar(textureName, found);
+@@ -643,7 +631,7 @@
+         }
+         InitGeomExt(primerTable->root);
+     } else if (primerTable->textures) {
+-        EAGL::DynamicLoader::RegisterShapes((char *)primerTable->textures);
++        EAGL::DynamicLoader::RegisterShapes((char *)(const char *)primerTable->textures);
+     }
+     if (primerTable->instances)
+         InitInstances(file);
+@@ -655,12 +643,12 @@
+         swapShapes.reserve(count);
+         CompartmentModelData::Entry *entries = primerTable->swaps->entries;
+         for (int i = 0; i < count; ++i) {
+-            CompartmentSwap *swap = (CompartmentSwap *)entries[i].data;
++            CompartmentSwap *swap = (CompartmentSwap *)(void *)entries[i].data;
+             ShapeFile *source = 0;
+             bool found = false;
+             for (int j = 0; j < registeredCount; ++j) {
+                 unsigned int name;
+-                source = (ShapeFile *)registered[j].data;
++                source = (ShapeFile *)(void *)registered[j].data;
+                 SHAPE_name(source, 0, (char *)&name);
+                 if (name == swap->name) {
+                     found = true;
+@@ -677,7 +665,7 @@
+             shape.StepToNextFrame();
+             for (unsigned int j = 0; j < models.size(); ++j) {
+                 int model = swap->model;
+-                ChangeEndian(model);
++                // PC: the file's word is little-endian, as the host is, so it isn't swapped.
+                 if (model == j) {
+                     static const char *tarVarNames[] = {
+                         "TAR::VId_0::%s::Texture", "TAR::VId_0::%s::Texture1", "TAR::VId_0::%s::Texture2"
+@@ -758,25 +746,25 @@
+         slots = 0;
+     }
+     ~VariableMap() { Free(); }
+-    void Allocate() { slots = (unsigned int **)DWI_alloc("source/compartment/compartment.cpp:1057", capacity(), 1024); }
++    void Allocate() { slots = (int **)DWI_alloc("source/compartment/compartment.cpp:1057", capacity(), 1024); }
+     int capacity() const; // In bytes.
+     static int index(int item, int side);
+-    unsigned int *slot(int number, int side) { return slots[index(number, side)]; }
+-    void Record(int number, int side, unsigned int *value) {
++    int *slot(int number, int side) { return slots[index(number, side)]; }
++    void Record(int number, int side, int *value) {
+         slots[index(number, side)] = value;
+         ++used;
+     }
+     int count;
+     int used;
+-    unsigned int **slots;
++    int **slots; // PC: the 32-bit pointers in the records.
+ };
+ 
+-inline int VariableMap::capacity() const { return count * 8; }
++inline int VariableMap::capacity() const { return count * 2 * sizeof(*slots); } // PC
+ inline int VariableMap::index(int item, int side) { return item * 2 + side; }
+ 
+ static VariableMap *g_pGeomExtMap = 0;
+ 
+-static inline EAGL::Model *&ModelAt(EAGL::Model **start, int index) { return start[index]; }
++static inline EAGL::Model *&ModelAt(_STL::vector<EAGL::Model *>::iterator start, int index) { return start[index]; } // PC
+ 
+ void CCompartment::InitGeomExt(PartitionNode *root) {
+     int total = models.end() - models.begin();
+@@ -812,9 +800,9 @@
+                     number *= 10;
+                     number += *text++ - '0';
+                 }
+-                unsigned int *slot = g_pGeomExtMap->slot(number, side);
++                int *slot = g_pGeomExtMap->slot(number, side);
+                 if (v->IsModifiable())
+-                    *slot = (unsigned int)v->data;
++                    *slot = pc::scriptSlot(v->data); // PC: as pc::ScriptPtr
+                 else
+                     *slot = 0;
+             }
+@@ -836,15 +824,14 @@
+     }
+     case PartitionNode::Leaf: {
+         LeafNode::Table *table = ((LeafNode *)node)->table;
+-        unsigned offset = part * sizeof(*table->groups);
+-        LeafNode::Group *group = ((LeafNode::Group **)((char *)table + offset))[1];
++        LeafNode::Group *group = table->groups[part]; // PC
+         if (!group)
+             return;
+         count += group->count * 2;
+         for (int i = 0; i < group->count; ++i) {
+             LeafNode::Record &record = group->records[i];
+-            g_pGeomExtMap->Record(record.group, 0, (unsigned int *)&record.lights);
+-            g_pGeomExtMap->Record(record.group, 1, (unsigned int *)&record.computation);
++            g_pGeomExtMap->Record(record.group, 0, (int *)&record.lights);
++            g_pGeomExtMap->Record(record.group, 1, (int *)&record.computation);
+         }
+         break;
+     }
+@@ -879,7 +866,7 @@
+     if (primerTable) {
+         if (this != &g_GlobalCpt && primerTable->materialAnims) {
+             for (int i = 0; i < primerTable->materialAnims->count; ++i) {
+-                delete primerTable->materialAnims->anims[i]->bindings;
++                delete (_STL::vector<void *> *)primerTable->materialAnims->anims[i]->bindings;
+             }
+         }
+         if (primerTable) {
+@@ -890,7 +877,7 @@
+                 RemoveFiles(primerTable->registered);
+             }
+             if (!primerTable->models && primerTable->textures) {
+-                EAGL::DynamicLoader::UnRegisterShapes((char *)primerTable->textures);
++                EAGL::DynamicLoader::UnRegisterShapes((char *)(const char *)primerTable->textures);
+             }
+             primerTable = 0;
+         }
+@@ -950,7 +937,7 @@
+     int count = table->count;
+     if (index >= 0 && index < count) {
+         CompartmentModelData::Entry &entry = table->entries[index];
+-        int shape = ((CompartmentSwap *)entry.data)->shapeIndex;
++        int shape = ((CompartmentSwap *)(void *)entry.data)->shapeIndex;
+         if (shape >= 0 && shape < swapShapes.end() - swapShapes.begin()) {
+             AnimShape *animShape = &swapShapes[shape];
+             if (animShape->state != AnimShape::StateDefault) {
+@@ -965,7 +952,7 @@
+ void CCompartment::HandleExplosion(const CExplosion &) {}
+ 
+ void CCompartment::BeginUpdate(float elapsed) {
+-    for (AnimShape *shape = animShapes.begin(); shape != animShapes.end(); shape++)
++    for (ShapeList::iterator shape = animShapes.begin(); /* PC */ shape != animShapes.end(); shape++)
+         shape->Update(elapsed);
+     if (primerTable->materialAnims) {
+         for (int i = 0; i < primerTable->materialAnims->count; i++)
+@@ -995,8 +982,7 @@
+             int count = models.end() - models.begin();
+             for (int part = 0; part < count; ++part) {
+                 // Group pointers follow the table's four-byte count.
+-                LeafNode::Group **entry = (LeafNode::Group **)table + part;
+-                LeafNode::Group *group = entry[1];
++                LeafNode::Group *group = table->groups[part]; // PC
+                 EAGL::Model **modelEntry = &models[part];
+                 EAGL::Model *model = *modelEntry;
+                 if (!group) {
+@@ -1131,8 +1117,7 @@
+             bool show = !(node->flags & PartitionNode::Shown);
+             for (int part = 0; part < count; part++) {
+                 EAGL::Model *model = models[part];
+-                LeafNode::Group **slot = (LeafNode::Group **)table + part;
+-                LeafNode::Group *group = slot[1];
++                LeafNode::Group *group = table->groups[part]; // PC
+                 if (!group) {
+                     continue;
+                 }
+@@ -1220,15 +1205,15 @@
+ 
+ void CCompartment::Draw(CDrawContext &context) {
+     g_pFrustum = &context.camera->frustum;
+-    for (AnimShape *shape = animShapes.begin(); shape != animShapes.end(); ++shape) {
++    for (ShapeList::iterator shape = animShapes.begin(); /* PC */ shape != animShapes.end(); ++shape) {
+         shape->RebindTARs();
+     }
+-    for (AnimShape *shape = swapShapes.begin(); shape != swapShapes.end(); ++shape) {
++    for (ShapeList::iterator shape = swapShapes.begin(); /* PC */ shape != swapShapes.end(); ++shape) {
+         shape->RebindTARs();
+     }
+     if (!models.empty()) {
+         if (primerTable->root) {
+-            CLightCache::Select((int)this);
++            CLightCache::Select((GameAddr)this); // PC
+             // The original binds a fixed 16-entry workspace and does not clamp the input.
+             CompartmentLight entries[16];
+             dwi::fast_vec<CompartmentLight> lights;
+@@ -1267,11 +1252,11 @@
+                 CVector3 point, delta;
+                 GetCenter(models[i], point);
+                 Delta(delta, point, context.camera->localToWorld.GetPos());
+-                command.sortKey = (int)delta.LengthSquared();
+-                command.secondKey = (unsigned int)models[i];
++                command.sortKey = pcFloatToInt(delta.LengthSquared()) /* PC: saturates, as fctiwz does */;
++                command.secondKey = pc::stableAddr32(models[i]); // PC
+                 context.AddCommand((ERenderBins)8, command);
+             } else {
+-                command.sortKey = (unsigned int)models[0];
++                command.sortKey = pc::stableAddr32(models[0]); // PC
+                 context.AddCommand((ERenderBins)3, command);
+             }
+         }
+@@ -1297,11 +1282,11 @@
+                 float distance = delta.LengthSquared();
+                 EAGL::Model *model = GetInstanceModel(i, j);
+                 command.execute = DrawInstance;
+-                command.sortKey = (int)distance;
+-                command.secondKey = (unsigned int)model;
++                command.sortKey = pcFloatToInt(distance); // PC
++                command.secondKey = pc::stableAddr32(model); // PC
+                 command.parameters[0] = this;
+                 command.parameters[1] = model;
+-                command.parameters[2] = (void *)primerTable->instances->entries[i]->type;
++                command.parameters[2] = (void *)(GameAddr)primerTable->instances->entries[i]->type; // PC
+                 command.parameters[3] = &primerTable->instances->entries[i]->variations[j];
+                 context.AddCommand((ERenderBins)9, command);
+             }
+@@ -1311,7 +1296,7 @@
+ }
+ 
+ void CCompartment::DrawCompartment(CDrawContext &, void **arguments) {
+-    int index = (int)arguments[0];
++    GameAddr index = (GameAddr)arguments[0]; // PC
+     EAGL::Model *model = (EAGL::Model *)arguments[1];
+     CLightCache::Load(CLightCache::ms_CompartmentLights, index);
+     model->Draw(model->transform);

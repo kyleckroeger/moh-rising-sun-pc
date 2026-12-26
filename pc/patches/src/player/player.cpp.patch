@@ -1,0 +1,86 @@
+--- a/src/player/player.cpp
++++ b/src/player/player.cpp
+@@ -114,7 +114,7 @@
+ static int g_cScreenWidth = 0;
+ static int g_cScreenHeight = 0;
+ static CCamera *g_pCamera = 0;
+-static unsigned char g_pMGCrossHairMem[36];
++alignas(CSprite) static unsigned char g_pMGCrossHairMem[sizeof(CSprite)]; // PC: was 36
+ static CSprite *g_pMGCrossHair;
+ 
+ static inline void BuildPlayerView(CPlayerObject &player) {
+@@ -426,24 +426,25 @@
+ };
+ 
+ struct LevelShortTable {
+-    unsigned char unknown_0[10];
++    unsigned char unknown_0[8]; // PC: was 10; the low half of values[0], in the host's order
+     short value;
+ };
+ 
++// PC: level contents, with 32-bit pointers.
+ struct LevelWeaponSet {
+     unsigned char unknown_0[4];
+-    LevelIntTable *grenade;     // +0x04; values[0] is the grenade CRC.
+-    LevelIntTable *weapons;     // +0x08
+-    LevelIntTable *selectable;  // +0x0c
+-    LevelIntTable *grenadeAmmo; // +0x10
+-    LevelIntTable *ammo;        // +0x14
++    GAME_PTR32(LevelIntTable) grenade;     // +0x04; values[0] is the grenade CRC.
++    GAME_PTR32(LevelIntTable) weapons;     // +0x08
++    GAME_PTR32(LevelIntTable) selectable;  // +0x0c
++    GAME_PTR32(LevelIntTable) grenadeAmmo; // +0x10
++    GAME_PTR32(LevelIntTable) ammo;        // +0x14
+ };
+ 
+ struct LevelBodyTable {
+-    LevelIntTable *bodies; // +0x00
++    GAME_PTR32(LevelIntTable) bodies; // +0x00
+ };
+ 
+-#define WEAPON_SET(resource) (*(LevelWeaponSet **)((char *)(resource) + 8))
++#define WEAPON_SET(resource) ((LevelWeaponSet *)(void *)(resource)->data)
+ 
+ void CPlayerObject::InitMultiplayer(SMPPlayerData *data, bool respawn) {
+     char team = data->restartIndex;
+@@ -453,7 +454,7 @@
+         int count = WEAPON_SET(resource)->weapons->count;
+         if (thrownWeapon) {
+             thrownWeapon->Empty();
+-            thrownWeapon->AddAmo(((LevelShortTable *)WEAPON_SET(resource)->grenadeAmmo)->value);
++            thrownWeapon->AddAmo(((LevelShortTable *)(LevelIntTable *)WEAPON_SET(resource)->grenadeAmmo)->value);
+             thrownWeapon->DoneReloading();
+         }
+         for (int i = 0; i < count; i++) {
+@@ -493,7 +494,7 @@
+         ((CAnimObject *)animated)->SetScript(script);
+         body->SetPlayer(this);
+         g_scene.Add(*body, 0);
+-        *(int *)((char *)script->gameObject->GetScriptData() + 28) = (int)body;
++        *(int *)((char *)script->gameObject->GetScriptData() + 28) = pc::scriptSlot(body); // PC
+         body->flagTeam = teamWord;
+     }
+     LevelFileContentsStruct_ *resource = TLT_FindNextResourceByTypeAndVal((TLTResourceID)13, 0, g_levelWeaponSetID, 0);
+@@ -2299,7 +2300,7 @@
+ struct PlayerScriptData {
+     unsigned char unknown_0[4];
+     int weaponCrc;
+-    CPlayerWeaponObject *weapon;
++    pc::ScriptPtr<CPlayerWeaponObject> weapon; // PC: scripts read it by word
+ };
+ 
+ int CPlayerObject::CycleWeapon(int direction, int crc) {
+@@ -2728,11 +2729,11 @@
+             mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
+             ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);
+         }
+-        if (field_e88 != (int)mountedGun) {
++        if (field_e88 != mountedGun /* PC */) {
+             mountedWeapon->DoneReloading();
+             mountedWeapon->field_310 = 0.0f;
+         }
+-        field_e88 = (int)mountedGun;
++        field_e88 = mountedGun; // PC
+         field_1000 = SearchForClosestMachineGun((ISceneNode *)this, 10.0f);
+         if (field_1000 >= 0) {
+             if (g_pMGTriggerObject[field_1000].positionTrigger == object->nativeObject) {

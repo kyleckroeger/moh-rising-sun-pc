@@ -1,0 +1,11 @@
+--- a/include/game/HitByBulletInfo.h
++++ b/include/game/HitByBulletInfo.h
+@@ -8,7 +8,7 @@
+ int GetClassFromBulletType(EScriptBulletType);
+ 
+ struct BS_STRUCT_HitByBulletInfo_struct {
+-    BSObject *source; // Who fired; null if unknown.
++    pc::ScriptPtr<BSObject> source; // PC: a script slot, as scripts read the record by word. Who fired; null if unknown.
+     float damage;
+     int direction;    // +0x08; bullets give a quarter 0-3; blows and explosions give 1 if the object faces away from them.
+     int bulletType;   // +0x0c

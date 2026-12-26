@@ -1,0 +1,57 @@
+--- a/include/game/Thrown.h
++++ b/include/game/Thrown.h
+@@ -14,19 +14,20 @@
+     unsigned char unknown_0[8];
+     int value;
+ };
++// PC: the last two are views of a level-contents entry: host order, 32-bit pointers.
+ struct ThrownDefinitionData {
+     unsigned char unknown_0[60];
+-    ThrownProperties *friction;     // +60
+-    ThrownProperties *restitution;  // +64
+-    ThrownProperties *minRollSpeed; // +68; Draw's speed threshold.
+-    ThrownIntegerProperty *recycled; // +72; name inferred from Frontline.
++    GAME_PTR32(ThrownProperties) friction;     // +60
++    GAME_PTR32(ThrownProperties) restitution;  // +64
++    GAME_PTR32(ThrownProperties) minRollSpeed; // +68; Draw's speed threshold.
++    GAME_PTR32(ThrownIntegerProperty) recycled; // +72; name inferred from Frontline.
+     unsigned char unknown_4c[4];
+-    ThrownIntegerProperty *lifetime; // +80
+-    ThrownProperties *impulseScale; // +84; HandleBulletCollision's scale.
++    GAME_PTR32(ThrownIntegerProperty) lifetime; // +80
++    GAME_PTR32(ThrownProperties) impulseScale; // +84; HandleBulletCollision's scale.
+ };
+ struct ThrownDefinition {
+     unsigned char unknown_0[8];
+-    ThrownDefinitionData *data;
++    GAME_PTR32(ThrownDefinitionData) data;
+ };
+ class CThrownObject : public CStaticObject {
+   public:
+@@ -66,18 +67,19 @@
+     union {
+         unsigned int thrownFlags; // +0x394
+         struct {
+-            unsigned int inContact : 1;   // Bit 31; names inferred from Frontline.
+-            unsigned int touched : 1;     // Bit 30.
+-            unsigned int touched2 : 1;    // Bit 29.
+-            unsigned int unknown_28 : 1;
+-            unsigned int deleted : 1;     // Bit 27.
+-            unsigned int marked : 1;      // Bit 26; set once marked for destruction.
++            // PC: in reverse order, as bit-fields start at the low bit here.
+             unsigned int unknown_low : 26;
++            unsigned int marked : 1;      // Bit 26; set once marked for destruction.
++            unsigned int deleted : 1;     // Bit 27.
++            unsigned int unknown_28 : 1;
++            unsigned int touched2 : 1;    // Bit 29.
++            unsigned int touched : 1;     // Bit 30.
++            unsigned int inContact : 1;   // Bit 31; names inferred from Frontline.
+         } bits;
+     };
+     int state;             // +0x398; -1 is thrown, 2 is landed (Frontline's reading).
+     int impactSound;       // +0x39c
+-    int drawArgument;      // +0x3a0; copied to the draw context around the mesh draw.
++    GameAddr drawArgument; /* PC */      // +0x3a0; copied to the draw context around the mesh draw.
+ };
+ // The factory allocates 0x3b0 bytes, this size rounded up to 16.
+ typedef char ThrownObjectSizeCheck[1]; /* GameCube layout check */

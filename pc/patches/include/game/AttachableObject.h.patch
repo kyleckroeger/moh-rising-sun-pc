@@ -1,0 +1,29 @@
+--- a/include/game/AttachableObject.h
++++ b/include/game/AttachableObject.h
+@@ -3,6 +3,7 @@
+ #ifndef GAME_ATTACHABLE_OBJECT_H
+ #define GAME_ATTACHABLE_OBJECT_H
+ #include "StaticObject.h"
++#include "StaticMesh.h" // PC: for Mesh() below
+ class CAnimObject;
+ class CPlayerObject;
+ class CAttachableObject : public CStaticObject {
+@@ -37,15 +38,15 @@
+     struct AttachMesh {
+         struct Node {
+             CMatrix matrix;
+-            int id;
++            pc::BE<int> id; // PC: file data; StaticMesh::Init has put the matrix in host order.
+             unsigned char unknown_44[12];
+         };
+         unsigned char unknown_0[0x30];
+-        int nodeCount;
++        pc::BE<int> nodeCount;
+         unsigned char unknown_34[0x50 - 0x34];
+         Node nodes[1];
+     };
+-    AttachMesh **Mesh() const { return (AttachMesh **)model; } // Descriptive.
++    AttachMesh **Mesh() const { return (AttachMesh **)&model->mesh; /* PC: the vtable comes first here */ } // Descriptive.
+     ISceneNode *children[20];          // +0x300
+     CMatrix childMatrices[20];  // +0x350
+     int childTypes[20];                // +0x850; 1 static, 2 animated, 3 player.

@@ -1,0 +1,17 @@
+--- a/include/game/TriggerObject.h
++++ b/include/game/TriggerObject.h
+@@ -9,10 +9,11 @@
+ 
+ // Bit positions count from the least significant bit; names are descriptive.
+ struct TriggerObjectFlags {
+-    unsigned int unknown_31 : 1;
+-    unsigned int flexFormat : 1;   // Bit 30: properties are a FlexProp, not a legacy record.
+-    unsigned int unknown_29_1 : 29;
++    // PC: in reverse order, as bit-fields start at the low bit here; flagBits is tested with masks too.
+     unsigned int mgUsed : 1;       // Bit 0: MarkMGAsUsed / IsMGUsed.
++    unsigned int unknown_29_1 : 29;
++    unsigned int flexFormat : 1;   // Bit 30: properties are a FlexProp, not a legacy record.
++    unsigned int unknown_31 : 1;
+ };
+ 
+ // Known members: the flags word, script object at +4 and the properties at +8. Other storage is unknown.

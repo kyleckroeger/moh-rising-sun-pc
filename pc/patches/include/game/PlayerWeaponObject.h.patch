@@ -1,0 +1,22 @@
+--- a/include/game/PlayerWeaponObject.h
++++ b/include/game/PlayerWeaponObject.h
+@@ -87,13 +87,16 @@
+     union {
+         unsigned int flags; // +0x3f0; bit 29 set by BIFunc_AddPlayerAmmo before DoneReloading.
+         struct {
+-            unsigned int aiming : 1;
+-            unsigned int visible : 1; // Bit 30; cleared when the player dies. Name inferred.
+-            unsigned int enabled : 1; // Bit 29; SetWeaponEnable. Name inferred.
++            // PC: in reverse order, as bit-fields start at the low bit here.
++            unsigned int : 28;
+             unsigned int hasMuzzleFlash : 1;
++            unsigned int enabled : 1; // Bit 29; SetWeaponEnable. Name inferred.
++            unsigned int visible : 1; // Bit 30; cleared when the player dies. Name inferred.
++            unsigned int aiming : 1;
+         };
+     };
+     int lastReserve;   // +0x3f4; follows the weapon's reserve ammunition outside multiplayer.
++    alignas(CSprite) unsigned char spriteStorage[2 * sizeof(CSprite)]; // PC: was the pool's space past +0x400.
+ };
+ // The factory allocates more: InitProperties builds up to two sprites from +0x400 on.
+ typedef char PlayerWeaponObjectSizeCheck[1]; /* GameCube layout check */

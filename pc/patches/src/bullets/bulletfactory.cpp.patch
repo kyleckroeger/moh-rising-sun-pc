@@ -1,0 +1,45 @@
+--- a/src/bullets/bulletfactory.cpp
++++ b/src/bullets/bulletfactory.cpp
+@@ -146,9 +146,9 @@
+             break;
+         }
+     }
+-    int projectiles, thrown;
+-    memcpy(&projectiles, file + 4, 4);
+-    memcpy(&thrown, file + 8, 4);
++    // PC: the file is big-endian.
++    int projectiles = pc::readBE<int>(file + 4);
++    int thrown = pc::readBE<int>(file + 8);
+     projectileProperties = (ProjectileBulletProperties_struct *)DWI_alloc(
+         "source/weapons/bulletfactory.cpp:465", projectiles * sizeof(*projectileProperties), 1024);
+     thrownProperties = (ThrownBulletProperties_struct *)DWI_alloc(
+@@ -156,8 +156,7 @@
+ 
+     short offset = 12;
+     for (int read = 0; read < thrown + projectiles;) {
+-        short type;
+-        memcpy(&type, file + offset, 2);
++        short type = pc::readBE<short>(file + offset);
+         offset += 2;
+         switch (type) {
+         case 1:
+@@ -166,8 +165,7 @@
+             offset += sizeof(WeaponProperties_struct);
+             break;
+         case 2: {
+-            short index;
+-            memcpy(&index, file + offset, 2);
++            short index = pc::readBE<short>(file + offset);
+             offset += 2;
+             ProjectileBulletProperties_struct *record = (ProjectileBulletProperties_struct *)(file + offset);
+             _ConvertShapeNamePostfixForPlatform(record->name);
+@@ -177,8 +175,7 @@
+             break;
+         }
+         case 3: {
+-            short index;
+-            memcpy(&index, file + offset, 2);
++            short index = pc::readBE<short>(file + offset);
+             offset += 2;
+             ThrownBulletProperties_struct *record = (ThrownBulletProperties_struct *)(file + offset);
+             _ConvertShapeNamePostfixForPlatform(record->name);

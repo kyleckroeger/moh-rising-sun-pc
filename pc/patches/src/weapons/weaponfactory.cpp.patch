@@ -1,0 +1,32 @@
+--- a/src/weapons/weaponfactory.cpp
++++ b/src/weapons/weaponfactory.cpp
+@@ -25,7 +25,7 @@
+     LoadWeaponParameters();
+     LoadWeaponGUISprites();
+     LoadWeaponObjects();
+-    objects.Init(976, 150, 0.0f);
++    objects.Init(sizeof(CWeapon) + 32, /* PC: was 976, 32 more than the class */ 150, 0.0f);
+     initialized = 1;
+     g_pStaticObjectMuzzleFlashNPC = CStaticObjectFactory::AllocateStaticObject(0xb095be01, -1, 0);
+     g_pStaticObjectMuzzleFlashPlayer = CStaticObjectFactory::AllocateStaticObject(0xae37da9c, -1, 0);
+@@ -105,17 +105,14 @@
+             break;
+         }
+     }
+-    memcpy(&count, file, 4);
++    count = pc::readBE<int>(file); // PC: the file is big-endian
+     short offset = 12;
+     for (int read = 0; read < count;) {
+-        short type;
+-        memcpy(&type, file + offset, 2);
++        short type = pc::readBE<short>(file + offset);
+         offset += 2;
+         switch (type) {
+         case 1: {
+-            short index;
+-            memcpy(&index, file + offset, 2);
+-            offset += 2;
++            offset += 2; // The record's index, not used.
+             const WeaponProperties_struct *source = (const WeaponProperties_struct *)(file + offset);
+             int crc = source->crc;
+             if (properties.find(crc) == properties.end()) {

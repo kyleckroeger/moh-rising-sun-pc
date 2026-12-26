@@ -1,0 +1,38 @@
+--- a/src/geometry/cdbgeom.cpp
++++ b/src/geometry/cdbgeom.cpp
+@@ -366,7 +366,7 @@
+             CrossProduct(contact.normal, e1, e2);
+             CollisionNormalize(contact.normal);
+             contact.separation = separation;
+-            contact.feature = (int)tri;
++            contact.feature = (GameAddr)tri; // PC: pointer-sized
+             collision.AddContact(contact);
+         }
+     }
+@@ -551,7 +551,7 @@
+                 contact.normal = c22;
+                 break;
+             }
+-            contact.feature = (int)tri;
++            contact.feature = (GameAddr)tri; // PC: pointer-sized
+             collision.AddContact(contact);
+         }
+     }
+@@ -708,7 +708,7 @@
+             contact.position = nearest;
+             CollisionScale(contact.normal, diff, 1.0f / distance);
+             contact.separation = separation;
+-            contact.feature = (int)tri;
++            contact.feature = (GameAddr)tri; // PC: pointer-sized
+             collision.AddContact(contact);
+         }
+     }
+@@ -1009,7 +1009,7 @@
+             contact.separation = sqrtf(fSqrDist) - radius;
+             contact.position = point;
+             contact.normal = diff;
+-            contact.feature = (int)tri;
++            contact.feature = (GameAddr)tri; // PC: pointer-sized
+             collision.AddContact(contact);
+         }
+     }

@@ -1,0 +1,11 @@
+--- a/src/scene/scene.cpp
++++ b/src/scene/scene.cpp
+@@ -25,7 +25,7 @@
+ static const float MinTimeStep = 1.0f / 64.0f;
+ 
+ CScene::SExclusionEntry::SExclusionEntry(const ISceneNode *a, const ISceneNode *b, float v) {
+-    if ((unsigned int)a < (unsigned int)b) {
++    if (a < b /* PC */) {
+         low = a;
+         high = b;
+     } else {

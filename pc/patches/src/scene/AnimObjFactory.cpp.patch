@@ -1,0 +1,43 @@
+--- a/src/scene/AnimObjFactory.cpp
++++ b/src/scene/AnimObjFactory.cpp
+@@ -105,12 +105,12 @@
+     limit = entry->data[56]->value;
+     if (limit <= 0)
+         limit = 5;
+-    animated.Init(736, limit, 0.0f);
++    animated.Init(sizeof(CAnimObject), /* PC: was 736 */ limit, 0.0f);
+     limit = entry->data[57]->value;
+     if (limit <= 0)
+         limit = 6;
+-    weapons.Init(1096, limit, 0.0f);
+-    players.Init(g_aigAIFilterGlobalObject.field10, 4, 0.0f);
++    weapons.Init(sizeof(CPlayerWeaponObject), /* PC: was 1096 */ limit, 0.0f);
++    players.Init(sizeof(CAnimatedPlayer), /* PC: was field10, a soldier with its AI; a player has none and may be larger */ 4, 0.0f);
+ 
+     entry = TLT_FindNextResourceByType((TLTResourceID)10, 0);
+     while (entry) {
+@@ -205,7 +205,7 @@
+ 
+ // On a missing choice the original reads the table pointer again for the
+ // hard slot. Limit the qualified access to the difficulty lookup.
+-static inline const char *DifficultyName(TLTResourceEntry **const volatile &table, int index) {
++static inline const char *DifficultyName(const GAME_PTR32(GAME_PTR32(TLTResourceEntry)) &table, int index) {
+     return (const char *)table[index]->value;
+ }
+ 
+@@ -437,13 +437,13 @@
+             object->SetCollisionId((EClsnId)-1);
+         }
+     }
+-    DebugMsg("*** Animation Object Factory Allocation, type: %d, addr: 0x%08x\n", kind, object);
++    DebugMsg("*** Animation Object Factory Allocation, type: %d, addr: %p\n", kind, object);
+     return object;
+ }
+ 
+ void CAnimObjectFactory::ReleaseObject(CAnimObject *object) {
+     if (object) {
+-        DebugMsg("*** Animation Object Factory Release, addr: 0x%08x bsobject: %p\n", object, object->GetScriptObject());
++        DebugMsg("*** Animation Object Factory Release, addr: %p bsobject: %p\n", object, object->GetScriptObject());
+         object->Shutdown();
+         object->IGO_Destroy();
+     }

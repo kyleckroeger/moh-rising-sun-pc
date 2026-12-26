@@ -1,0 +1,130 @@
+--- a/src/geometry/cdbobject.cpp
++++ b/src/geometry/cdbobject.cpp
+@@ -46,7 +46,7 @@
+     float a = PlaneDistance(plane.normal, plane.distance, line.GetStart());
+     float b = PlaneDistance(plane.normal, plane.distance, line.GetEnd());
+     if (!(a * b >= 0.0f)) {
+-        CDBTri *const *tris = group.tris;
++        const pc::BEPtr32<CDBTri> *tris = group.tris; // PC: file pointers
+         for (int i = 0; i < -group.mark; i++, tris++) {
+             CDBTri *tri = *tris;
+             if (g_bDisablePassThru && CSurfaceType::IsPassThru(tri->surface, false))
+@@ -87,7 +87,7 @@
+ void CCDBObject::Init(CDB *db) {
+     database = db;
+     if (database) {
+-        int base = (int)database;
++        int base = GAME_ADDR32(database); // PC
+         offsetPtr(database->triangles, base);
+         offsetPtr(database->groups, base);
+         offsetPtr(database->leafRoot, base);
+@@ -114,8 +114,8 @@
+         CDBBranchNode *branch = database->branchRoot;
+         for (int i = 0; i < database->branchCount; i++, branch++) {
+             // The serialized children can be leaves as well as branches.
+-            offsetPtr((CDBNode *&)branch->front, base);
+-            offsetPtr((CDBNode *&)branch->back, base);
++            offsetPtr(branch->front, base); // PC: no pointer cast needed
++            offsetPtr(branch->back, base);
+         }
+         if (database->leafCount > 0) {
+             const CDBBox &box = database->bounds;
+@@ -149,7 +149,7 @@
+         CVector3 normal(group->normal.x, group->normal.y, group->normal.z);
+         CPlane plane(normal, group->distance);
+         if (volume.TestCollision(plane, collision, false) != 1) {
+-            CDBTri **tris = group->tris;
++            pc::BEPtr32<CDBTri> *tris = group->tris; // PC: file pointers
+             for (int i = 0; i < -group->mark; i++, tris++) {
+                 CDBTri *tri = *tris;
+                 if (g_bDisablePassThru && CSurfaceType::IsPassThru(tri->surface, tri->flags >= 0))
+@@ -180,7 +180,7 @@
+             float dist = fabs(dot - group->distance);
+             if (!(dist > radius)) {
+                 int count = group->mark;
+-                CDBTri **tris = group->tris;
++                pc::BEPtr32<CDBTri> *tris = group->tris; // PC: file pointers
+                 if (count != 0) {
+                     count = -count;
+                     do {
+@@ -305,7 +305,7 @@
+     collision.lineTest = 1;
+     EClsnState state = TestCollision(other.GetLine(), collision, flag);
+     if (state == 2 && collision.contacts)
+-        collision.contacts->subVolume = (int)this;
++        collision.contacts->subVolume = (GameAddr)this; // PC: pointer-sized
+     return state;
+ }
+ 
+@@ -388,7 +388,7 @@
+             if (node->front->type == 1)
+                 stack.push_back(node->front);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->front, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->front, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -397,7 +397,7 @@
+             if (node->back->type == 1)
+                 stack.push_back(node->back);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->back, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->back, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -428,7 +428,7 @@
+             if (node->front->type == 1)
+                 stack.push_back(node->front);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->front, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->front, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -437,7 +437,7 @@
+             if (node->back->type == 1)
+                 stack.push_back(node->back);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->back, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->back, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -480,7 +480,7 @@
+             if (node->front->type == 1)
+                 stack.push_back(node->front);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->front, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->front, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -489,7 +489,7 @@
+             if (node->back->type == 1)
+                 stack.push_back(node->back);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->back, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->back, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -514,7 +514,7 @@
+             if (node->front->type == 1)
+                 stack.push_back(node->front);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->front, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->front, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }
+@@ -523,7 +523,7 @@
+             if (node->back->type == 1)
+                 stack.push_back(node->back);
+             else {
+-                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)node->back, volume, collision, false, groups);
++                r = TestCDBLeafNodeCollision(*(const CDBLeafNode *)(const CDBBranchNode *)node->back, volume, collision, false, groups);
+                 if (r > result)
+                     result = r;
+             }

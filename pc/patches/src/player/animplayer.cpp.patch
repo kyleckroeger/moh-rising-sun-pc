@@ -1,0 +1,27 @@
+--- a/src/player/animplayer.cpp
++++ b/src/player/animplayer.cpp
+@@ -28,13 +28,14 @@
+ #include "Viewport.h"
+ #include "Volume.h"
+ #include <stdlib.h>
++#include <math.h> // PC
+ #include <string.h>
+ #include "GameSettings.h"
+ 
+ void *AllocateBoxVolume();
+ void FreeBoxVolume(void *);
+ 
+-static inline float fabsf(float x) { return __builtin_fabsf(x); }
++// PC: fabsf is <math.h>'s.
+ static inline void SetCenter(CVolSphere &sphere, const CVector3 &center) { sphere.center = center; }
+ 
+ CAnimatedPlayer::CAnimatedPlayer() {
+@@ -246,7 +247,7 @@
+ }
+ 
+ void CAnimatedPlayer::Draw(CDrawContext &context) {
+-    if (context.viewport->view != *(const int *)&player->viewWordHigh) CSoldierObject::Draw(context);
++    if (context.viewport->view != player->viewWord /* PC */) CSoldierObject::Draw(context);
+ }
+ 
+ void CAnimatedPlayer::UpdateAnimation(float elapsed) { CAnimObject::UpdateAnimation(elapsed); }

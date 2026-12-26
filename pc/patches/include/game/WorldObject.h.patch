@@ -1,5 +1,14 @@
 --- a/include/game/WorldObject.h
 +++ b/include/game/WorldObject.h
+@@ -14,7 +14,7 @@
+ // The head of a compartment's CPT or CDB file; only the size is read here.
+ struct WorldChunkHeader {
+     int field_00;
+-    int size;
++    pc::BE<int> size; // PC: file data
+ };
+ 
+ class CWorldObject : public ISceneNode {
 @@ -108,7 +108,7 @@
      CompartmentList compartments; // +0x50
      RequestList requests;         // +0x70

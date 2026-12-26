@@ -1,0 +1,22 @@
+--- a/include/game/GameObjectFactory.h
++++ b/include/game/GameObjectFactory.h
+@@ -7,9 +7,6 @@
+ #include "PlacementNew.h"
+ #include <string.h>
+ 
+-// Bytes around each object in the pool; defined outside GameObjectFactory.cpp.
+-extern const int BUFSTART_PADSIZE;
+-extern const int BUFEND_PADSIZE;
+ class CGameObjectFactory;
+ // The sixteen bytes before each pool object. Serial 0 marks a free record.
+ struct GameObjectRecord {
+@@ -19,6 +16,9 @@
+     int unused;
+     bool InUse() const { return serial != 0; }
+ };
++// Bytes around each object in the pool. PC: defined here, as the record is larger than the GameCube's sixteen bytes.
++const int BUFSTART_PADSIZE = (sizeof(GameObjectRecord) + 15) & ~15;
++const int BUFEND_PADSIZE = 0;
+ class CGameObjectFactory {
+   public:
+     CGameObjectFactory();

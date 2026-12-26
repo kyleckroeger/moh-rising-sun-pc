@@ -1,0 +1,56 @@
+--- a/src/weapons/player_weapon_object.cpp
++++ b/src/weapons/player_weapon_object.cpp
+@@ -214,7 +214,7 @@
+ void CPlayerWeaponObject::Draw(CDrawContext &context) {
+     if (context.viewport->view != player->viewWord) return;
+     if (state > 0) { state--; return; }
+-    if (!poseEvaluated) { DebugMsg("CPlayerWeaponObject::Draw(): animation for 0x%08x has not been updated.\n                             Skipping draw that would result in a frame of still pose.\n\n", this); return; }
++    if (!poseEvaluated) { DebugMsg("CPlayerWeaponObject::Draw(): animation for %p has not been updated.\n                             Skipping draw that would result in a frame of still pose.\n\n", this); return; }
+     CMatrix *saved = context.modelView;
+     context.modelView = &transform;
+     DrawCommand command;
+@@ -224,7 +224,7 @@
+     command.execute = DrawWeapon;
+     command.parameters[2] = (void *)1;
+     command.parameters[3] = 0;
+-    command.sortKey = (unsigned int)this;
++    command.sortKey = pc::stableAddr32(this) /* PC */;
+     context.AddCommand((ERenderBins)11, command);
+     context.modelView = saved;
+ }
+@@ -261,7 +261,7 @@
+             context.modelView = &world;
+             CStaticMesh *mesh = (CStaticMesh *)flash->model;
+             if (mesh) {
+-                EAGL::Model **parts = mesh->mesh->models;
++                pc::BEPtr32<EAGL::Model> *parts = mesh->mesh->models;
+                 for (int i = 0; i < 2; ++i) {
+                     if (parts[i]) {
+                         void *data[4] = {mesh, (void *)3, 0, (void *)i};
+@@ -342,7 +342,7 @@
+     if (!shell)
+         return;
+ 
+-    shell->drawArgument = (int)this;
++    shell->drawArgument = (GameAddr)this; // PC
+     CMatrix bind(*(joint + JointMatrices()));
+     CVector3 position = bind.GetPos();
+     position.x += modelOffset.x;
+@@ -458,7 +458,7 @@
+ }
+ 
+ static inline const char *ReadString(LevelFileContentsStruct_ *level, int i) {
+-    return *(const char **)level->data[i]->values;
++    return level->data[i]->text; // PC
+ }
+ 
+ void CPlayerWeaponObject::InitProperties(LevelFileContentsStruct_ *level) {
+@@ -483,7 +483,7 @@
+     field_3a4 = level->data[20]->value;
+     zoomType = level->data[22]->value;
+ 
+-    unsigned char *storage = (unsigned char *)this + 0x400;
++    unsigned char *storage = spriteStorage /* PC */;
+     CSprite *sprite;
+     aimOverlay = 0;
+     const char *overlay = ReadString(level, 3);

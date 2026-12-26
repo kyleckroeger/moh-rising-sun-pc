@@ -1,0 +1,39 @@
+--- a/include/game/SoldierObject.h
++++ b/include/game/SoldierObject.h
+@@ -3,6 +3,7 @@
+ // 0x802e5400; return types and member names are descriptive, or Frontline's where a comment says so.
+ #ifndef GAME_SOLDIER_OBJECT_H
+ #define GAME_SOLDIER_OBJECT_H
++#include "SNDFilter.h" // PC
+ #include "AnimObject.h"
+ #ifdef GAME_ANIMATION_TYPES
+ #include "AimModifier.h"
+@@ -60,16 +61,10 @@
+     enum Partition { PartitionNone = 0, Partition1 = 1, Partition2 = 2, Partition3 = 3 };
+     struct Mutex {
+         Mutex();
+-        unsigned char storage[28];
+-    };
+-    // What the sound library needs to read the voice's samples. Names are descriptive.
+-    struct LipSyncFilter {
+-        CSoldierObject *owner;
+-        int field_4, field_8;
+-        void (*init)(void *, int, int);
+-        int (*update)(void *, int, void *, void *, int);
+-        void (*restore)(void *);
++        alignas(8) unsigned char storage[128]; // PC: was 28; EACore.h's MUTEX
+     };
++    // What the sound library needs to read the voice's samples.
++    typedef SNDFILTERDEF LipSyncFilter; // PC: the library's own type
+ 
+     CSoldierObject();
+     virtual ~CSoldierObject();
+@@ -156,7 +151,7 @@
+     void DrawMuzzleFlash(CDrawContext &, CWeapon *, bool);
+     void *GetLipSyncFilterDef();
+     static int LipSyncFilterUpdate(void *, int, void *, void *, int);
+-    static void LipSyncFilterInit(void *, int, int);
++    static void LipSyncFilterInit(SFILTER *, void *, int); // PC: the soldier is a pointer
+     static void LipSyncFilterRestore(void *);
+     void SetHeadTrackPlayer(bool);
+     void EnableSkeletalPartition(Partition);
