@@ -244,6 +244,15 @@
                  if (model == j) {
                      static const char *tarVarNames[] = {
                          "TAR::VId_0::%s::Texture", "TAR::VId_0::%s::Texture1", "TAR::VId_0::%s::Texture2"
+@@ -727,7 +715,7 @@
+             for (int j = first; j < end; ++j) {
+                 char variable[80];
+                 const char *group = models[model]->GroupName(j);
+-                sprintf(variable, "MOHMatrix::%s::MatAnim%d", group, m->index);
++                sprintf(variable, "MOHMatrix::%s::MatAnim%d", group, (int)m->index);
+                 void *data = 0;
+                 GetVariableFromSymbolLookup(data, variable, 0, model);
+                 primerTable->materialAnims->anims[i]->bindings->push_back(data);
 @@ -758,25 +746,25 @@
          slots = 0;
      }

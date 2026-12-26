@@ -1,6 +1,14 @@
 --- a/src/game/Moh3.cpp
 +++ b/src/game/Moh3.cpp
-@@ -28,7 +28,7 @@
+@@ -12,6 +12,7 @@
+ struct GameFlow;
+ extern CScreenEAGL g_screen;
+ 
++#include <pc/level.h> // PC
+ #include "profile.h"
+ #include <map>
+ #include "DwiContainers.h"
+@@ -28,7 +29,7 @@
  #include <dolphin/dvd.h>
  #include <dolphin/mtx.h>
  #include "BootCardHandle.h"
@@ -9,7 +17,7 @@
  #include "Bullet.h"
  #include "Camera.h"
  #include "PlayerObject.h"
-@@ -48,7 +48,6 @@
+@@ -48,7 +49,6 @@
  #include "LoopScreen.h"
  #include "MemoryCardPopup.h"
  #include "MohLoader.h"
@@ -17,7 +25,7 @@
  #include "MotionBlur.h"
  #include "MoviePlayer.h"
  #include "CardScanTask.h"
-@@ -91,7 +90,7 @@
+@@ -91,7 +91,7 @@
  void THREAD_restore();
  void THREAD_yieldticks(int);
  void SYNCTASK_init();
@@ -26,7 +34,7 @@
  void SYNCTASK_del(void (*)());
  void SYNCTASK_run(int);
  void PAD_init();
-@@ -107,10 +106,9 @@
+@@ -107,10 +107,9 @@
  void MEM_restore();
  int MEM_totalunused(int);
  int MEM_largestunused(int);
@@ -38,7 +46,7 @@
  int DVDSafeRead(DVDFileInfo *, void *, int, int);
  bool LevelExistsOnCurrentDisc(int, int);
  void GetLoadImageFileName(char *, int, int, int, int);
-@@ -138,8 +136,7 @@
+@@ -138,8 +137,7 @@
  extern int g_bMPEndLevel;
  
  // Alloc writes the result into the caller's handle and returns its address.
@@ -48,7 +56,7 @@
  
  // Notes that a card scan reached a file. Its answer isn't read here.
  class OnePassScanTask : public CMemoryCard::ScanTask {
-@@ -172,7 +169,10 @@
+@@ -172,7 +170,10 @@
  }
  
  MohLoaderGc *MohLoaderGc::m_pLoaderGc = 0;
@@ -60,7 +68,7 @@
  MohLoader *MohLoader::Instance() {
      return MohLoaderGc::InstanceGc();
  }
-@@ -269,7 +269,7 @@
+@@ -269,7 +270,7 @@
          GCPADStatus pad = *PAD_getdataptr(i);
          if (pad.error == 0) {
              if ((pad.buttons & 0x1600) == 0x1600) {
@@ -69,7 +77,7 @@
                  if (!got_reset[i])
                      reset_time[i] = now;
                  if (now - reset_time[i] > 500) {
-@@ -304,83 +304,18 @@
+@@ -304,83 +305,18 @@
  CScreenEAGL g_screen((EScreenWidth)640, (EFrameFormat)2, (EDepthFormat)1);
  GameFlow g_GameFlow;
  
@@ -161,7 +169,7 @@
  }
  
  void GcDisplayLoadingScreen(const char *name) {
-@@ -500,19 +435,12 @@
+@@ -500,19 +436,12 @@
                                settings->language);
      MohLoaderGc *loader = (MohLoaderGc *)MohLoader::Instance();
      strncpy(loader->loadingScreen, filename, 79);
@@ -182,7 +190,19 @@
  }
  
  void TEMP_DisplayMessage(const char *first, const char *second, const char *third, const char *fourth) {
-@@ -808,7 +736,7 @@
+@@ -692,7 +621,10 @@
+     if (loader->gameDataValid != true) {
+         OnePassScanTask scan;
+         g_pScreen->SetClear(false);
+-        if (!loader->unknown58) {
++        unsigned int pcMission, pcLevel;
++        if (pcStartLevel(&pcMission, &pcLevel)) { // PC: --level
++            g_GameSettings.SetCurrentMissionAndLevel(pcMission, pcLevel);
++        } else if (!loader->unknown58) {
+             g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
+             g_StaticScreen.intro = intro;
+         } else {
+@@ -808,7 +740,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

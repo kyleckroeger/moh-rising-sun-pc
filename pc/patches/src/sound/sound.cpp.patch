@@ -37,7 +37,15 @@
      Snd::System::Init(0x80307);
      if (!SoundHasBeenInitialized) {
          g_SoundMan.InitStreams(gSndStreamBuf, sizeof(gSndStreamBuf), 2);
-@@ -1054,25 +1055,26 @@
+@@ -964,6 +965,7 @@
+ 
+ static void music_Init(const char *file, int track) {
+     if (g_bDisableSound) return;
++    if (!g_pMpf) return; // PC: mission 5 has no music on the disc; the GameCube read whatever is at address 0
+     gMusicProjectID = PATH_addmapfile((PATHMAPVIEW *)g_pMpf);
+     if (gMusicProjectID < 0) err("PATH_addmapfile failed %d", gMusicProjectID);
+ 
+@@ -1054,25 +1056,26 @@
          PATH_fade(gMusicHandle, (int)(volume * g_musicVolume * 100.0f), time);
  }
  

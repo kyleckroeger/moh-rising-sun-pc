@@ -9,6 +9,17 @@
  static CSprite *g_pMGCrossHair;
  
  static inline void BuildPlayerView(CPlayerObject &player) {
+@@ -225,8 +225,8 @@
+         }
+     }
+ 
+-    CreateMountedWeapon((CWeapon *&)field_e8c, 0x6d940664, this);
+-    CreateMountedWeapon((CWeapon *&)field_e90, 0x92062bd1, this);
++    CreateMountedWeapon(field_e8c, 0x6d940664, this);
++    CreateMountedWeapon(field_e90, 0x92062bd1, this);
+     CreateMountedWeapon(turretWeapon, 0xa556e521, this);
+     LevelFileContentsStruct_ *settings = TLT_FindNextResourceByType((TLTResourceID)25, 0);
+     mmgMuzzleScale.Set(settings->data[33]->scalar, settings->data[34]->scalar,
 @@ -426,24 +426,25 @@
  };
  
@@ -70,6 +81,18 @@
  };
  
  int CPlayerObject::CycleWeapon(int direction, int crc) {
+@@ -2658,9 +2659,9 @@
+             pathBits.bit10 = 0;
+             mmgTurnScale = 1.0f;
+             if (trigger->GetChildType() == (int)0xf6798fe8)
+-                mountedWeapon = (CWeapon *)field_e90;
++                mountedWeapon = field_e90;
+             else
+-                mountedWeapon = (CWeapon *)field_e8c;
++                mountedWeapon = field_e8c;
+         }
+ 
+         mmgSavedProperties = mountedWeapon->properties;
 @@ -2728,11 +2729,11 @@
              mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
              ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);

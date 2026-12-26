@@ -10,6 +10,7 @@
 #include "options.hpp"
 #include "original_data.hpp"
 #include "restart.hpp"
+#include "start_level.hpp"
 
 #include <aurora/aurora.h>
 #include <aurora/dvd.h>
@@ -112,6 +113,11 @@ int main(int argc, char** argv) {
 
   if (!pc::setScriptedPresses(g_options.presses)) {
     std::fprintf(stderr, "--press: not a FRAME:BUTTON,... list: %s\n", g_options.presses.c_str());
+    return 2;
+  }
+
+  if (!g_options.level.empty() && !pc::setStartLevel(g_options.level)) {
+    std::fprintf(stderr, "--level: not a MISSION_LEVEL: %s\n", g_options.level.c_str());
     return 2;
   }
 

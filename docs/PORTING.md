@@ -49,6 +49,8 @@ The GameCube is big-endian, Windows little-endian.
 - The GameCube passes floats in registers of their own, so a caller and a function could disagree about where a float
   stands among the arguments. `tools/proto_check.py` compares every call and declaration with the definition (20 seconds);
   run it after changing a declaration.
+- `printf` and its like take `pc::BE<T>`, `pc::ScriptPtr` and the other port types as raw bytes, without converting them:
+  cast to the value's type, `(int)record->index`. `tools/vararg_check.py` finds the ones that don't (20 seconds).
 - A file read may already have finished when the code that asked for it registers its callback, which then runs at once.
   Set everything the callback uses first (`iFILE_addbigreadcallback` in `src/ea/filesys.cpp`).
 - `THREAD_yieldticks` waits at least half a millisecond: the game's loops ask for as little as one tick.

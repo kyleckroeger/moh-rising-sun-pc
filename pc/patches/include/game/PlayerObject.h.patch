@@ -113,15 +113,19 @@
      Flags flags;
      float field_d50;         // +0xd50
      float spawnProtectTime;  // +0xd54; Respawn sets it. While positive it blocks damage in coop and multiplayer and the HUD flashes the health meter. Name inferred.
-@@ -381,7 +386,7 @@
+@@ -381,9 +386,9 @@
      CHierObject *mmgHierarchy; // +0xe7c
      CStaticObject *mmgBase; // +0xe80; set by BIFunc_AttachHierBaseToMMG.
      CStaticObject *mountedGun; // +0xe84; SetZoom reads the zoom limit in its aim value.
 -    int field_e88;           // +0xe88
+-    int field_e8c;           // +0xe8c
+-    int field_e90;           // +0xe90
 +    CStaticObject *field_e88; // +0xe88; PC: a pointer, not an int
-     int field_e8c;           // +0xe8c
-     int field_e90;           // +0xe90
++    CWeapon *field_e8c; /* PC */         // +0xe8c
++    CWeapon *field_e90; /* PC */         // +0xe90
      CWeapon *turretWeapon;   // +0xe94; SetDetonationTimeForPlayerTurret writes through it.
+     CWeapon *mountedWeapon;  // +0xe98; used while pathBits bit 15 is set.
+     unsigned char unknown_e9c[0xea0 - 0xe9c];
 @@ -425,8 +430,9 @@
      union {
          int viewWord;        // +0x10d8; compared with the draw binding's owner by CPlayerWeaponObject::Draw.

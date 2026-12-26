@@ -47,7 +47,7 @@ target_include_directories(moh_game PRIVATE ${DECOMP_GAME_INCLUDES})
 # The host's main() calls it.
 set_source_files_properties("${PC_GAME_DIR}/src/game/Moh3.cpp" PROPERTIES COMPILE_DEFINITIONS main=pcGameMain)
 
-add_executable(moh_rising_sun main.cpp options.cpp restart.cpp frame_dump.cpp keyboard.cpp crash.cpp audio_output.cpp
+add_executable(moh_rising_sun main.cpp options.cpp restart.cpp frame_dump.cpp keyboard.cpp start_level.cpp crash.cpp audio_output.cpp
   game_memory.cpp game_constructors.cpp original_data.cpp moh_rising_sun.rc)
 set_source_files_properties(moh_rising_sun.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/moh_rising_sun.manifest")

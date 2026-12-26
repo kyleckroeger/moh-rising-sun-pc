@@ -111,6 +111,15 @@
                  if (model) {
                      EAGL::Model::TARList list = model->GetTARList(shape->name);
                      for (int i = 0; i < TextureCount(list); ++i)
+@@ -237,7 +227,7 @@
+             char buffer[512];
+             char *name = buffer;
+             sprintf(name, "MOHMatrix::%s::MatAnim%d", MeshModel(mesh, part)->GroupName(material->group),
+-                    material->index);
++                    (int)material->index); // PC
+             void *matrix = 0;
+             FindMatrix(MeshModel(mesh, part), name, matrix);
+             (mesh->materialAnims->anims[i])->bindings->push_back(matrix);
 @@ -284,7 +274,7 @@
              bool found;
              EAGL::DynamicLoader::GetRegisteredVar(symbol, found);

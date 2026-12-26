@@ -64,6 +64,7 @@ template <class T>
 class ScriptPtr {
 public:
   ScriptPtr() = default;
+  PC_NO_VARARGS(ScriptPtr)
   ScriptPtr(T* pointer) : m_slot(scriptSlot(pointer)) {}
   ScriptPtr& operator=(T* pointer) {
     m_slot = scriptSlot(pointer);

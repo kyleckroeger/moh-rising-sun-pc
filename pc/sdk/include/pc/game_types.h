@@ -17,6 +17,14 @@
 extern "C" __UINTPTR_TYPE__ OSBaseAddress;  // Aurora, dolphin/os.h
 extern "C" unsigned int pcGameMemorySize;   // MEM1's size (pc/sdk/os/game_types.cpp)
 
+/* The port's 32-bit and big-endian types go to printf's like as their raw bytes, unconverted. tools/vararg_check.py
+ * defines PC_CHECK_VARARGS, which makes that an error; it changes how they are passed, so no build has it. */
+#ifdef PC_CHECK_VARARGS
+#define PC_NO_VARARGS(Type) Type(const Type& other) { *this = other; } Type& operator=(const Type&) = default;
+#else
+#define PC_NO_VARARGS(Type)
+#endif
+
 namespace pc {
 
 typedef unsigned int Addr32;
@@ -92,6 +100,7 @@ class BE {
 
 public:
   BE() = default;
+  PC_NO_VARARGS(BE)
   BE(T value) { set(value); }
   BE& operator=(T value) {
     set(value);
@@ -128,6 +137,7 @@ template <class T, class Word = Addr32>
 class Ptr32 {
 public:
   Ptr32() = default;
+  PC_NO_VARARGS(Ptr32)
   Ptr32(T* pointer) : m_address(toAddr32(pointer)) {}
   Ptr32& operator=(T* pointer) {
     m_address = toAddr32(pointer);
