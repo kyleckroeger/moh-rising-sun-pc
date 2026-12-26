@@ -44,6 +44,26 @@ The GameCube is big-endian, Windows little-endian.
 - A struct may hold these types only if it really mirrors file bytes. If the same type is also built in memory, that
   still works: the types convert on access. If you can't tell whether a struct is file data, leave it and note it.
 
+## Arguments and callbacks
+
+- The GameCube passes floats in registers of their own, so a caller and a function could disagree about where a float
+  stands among the arguments. `tools/proto_check.py` compares every call and declaration with the definition (20 seconds);
+  run it after changing a declaration.
+- A file read may already have finished when the code that asked for it registers its callback, which then runs at once.
+  Set everything the callback uses first (`iFILE_addbigreadcallback` in `src/ea/filesys.cpp`).
+- `THREAD_yieldticks` waits at least half a millisecond: the game's loops ask for as little as one tick.
+
+## Start-up and the C++ library
+
+- The program's `main` starts Aurora and the SDK and opens the disc, then reads the original's data tables from the disc's
+  program (`pc::loadOriginalData`), runs the game's static constructors in the original's order
+  (`pc::runGameConstructors`) and calls the game's `main`. So a constructor may use the SDK, the heap and the disc.
+- `tools/game_object.py` compiles each game file and moves its constructors, `.data` and `.bss` to sections of the
+  port's own.
+- The game's C++ library templates are in a namespace of their own (`pc/game_libcxx`), and its `operator new` and
+  `delete` have names of their own (`pc/game_prelude.h`): memory from the game's heap must never reach the program's.
+  Taking `operator delete`'s address loses the name, so use a lambda; the build refuses the other form.
+
 ## The rest
 
 - Containers are the host library's (`_STL` is `std`); don't rely on their node layout or on sizes of 12 bytes.
@@ -52,3 +72,4 @@ The GameCube is big-endian, Windows little-endian.
 - Inline assembly and paired singles become C++ that computes the same values, in the same order.
 - Where Aurora's or `pc/sdk`'s headers lack an SDK function, declare it once in a `pc/sdk` header, not in a patch.
 - `va_list` tricks of the old compiler (`__va_list_tag`) become `<stdarg.h>`.
+- A position matrix can be `GX_IDENTITY`; `pcGXSetCurrentMtx` keeps `GX_PNMTX9` for it, so don't load that one.

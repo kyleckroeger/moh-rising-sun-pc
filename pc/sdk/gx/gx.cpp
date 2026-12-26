@@ -2,6 +2,7 @@
 
 #include <dolphin/gx/GXFifo.h>
 #include <dolphin/gx/GXPixel.h>
+#include <dolphin/gx/GXTransform.h>
 #include <dolphin/mtx.h>
 #include <pc/gx.h>
 
@@ -24,6 +25,18 @@ void pcGXCopyDisp(void* dest, GXBool clear) {
     hook();
   }
   GXCopyDisp(dest, clear);
+}
+
+// The GameCube's position and texture matrices share one memory, so a position matrix can be GX_IDENTITY, the last
+// texture matrix, which the SDK sets up at the start. Aurora's shaders have no place for it among the matrices, and
+// would use whichever texture matrix is last. The game loads its own position matrices only into GX_PNMTX0.
+void pcGXSetCurrentMtx(u32 id) {
+  if (id == GX_IDENTITY) {
+    static const Mtx identity = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+    GXLoadPosMtxImm(identity, GX_PNMTX9);
+    id = GX_PNMTX9;
+  }
+  GXSetCurrentMtx(id);
 }
 
 // Aurora has only the C version of this one.
