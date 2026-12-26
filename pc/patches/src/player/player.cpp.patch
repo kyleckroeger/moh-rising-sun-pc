@@ -371,7 +371,17 @@
  };
  
  int CPlayerObject::CycleWeapon(int direction, int crc) {
-@@ -2603,6 +2776,8 @@
+@@ -2569,7 +2742,8 @@
+         recoilPitch += pitchKick;
+         recoilYaw += yawKick;
+     }
+-    GetCurrentWeapon()->Shoot((EWeaponShootType)0, value, -1.0f);
++    if (GetCurrentWeapon()) // PC: may be none
++        GetCurrentWeapon()->Shoot((EWeaponShootType)0, value, -1.0f);
+ }
+ 
+ void CPlayerObject::SetZoom(float zoom) {
+@@ -2603,6 +2777,8 @@
  }
  
  void CPlayerObject::SetUsingMountedMachineGun(bool use, CStaticObject *gun) {
@@ -380,7 +390,7 @@
      if (use && !pathBits.meleeImmune && !pathBits.bit11) {
          mountedGun = gun;
          pathBits.bit12 = ((ISceneNode *)gun)->AsHierObject() != 0;
-@@ -2658,9 +2833,9 @@
+@@ -2658,9 +2834,9 @@
              pathBits.bit10 = 0;
              mmgTurnScale = 1.0f;
              if (trigger->GetChildType() == (int)0xf6798fe8)
@@ -392,7 +402,7 @@
          }
  
          mmgSavedProperties = mountedWeapon->properties;
-@@ -2728,11 +2903,11 @@
+@@ -2728,11 +2904,11 @@
              mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
              ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);
          }
