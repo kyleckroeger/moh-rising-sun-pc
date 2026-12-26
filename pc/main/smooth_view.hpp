@@ -28,6 +28,8 @@ void initViewLog(const std::string& path);
 
 // Game thread, just before the frame is handed to Aurora: attaches what this update reported to the frame.
 void attachFrameView();
+// The in-place restart (inplace_restart.hpp): frames of the program before are no longer drawn again.
+void rebootSmoothView();
 
 // What a frame carries, for blending its objects: false if it has nothing.
 // Whether the port presents frames itself (then Aurora's own vsync stays off).

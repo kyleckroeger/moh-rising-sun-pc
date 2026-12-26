@@ -2,9 +2,10 @@
 //
 // On the GameCube the game ends a level by saving the shell's state in a block
 // at 0x80003100, loading the next ELF from the disc over itself and jumping to
-// it: the program starts from nothing and finds the block. Here the block is
-// kept in a file and the process starts itself again, which gives the same
-// clean start.
+// it: the program starts from nothing and finds the block. Here the program
+// starts again in the same process (inplace_restart.hpp) with the block where
+// it is. With --restart-mode process, or where that can't be done, the block is
+// kept in a file and the process starts itself again.
 #pragma once
 
 #include "options.hpp"

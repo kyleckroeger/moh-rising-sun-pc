@@ -98,6 +98,16 @@ namespace pc {
 
 unsigned cheatFlags() { return g_flags; }
 
+void rebootCheats() {
+  g_turnedOff = 0;
+  g_requests = 0;
+  g_levelWanted = 0;
+  g_confirm = false;
+  g_status.clear();
+}
+
+void requestLevel(int number) { g_levelWanted = number; }
+
 void restoreCheatFlags(unsigned flags) {
   g_flags = flags;
   if (flags != 0) {

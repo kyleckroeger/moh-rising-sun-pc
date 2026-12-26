@@ -713,6 +713,8 @@ Stats takeStats() {
   return s;
 }
 
+void reboot() { s_started = false; }
+
 long long lastUnderrun() { return s_lastUnderrun; }
 
 double lastMarginMs() { return s_lastMargin / 1e6; }

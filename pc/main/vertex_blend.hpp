@@ -14,6 +14,8 @@ struct VertexBlendCounts {
 };
 
 void initVertexBlend();
+// The in-place restart (inplace_restart.hpp).
+void rebootVertexBlend();
 
 // Render worker, from the block hook after planObjectBlend: how to move the frame's particles from the places the game
 // gave them (AuroraSetVertexFrom). cut: the object plan's BlendCut; nothing is moved then.

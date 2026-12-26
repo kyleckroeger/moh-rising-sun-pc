@@ -77,6 +77,10 @@ Without either, the game asks once and remembers the image in settings.ini.
   --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
   --save-after N     for tests: after N updates in a level, put the player beside its first save point
   --win-after N      for tests: win each level after N updates, as its script would
+  --restart-every N:LEVEL,...  for tests: every N frames, start the next of these levels (1 to 5 and 11, over and
+                     over) as the settings' level select does
+  --restart-mode M   how a level's end starts the game's program again: inplace (the default) in this process, or
+                     process in a new one
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
                      them from one frame through another: FROM-TO:BUTTON
                      (start a b x y z l r up down left right; forward back strafeleft straferight on the main
@@ -160,6 +164,22 @@ Options parseOptions(int argc, char** argv) {
       o.saveAfter = number();
     } else if (arg == "--win-after") {
       o.winAfter = number();
+    } else if (arg == "--restart-mode") {
+      const std::string mode = value();
+      if (mode != "inplace" && mode != "process") {
+        fail("--restart-mode is inplace or process, not %s", mode.c_str());
+      }
+      o.restartInPlace = mode == "inplace";
+    } else if (arg == "--restart-every") {
+      const char* text = value();
+      char* end = nullptr;
+      o.restartEvery = static_cast<int>(std::strtol(text, &end, 10));
+      while (*end == ':' || *end == ',') {
+        o.restartLevels.push_back(static_cast<int>(std::strtol(end + 1, &end, 10)));
+      }
+      if (o.restartEvery <= 0 || *end != '\0' || o.restartLevels.empty()) {
+        fail("--restart-every is N:LEVEL[,LEVEL...], not %s", text);
+      }
     } else if (arg == "--press") {
       o.presses = value();
     } else if (arg == "--restart-state") {  // internal: restart.cpp passes it

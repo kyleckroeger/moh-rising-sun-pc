@@ -23,6 +23,8 @@ void setAspect(bool fill) {
 
 void setHudEdges(bool edges) { g_hudEdges = edges; }
 
+void rebootWidescreen() { pcWideAnchor(PC_WIDE_CENTER); }
+
 }  // namespace pc
 
 extern "C" {

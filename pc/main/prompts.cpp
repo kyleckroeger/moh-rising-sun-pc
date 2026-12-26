@@ -368,6 +368,16 @@ void initPrompts(bool watch) {
 
 void setPromptStyle(const std::string& style) { g_style = style == "keyboard" ? 1 : style == "gamecube" ? 2 : 0; }
 
+// The pictures are made again: Aurora's numbers for textures start again too, so the old ones would show other pictures.
+void rebootPrompts() {
+  g_textures.fill(nullptr);
+  g_madeTextures.clear();
+  g_version = 0;
+  g_texts.clear();
+  g_buttonsMeant = false;
+  g_replacing = nullptr;
+}
+
 bool keyboardPrompts() {
   const int style = g_style.load();
   return style == 1 || (style == 0 && !g_controllerUsed.load());

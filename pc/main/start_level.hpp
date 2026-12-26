@@ -17,4 +17,7 @@ void setWarp(int updates);
 // --save-after: put the player beside the level's first save point after this many updates.
 void setSaveAfter(int updates);
 
+// The in-place restart (inplace_restart.hpp).
+void rebootStartLevel();
+
 }  // namespace pc

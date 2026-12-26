@@ -361,6 +361,11 @@ void initAudio(bool play, const std::string& dumpPath, const AudioSettings& sett
   }
 }
 
+void rebootAudio() {
+  wasapi::reboot();
+  started = false;
+}
+
 void setMasterVolume(int volume) {
   const float level = static_cast<float>(std::clamp(volume, 0, 100)) / 100.0f;
   if (wasapiOpen) {

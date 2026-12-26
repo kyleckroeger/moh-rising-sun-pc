@@ -40,6 +40,11 @@ void initVertexBlend() {
   pcVertexFromOn = TRUE;
 }
 
+void rebootVertexBlend() {
+  g_fromQuads.clear();
+  g_particleStep = 0.0f;
+}
+
 const VertexBlendCounts& lastVertexBlendCounts() { return g_counts; }
 
 bool vertexBlendPending(unsigned frame) { return g_on && frame == g_planFrame && !g_lerps.empty(); }

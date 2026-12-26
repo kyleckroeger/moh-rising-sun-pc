@@ -29,6 +29,8 @@ void pc::setWarp(int updates) {
 
 void pc::setSaveAfter(int updates) { g_saveAfter = updates; }
 
+void pc::rebootStartLevel() { g_updates = g_warpUpdates = 0; }
+
 extern "C" int pcSavePointNow(void) {
   constexpr int kWait = 150;
   if (g_saveAfter <= -kWait || g_saveAfter == 0) {

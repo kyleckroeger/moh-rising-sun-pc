@@ -185,6 +185,12 @@ void initDrawTags(const std::string& log) {
   aurora_set_block_hook(blockHook);
 }
 
+void rebootDrawTags() {
+  g_node = nullptr;
+  g_draws.nextFrame();
+  g_tag = 0;
+}
+
 }  // namespace pc
 
 extern "C" void pcDrawBeginImpl(void) {

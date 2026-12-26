@@ -23,6 +23,7 @@
 #include "original_data.hpp"
 #include "present_filter.hpp"
 #include "prompts.hpp"
+#include "inplace_restart.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
 #include "settings_overlay.hpp"
@@ -320,6 +321,10 @@ void onFrame(void*, BOOL black) {
     }
     *static_cast<volatile int*>(nullptr) = 1;
   }
+  if (g_options.restartEvery != 0 && g_frames % g_options.restartEvery == 0) {
+    const size_t turn = static_cast<size_t>(g_frames / g_options.restartEvery - 1);
+    pc::requestLevel(g_options.restartLevels[turn % g_options.restartLevels.size()]);
+  }
   pc::overlayFrame(g_frames);
   pc::endMouseFrame();
   pc::endWidePassFrame(g_frames);
@@ -340,6 +345,35 @@ void onFrame(void*, BOOL black) {
 }
 
 void onDisplayCopy() { pc::dumpFrame(g_frames); }
+
+// The in-place restart (inplace_restart.hpp). First, before anything is put back, the render worker stops redrawing the
+// program's last frame, whose textures Aurora is about to drop. Then the port's state that follows the game. The frame
+// Aurora began for the game stays begun: the program's first frame goes on in it.
+void rebootHost() {
+  g_black = true;  // as VI's (pcVIReboot)
+  pcDVDSetReadFailedHook(discReadFailed);
+  pc::rebootDisc();
+  pc::rebootAudio();
+  pc::rebootWidePass();
+  pc::rebootDrawTags();
+  pc::rebootVertexBlend();
+  pc::rebootMenuMouse();
+  pc::rebootPrompts();
+  pc::rebootCheats();
+  pc::rebootStartLevel();
+  pc::rebootWidescreen();
+}
+
+// The controller's reset (Start, X and B held): the game starts from its beginning.
+void resetGame() {
+  std::memset(pcRestartBlock(), 0, PC_RESTART_BLOCK_SIZE);
+  pcRestartGame();
+}
+
+int gameProgram() {
+  pc::runGameConstructors();
+  return pcGameMain();
+}
 
 // The first start's question (first_start.hpp), before the game: frames with only it.
 void runFirstStart() {
@@ -495,7 +529,7 @@ int main(int argc, char** argv) {
     pc::initFocusPause(g_window);
   }
   pc::initWidePass(g_options.widePass);
-  pc::initWideStats(g_options.wideStats, g_options.dumpMemory);
+  pc::initWideStats(g_options.wideStats, g_options.dumpMemory, !g_options.restartState.empty());
   model.setApplier(applySetting);
   applySettings();
   aurora_allow_tearing(g_options.vsync == 0);
@@ -545,6 +579,8 @@ int main(int argc, char** argv) {
   if (g_options.restartState.empty() && pc::firstStartWanted(!interactive)) {
     runFirstStart();
   }
-  pc::runGameConstructors();
-  quit(pcGameMain());
+  pcOSSetResetHook(resetGame);
+  pc::setRestartInPlace(g_options.restartInPlace);
+  pc::setRebootHost(pc::rebootSmoothView, rebootHost);
+  quit(pc::runGame(gameProgram));
 }

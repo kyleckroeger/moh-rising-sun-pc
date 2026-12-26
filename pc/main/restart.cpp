@@ -2,6 +2,7 @@
 
 #include "cheats.hpp"
 #include "console.hpp"
+#include "inplace_restart.hpp"
 
 #include "window_state.hpp"
 
@@ -144,6 +145,11 @@ extern "C" {
 void* pcRestartBlock(void) { return g_block; }
 
 void pcRestartGame(void) {
+  const bool inPlace = pc::canRestartInPlace();
+  std::fprintf(stderr, "the game's program starts again (%s)\n", inPlace ? "in place" : "a new process");
+  if (inPlace) {
+    pc::restartProgramInPlace();  // the block stays where it is, and the cheats too
+  }
   pc::saveWindowSettings();
   std::FILE* f = std::fopen(g_statePath.c_str(), "wb");
   Trailer trailer{};

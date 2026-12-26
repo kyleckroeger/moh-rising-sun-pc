@@ -18,11 +18,13 @@
 namespace {
 std::string g_paths[2];
 bool g_showMessages = true;
+int g_number = -1;  // the disc open; the ID in game memory goes back to disc 1's in a restart
 
 enum class Opened { Yes, NotAnImage, WrongDisc };
 
 // Opens an image that must be the game's disc 1 (number 0) or 2 (number 1). The one that was open is closed in any case.
 Opened open(const std::string& path, int number) {
+  g_number = -1;
   if (path.empty() || !aurora_dvd_open(path.c_str())) {
     return Opened::NotAnImage;
   }
@@ -33,6 +35,7 @@ Opened open(const std::string& path, int number) {
                  id->diskNumber + 1, number + 1);
     return Opened::WrongDisc;
   }
+  g_number = number;
   return Opened::Yes;
 }
 
@@ -89,6 +92,14 @@ void pc::openFirstDisc(const Options& options) {
     std::fprintf(stderr, opened == Opened::NotAnImage ? "not a disc image Aurora can read: %s\n"
                                                       : "%s: the game needs disc 1 of Medal of Honor: Rising Sun (USA)\n",
                  g_paths[0].c_str());
+    std::fflush(nullptr);
+    std::_Exit(2);
+  }
+}
+
+void pc::rebootDisc() {
+  if (g_number != 0 && open(g_paths[0], 0) != Opened::Yes) {
+    std::fprintf(stderr, "can't open disc 1 again: %s\n", g_paths[0].c_str());
     std::fflush(nullptr);
     std::_Exit(2);
   }

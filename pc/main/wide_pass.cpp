@@ -149,15 +149,25 @@ void initWidePass(bool enabled) {
 
 void setWidePass(bool enabled) { g_enabled = enabled; }
 
+// The restart comes between frames, never inside a pass (Moh3.cpp). Game memory was put back wholesale, so the shadow
+// is no longer what it was at any pass's start.
+void rebootWidePass() {
+  g_shadowFull = false;
+  g_gdata.clear();
+  g_gbss.clear();
+  g_pages.clear();
+  g_underWay.clear();
+}
+
 const WidePassStats& widePassStats() { return g_stats; }
 
-void initWideStats(const std::string& path, int dumpMemory) {
+void initWideStats(const std::string& path, int dumpMemory, bool append) {
   g_dumpPath = path + ".mem";
   g_dumpMemory = dumpMemory;
   if (path.empty()) {
     return;
   }
-  g_statsFile = std::fopen(path.c_str(), "w");
+  g_statsFile = std::fopen(path.c_str(), append ? "a" : "w");
   if (g_statsFile == nullptr) {
     std::fprintf(stderr, "--wide-stats: can't write %s\n", path.c_str());
     return;

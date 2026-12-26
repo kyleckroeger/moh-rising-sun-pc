@@ -12,6 +12,10 @@ namespace pc {
 unsigned cheatFlags();
 // The switches carried over from the process before (restart.cpp), at start-up.
 void restoreCheatFlags(unsigned flags);
+// The in-place restart (inplace_restart.hpp).
+void rebootCheats();
+// For tests: the level select starts this level.
+void requestLevel(int number);
 
 // The page, inside its tab (ImGui, game thread).
 void drawCheatsPage();

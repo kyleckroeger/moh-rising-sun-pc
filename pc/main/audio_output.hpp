@@ -30,4 +30,7 @@ void initAudio(bool play, const std::string& dumpPath, const AudioSettings& sett
 // The master volume, 0 to 100, from now on.
 void setMasterVolume(int volume);
 
+// The in-place restart (inplace_restart.hpp): the silence while the game starts again isn't the PC falling behind.
+void rebootAudio();
+
 }  // namespace pc

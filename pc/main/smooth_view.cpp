@@ -37,6 +37,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <mutex>
 
 namespace pc {
 namespace {
@@ -208,6 +209,8 @@ void eyeFix(float fix[4][4], const View& view, const Mat3& shown, const Vec3& ey
 std::atomic<int64_t> g_intervalNs = 0;  // setPresentRate writes
 int64_t g_lastPresentNs = 0;
 u32 g_onHand = 0;  // the frame last presented
+std::mutex g_replayLock;
+u32 g_rebootedAt = 0;  // under the lock: frames up to this one are of the program before, whose textures are gone
 float g_lastFix[4][4]{};
 double g_lastPhase = -1.0;
 
@@ -288,7 +291,11 @@ bool replay(const void* user, float fix[4][4], uint32_t* waitMicros) {
   std::memcpy(&frame, user, sizeof(frame));
   const int64_t t = now();
   *waitMicros = 1000;
+  std::lock_guard lock{g_replayLock};
   const bool newFrame = frame.frame != g_onHand;
+  if (!newFrame && frame.frame <= g_rebootedAt) {
+    return false;
+  }
   printLatency(t);
   if (!newFrame) {
     if (!frame.hasView) {
@@ -462,6 +469,18 @@ void initSmoothView(const SmoothOptions& options) {
   aurora_enable_vsync(false);
   aurora_set_replay_presents(true);
   aurora_set_replay_hook(replay);
+}
+
+void rebootSmoothView() {
+  {
+    std::lock_guard lock{g_replayLock};
+    g_rebootedAt = g_frameCount;
+  }
+  g_pending = {};
+  g_last = {};
+  g_camera = g_lastCamera = 0;
+  g_updated = g_cut = false;
+  g_mouseYaw = g_mousePitch = 0.0f;
 }
 
 bool presentPaced() { return g_paced; }

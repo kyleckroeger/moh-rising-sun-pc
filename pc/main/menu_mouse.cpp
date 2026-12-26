@@ -354,6 +354,23 @@ int tabAt(float x, float y) {
 
 }  // namespace
 
+void rebootMenuMouse() {
+  for (auto& group : g_groups) {
+    group = {};
+  }
+  g_drawnBy.clear();
+  g_drawing.clear();
+  g_drawn.clear();
+  g_drawingEngine = g_engine = nullptr;
+  g_packages.clear();
+  g_on = nullptr;
+  g_typed.clear();
+  g_typeAccept = false;
+  g_typeWait = 0;
+  g_clicked = g_clickedNow = false;
+  g_sinceButtons = 1000;
+}
+
 void initMenuMouse(SDL_Window* window) {
   g_window = window;
   if (window != nullptr) {

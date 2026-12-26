@@ -46,6 +46,8 @@ struct Stats {
 };
 Stats takeStats();
 
+// The in-place restart (inplace_restart.hpp): silence until AX writes again isn't an underrun.
+void reboot();
 // The last underrun's time, steady_clock ticks; 0 if none yet.
 long long lastUnderrun();
 

@@ -190,8 +190,19 @@ Debug info is in `moh_rising_sun.debug`; `pc/main/version.h` has the version.
 ## Cheats and the level select
 
 The settings' Cheats page (`cheats.cpp`, `pc/cheats.h`) only records what was picked. `PCSetCheats` and `PCApplyCheats` in
-`Moh3.cpp` act on it between updates and before a level loads; the switches go through a restart in `restart.bin`, after
-the game's block. The level select leaves the level as the pause screen does and starts the next as the mission map does.
+`Moh3.cpp` act on it between updates and before a level loads; the switches stay on through a restart. The level select leaves the level as the pause screen does and starts the next as the mission map does.
+
+## Starting the game again
+
+At a level's end the original loads its program from the disc over itself, keeping one block of memory. Here the program
+starts again in the same process (`inplace_restart.cpp`, as in the Frontline port): it runs on a fiber, which is dropped;
+game memory and the game's globals are put back from a copy taken before its static constructors ran; the SDK
+(`pc/reboot.h`) and Aurora are reset; and `rebootHost` in `main.cpp` resets what the port keeps about the game. **A module
+that keeps a pointer into game memory, a GX texture or a count of the game's updates needs a reset there.**
+
+- `--restart-mode process` starts a new process instead, as the port did at first. It is also the fallback.
+- To check it: `--restart-every N:LEVEL,...` changes level over and over. After a restart `--wide-stats` must give the
+  same checksums as with `--restart-mode process`, and the log's `restart in place` lines must show memory staying flat.
 
 ## Shaders, start-up checks and releases
 

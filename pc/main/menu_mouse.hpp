@@ -9,6 +9,8 @@ namespace pc {
 
 // Follows the pointer over the window; null: only a scripted one.
 void initMenuMouse(SDL_Window* window);
+// The in-place restart (inplace_restart.hpp).
+void rebootMenuMouse();
 
 // A scripted pointer (--press FRAME:point=X/Y), in the game's 640x448.
 void pointMenuMouse(float x, float y);

@@ -12,6 +12,8 @@ void initWidePass(bool enabled);
 void setWideMargin(float margin);
 // The same, from the settings overlay.
 void setWidePass(bool enabled);
+// The in-place restart (inplace_restart.hpp).
+void rebootWidePass();
 // What the pass did this frame (--wide-stats).
 struct WidePassStats {
   int passes = 0;
@@ -28,7 +30,7 @@ const WidePassStats& widePassStats();
 
 // --wide-stats FILE: per game frame, what the wide pass cost.
 // dumpMemory: also write game memory to FILE.mem at that frame.
-void initWideStats(const std::string& path, int dumpMemory);
+void initWideStats(const std::string& path, int dumpMemory, bool append);  // append: after a restart in a new process
 void endWidePassFrame(int frame);
 
 }  // namespace pc
