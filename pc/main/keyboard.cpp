@@ -1,7 +1,8 @@
 #include "keyboard.hpp"
 
-#include <SDL3/SDL_keyboard.h>
-#include <SDL3/SDL_scancode.h>
+#include "bindings.hpp"
+#include "mouse.hpp"
+
 #include <dolphin/pad.h>
 
 #include <algorithm>
@@ -10,20 +11,6 @@
 
 namespace pc {
 namespace {
-
-struct Key {
-  SDL_Scancode code;
-  u16 button;
-};
-
-constexpr Key kButtons[] = {
-    {SDL_SCANCODE_RETURN, PAD_BUTTON_START}, {SDL_SCANCODE_SPACE, PAD_BUTTON_A},
-    {SDL_SCANCODE_BACKSPACE, PAD_BUTTON_B},  {SDL_SCANCODE_X, PAD_BUTTON_X},
-    {SDL_SCANCODE_C, PAD_BUTTON_Y},          {SDL_SCANCODE_Z, PAD_TRIGGER_Z},
-    {SDL_SCANCODE_Q, PAD_TRIGGER_L},         {SDL_SCANCODE_E, PAD_TRIGGER_R},
-    {SDL_SCANCODE_1, PAD_BUTTON_UP},         {SDL_SCANCODE_2, PAD_BUTTON_DOWN},
-    {SDL_SCANCODE_3, PAD_BUTTON_LEFT},       {SDL_SCANCODE_4, PAD_BUTTON_RIGHT},
-};
 
 // The game scales sticks by 1.76 into a signed byte, so more than 72 wraps.
 constexpr s8 kStick = 72;
@@ -53,6 +40,30 @@ constexpr Name kNames[] = {
 constexpr int kPressFrames = 6;
 
 std::vector<Press> g_presses;
+bool g_scripted = false;
+
+// Scripted mouse motion, in counts, all of it at its frame.
+struct MouseMove {
+  int frame;
+  double x, y;
+};
+std::vector<MouseMove> g_mouseMoves;
+int g_mouseDone = -1;  // moves up to this frame have been made
+
+// "mousex=N" or "mousey=N", N a signed number of counts.
+bool parseMouseMove(const std::string& what, int frame) {
+  const bool x = what.rfind("mousex=", 0) == 0;
+  if (!x && what.rfind("mousey=", 0) != 0) {
+    return false;
+  }
+  char* end = nullptr;
+  const double counts = std::strtod(what.c_str() + 7, &end);
+  if (end == what.c_str() + 7 || *end != '\0') {
+    return false;
+  }
+  g_mouseMoves.push_back({frame, x ? counts : 0.0, x ? 0.0 : counts});
+  return true;
+}
 
 }  // namespace
 
@@ -77,6 +88,17 @@ bool setScriptedPresses(const std::string& list) {
     if (*rest != ':' || frames <= 0) {
       return false;
     }
+    g_scripted = true;
+    const std::string what = rest + 1;
+    if (parseMouseMove(what, static_cast<int>(frame))) {
+      continue;
+    }
+    if (what.rfind("key=", 0) == 0) {
+      if (!addScriptedKey(static_cast<int>(frame), frames, what.substr(4))) {
+        return false;
+      }
+      continue;
+    }
     const Name* found = nullptr;
     for (const Name& name : kNames) {
       if (name.name == std::string(rest + 1)) {
@@ -92,8 +114,17 @@ bool setScriptedPresses(const std::string& list) {
   return true;
 }
 
+bool scriptedInput() { return g_scripted; }
+
 void updateKeyboardPad(int frame) {
-  if (!g_presses.empty()) {
+  setBindingsFrame(frame);
+  for (const MouseMove& move : g_mouseMoves) {
+    if (move.frame > g_mouseDone && move.frame <= frame) {
+      addScriptedMouseMotion(move.x, move.y);
+    }
+  }
+  g_mouseDone = std::max(g_mouseDone, frame);
+  if (g_scripted) {
     PADStatus pad{};
     for (const Press& press : g_presses) {
       if (frame >= press.frame && frame < press.frame + press.frames) {
@@ -114,25 +145,9 @@ void updateKeyboardPad(int frame) {
     PADClearVirtualStatus(0);
     return;
   }
-  const bool* down = SDL_GetKeyboardState(nullptr);
-  if (down == nullptr) {
-    return;
-  }
-  const auto axis = [&](SDL_Scancode negative, SDL_Scancode positive) -> s8 {
-    return static_cast<s8>((down[positive] ? kStick : 0) - (down[negative] ? kStick : 0));
-  };
+  // No controller: an idle one stands in, so the game finds one in port 1. The keyboard and mouse drive the game's
+  // actions through their bindings (bindings.cpp).
   PADStatus pad{};
-  for (const Key& key : kButtons) {
-    if (down[key.code]) {
-      pad.button |= key.button;
-    }
-  }
-  pad.stickX = axis(SDL_SCANCODE_A, SDL_SCANCODE_D);
-  pad.stickY = axis(SDL_SCANCODE_S, SDL_SCANCODE_W);
-  pad.substickX = axis(SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT);
-  pad.substickY = axis(SDL_SCANCODE_DOWN, SDL_SCANCODE_UP);
-  pad.triggerLeft = down[SDL_SCANCODE_Q] ? 255 : 0;
-  pad.triggerRight = down[SDL_SCANCODE_E] ? 255 : 0;
   pad.err = PAD_ERR_NONE;
   PADSetVirtualStatus(0, &pad);
 }

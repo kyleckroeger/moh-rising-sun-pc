@@ -1,6 +1,15 @@
 --- a/src/player/player.cpp
 +++ b/src/player/player.cpp
-@@ -114,7 +114,7 @@
+@@ -68,6 +68,8 @@
+ #include <math.h>
+ #include "Proximity.h"
+ #include "ScriptSystem.h"
++#include <pc/input.h>  // PC
++#include <pc/view.h>   // PC
+ 
+ void PlayBulletWhizBys(IMovingSceneNode *, CBullet *);
+ extern int g_bMPEndLevel;
+@@ -114,7 +116,7 @@
  static int g_cScreenWidth = 0;
  static int g_cScreenHeight = 0;
  static CCamera *g_pCamera = 0;
@@ -9,7 +18,7 @@
  static CSprite *g_pMGCrossHair;
  
  static inline void BuildPlayerView(CPlayerObject &player) {
-@@ -225,8 +225,8 @@
+@@ -225,8 +227,8 @@
          }
      }
  
@@ -20,7 +29,7 @@
      CreateMountedWeapon(turretWeapon, 0xa556e521, this);
      LevelFileContentsStruct_ *settings = TLT_FindNextResourceByType((TLTResourceID)25, 0);
      mmgMuzzleScale.Set(settings->data[33]->scalar, settings->data[34]->scalar,
-@@ -426,24 +426,25 @@
+@@ -426,24 +428,25 @@
  };
  
  struct LevelShortTable {
@@ -54,7 +63,7 @@
  
  void CPlayerObject::InitMultiplayer(SMPPlayerData *data, bool respawn) {
      char team = data->restartIndex;
-@@ -453,7 +454,7 @@
+@@ -453,7 +456,7 @@
          int count = WEAPON_SET(resource)->weapons->count;
          if (thrownWeapon) {
              thrownWeapon->Empty();
@@ -63,7 +72,7 @@
              thrownWeapon->DoneReloading();
          }
          for (int i = 0; i < count; i++) {
-@@ -493,7 +494,7 @@
+@@ -493,7 +496,7 @@
          ((CAnimObject *)animated)->SetScript(script);
          body->SetPlayer(this);
          g_scene.Add(*body, 0);
@@ -72,7 +81,195 @@
          body->flagTeam = teamWord;
      }
      LevelFileContentsStruct_ *resource = TLT_FindNextResourceByTypeAndVal((TLTResourceID)13, 0, g_levelWeaponSetID, 0);
-@@ -2299,7 +2300,7 @@
+@@ -828,7 +831,100 @@
+     front = matrix.GetFront();
+ }
+ 
++// PC: the mouse and the weapon keys (pc/view.h, pc/input.h).
++unsigned int PCTakeActions(bool inPlay);  // input.cpp
++static float s_pcMouseYawScale;    // what the mouse's turn is multiplied by this update: 0 when it can't turn the view
++static float s_pcMousePitchScale;  // the same for pitch, the game's inverted look included
++static int s_pcSwitchTo;           // the weapon (its crc) the next switch goes to, in place of the next one: 0 for none
++static int s_pcSwitchAge;          // updates since that was asked for
++
++static bool PCCanSwitchTo(CPlayerObject *player, CPlayerWeaponObject *weapon) {
++    return weapon && weapon != player->currentWeapon && weapon->IsSelectable();
++}
++
++// The number keys' kinds of weapon, by the game's weapon class: 1 pistols, 2 and 3 rifles, 4 sniper rifles,
++// 5 submachine and machine guns, 6 bazookas, 7 thrown weapons. Shotguns are rifles with bullets 21 and 22 (BotWeapon.cpp).
++enum { PC_KIND_NONE, PC_KIND_MAIN, PC_KIND_PISTOL, PC_KIND_SPECIAL, PC_KIND_GRENADE, PC_KINDS };
++static int s_pcLastOfKind[PC_KINDS];  // the crc of the weapon of each kind last in hand
++
++static int PCWeaponKind(const CPlayerWeaponObject *weapon) {
++    int bullet = weapon->weapon->properties->bulletIndex;
++    switch (weapon->weapon->weaponClass) {
++    case 1:
++        return PC_KIND_PISTOL;
++    case 2:
++    case 3:
++        return bullet == 21 || bullet == 22 ? PC_KIND_SPECIAL : PC_KIND_MAIN;
++    case 5:
++        return PC_KIND_MAIN;
++    case 4:
++    case 6:
++        return PC_KIND_SPECIAL;
++    case 7:
++        return PC_KIND_GRENADE;
++    }
++    return PC_KIND_NONE;
++}
++
++// The weapon a number key goes to: from another kind, the one of its kind last in hand (else the first carried);
++// pressed again, the next of its kind. 0 if there is none or it's already up.
++static int PCKindTarget(CPlayerObject *player, int kind) {
++    CPlayerWeaponObject *current = player->currentWeapon;
++    bool same = PCWeaponKind(current) == kind;
++    CPlayerWeaponObject *start = same ? current->next : player->weaponList;
++    CPlayerWeaponObject *weapon = start;
++    int found = 0;
++    do {
++        if (PCWeaponKind(weapon) == kind && PCCanSwitchTo(player, weapon)) {
++            int crc = weapon->weapon->crc;
++            if (same || crc == s_pcLastOfKind[kind])
++                return crc;
++            if (!found)
++                found = crc;
++        }
++        weapon = weapon->next;
++    } while (weapon != start);
++    return found;
++}
++
++// The weapon a key asks for, by its crc: the one before the one in hand, or one of the number's kind. 0 for none.
++static int PCWeaponTarget(CPlayerObject *player, unsigned int pressed) {
++    if (player->GetPlayerIndex() != 0 || !player->weaponList || !player->currentWeapon)
++        return 0;
++    s_pcLastOfKind[PCWeaponKind(player->currentWeapon)] = player->currentWeapon->weapon->crc;
++    if (pressed & PC_ACTION_PREVIOUS) {
++        CPlayerWeaponObject *weapon = player->currentWeapon->previous;
++        while (weapon != player->currentWeapon && !weapon->IsSelectable())
++            weapon = weapon->previous;
++        return PCCanSwitchTo(player, weapon) ? weapon->weapon->crc : 0;
++    }
++    for (int kind = PC_KIND_MAIN; kind <= PC_KIND_GRENADE; ++kind)
++        if (pressed & PC_ACTION_WEAPON(kind))
++            return PCKindTarget(player, kind);
++    return 0;
++}
++
++// The script's weapon switch (BIFunc_PlayerSwitchWeapons) asks where to go: a weapon's crc, or 0 for the usual next.
++int PCTakeSwitchTarget(CPlayerObject *player) {
++    int crc = s_pcSwitchTo;
++    s_pcSwitchTo = 0;
++    if (!crc || player->GetPlayerIndex() != 0 || s_pcSwitchAge > 60)
++        return 0;
++    CPlayerWeaponObject *weapon = player->weaponList;
++    do {
++        if (weapon->weapon->crc == crc)
++            return PCCanSwitchTo(player, weapon) ? crc : 0;
++        weapon = weapon->next;
++    } while (weapon != player->weaponList);
++    return 0;
++}
++
+ void CPlayerObject::BeginUpdate(float dt) {
++    s_pcMouseYawScale = s_pcMousePitchScale = 0.0f;
++    unsigned int pcPressed = 0;
++    if (GetPlayerIndex() == 0)
++        pcPressed = PCTakeActions(!(field_dc0 > 0.0f) && !flags.headingOverride);
++    ++s_pcSwitchAge;
+     CVector3 previous = velocity;
+     SetZ(previous, 0.0f);
+ 
+@@ -1013,6 +1109,8 @@
+             } else
+                 pitchRate = sign * Input(*this, 9) * (PHYS_TURNSPEED * PHYS_UPDOWN_PERCENT / 127.0f);
+             yawRate = -Input(*this, 8) * (PHYS_TURNSPEED / 127.0f);
++            s_pcMouseYawScale = 1.0f;  // PC
++            s_pcMousePitchScale = sign;
+             CPlayerWeaponObject *gun = GetCurrentPlayerWeapon();
+             if (gun || pathBits.meleeImmune) {
+                 float scale = 1.0f;
+@@ -1034,6 +1132,11 @@
+                     scale += scale;
+                 pitchRate *= scale;
+                 yawRate *= scale;
++                // PC: the mouse's own aim and scope sensitivities in place of the game's slow-down (pc/view.h)
++                float pcMouseScale =
++                    pcAimMouseScale(pathBits.noShells || pathBits.binoculars ? PC_AIM_SCOPE : PC_AIM_SIGHTS, scale);
++                s_pcMouseYawScale *= pcMouseScale;
++                s_pcMousePitchScale *= pcMouseScale;
+             }
+         } else {
+             yawRate = pitchRate = 0.0f;
+@@ -1143,8 +1246,19 @@
+             ACCUM_PUSH = 0.0f;
+         }
+         yawRate = MathFunClamp(yawRate, MIN_ANG_VEL_Z * turnMultiplier, MAX_ANG_VEL_Z * turnMultiplier);
++        // PC: the mouse aims the gun too, its motion added as it is, inside the gun's limits below.
++        f32 pcGunYaw = 0.0f, pcGunPitch = 0.0f;
++        pcTakeMouseLook(GetPlayerIndex(), &pcGunYaw, &pcGunPitch);
++        if (IsLooking(lookAt) || field_dc0 > 0.0f || flags.headingOverride)
++            pcGunYaw = pcGunPitch = 0.0f;
++        if (pathBits.noShells) {
++            float pcMouseScale = pcAimMouseScale(PC_AIM_SCOPE, mmgTurnScale);
++            pcGunYaw *= pcMouseScale;
++            pcGunPitch *= pcMouseScale;
++        }
++        pcGunPitch *= sign;
+         if (mountedWeapon == turretWeapon) {
+-            if (pitchRate == 0.0f && yawRate == 0.0f) {
++            if (pitchRate == 0.0f && yawRate == 0.0f && pcGunYaw == 0.0f && pcGunPitch == 0.0f) {
+                 if (flags.flag24) {
+                     BSObjectTriggerEvent(script, 23, 0, 0, true);
+                     flags.flag24 = 0;
+@@ -1157,6 +1271,8 @@
+         ShakeCamera(field_284, field_288, dt);
+         field_e1c += yawRate * dt;
+         field_e20 += pitchRate * dt;
++        field_e1c += pcGunYaw;  // PC
++        field_e20 += pcGunPitch;
+         if (mmgYawLimit < 3.141592741f) {
+             field_e1c = Min(mmgYawLimit, field_e1c);
+             field_e1c = Max(-mmgYawLimit, field_e1c);
+@@ -1311,6 +1427,8 @@
+             else
+                 sign = g_inputMgr.padOption ? -1.0f : 1.0f;
+             pitchRate = sign * Input(*this, 9) * (PHYS_TURNSPEED * PHYS_UPDOWN_PERCENT / 127.0f);
++            s_pcMouseYawScale = 1.0f;  // PC
++            s_pcMousePitchScale = sign;
+             float turn = -Input(*this, 8);
+             yawRate = turn * (PHYS_TURNSPEED / 127.0f);
+             if ((float)fabs(turn) >= SPIN_THRESHOLD * turnMultiplier) {
+@@ -1451,8 +1569,12 @@
+                         BSObjectTriggerEvent(script, 19, 0, 0, false);
+                     if (Input(*this, 14))
+                         BSObjectTriggerEvent(script, 17, 0, 0, false);
+-                    if (Input(*this, 18))
++                    int pcTarget = PCWeaponTarget(this, pcPressed);  // PC: the previous and numbered weapon keys
++                    if (Input(*this, 18) || pcTarget) {
++                        s_pcSwitchTo = pcTarget;
++                        s_pcSwitchAge = 0;
+                         BSObjectTriggerEvent(script, 18, 0, 0, false);
++                    }
+                     if (secondary)
+                         BSObjectTriggerEvent(script, 20, 0, 0, false);
+                     else if (flags.flag13)
+@@ -1554,6 +1676,12 @@
+         ShakeCamera(field_284, field_288, dt);
+         pitch += angularVelocityX * dt;
+         yaw += angularVelocityZ * dt;
++        f32 pcYaw = 0.0f, pcPitch = 0.0f;  // PC: the mouse's turn since the last update, added as it is
++        pcTakeMouseLook(GetPlayerIndex(), &pcYaw, &pcPitch);
++        if (!(field_dc0 > 0.0f) && !flags.headingOverride) {
++            yaw += pcYaw * s_pcMouseYawScale;
++            pitch += pcPitch * s_pcMousePitchScale;
++        }
+         if (yaw > 3.141592741f)
+             yaw -= 6.283185482f;
+         else if (yaw < -3.141592741f)
+@@ -2299,7 +2427,7 @@
  struct PlayerScriptData {
      unsigned char unknown_0[4];
      int weaponCrc;
@@ -81,7 +278,7 @@
  };
  
  int CPlayerObject::CycleWeapon(int direction, int crc) {
-@@ -2658,9 +2659,9 @@
+@@ -2658,9 +2786,9 @@
              pathBits.bit10 = 0;
              mmgTurnScale = 1.0f;
              if (trigger->GetChildType() == (int)0xf6798fe8)
@@ -93,7 +290,7 @@
          }
  
          mmgSavedProperties = mountedWeapon->properties;
-@@ -2728,11 +2729,11 @@
+@@ -2728,11 +2856,11 @@
              mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
              ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);
          }

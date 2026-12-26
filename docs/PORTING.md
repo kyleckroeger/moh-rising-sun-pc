@@ -81,3 +81,21 @@ The GameCube is big-endian, Windows little-endian.
 - Where Aurora's or `pc/sdk`'s headers lack an SDK function, declare it once in a `pc/sdk` header, not in a patch.
 - `va_list` tricks of the old compiler (`__va_list_tag`) become `<stdarg.h>`.
 - A position matrix can be `GX_IDENTITY`; `pcGXSetCurrentMtx` keeps `GX_PNMTX9` for it, so don't load that one.
+
+## Keyboard and mouse
+
+From the Frontline port (bc840d8), with this game's action numbers: its play actions are Frontline's less one.
+
+- `pc/main/bindings.cpp` maps keys and mouse buttons to the input manager's actions, not to controller buttons, so the
+  controller layout chosen in the game's options doesn't change them. The player's keys are in `bindings.ini`.
+- `CInputManager::Update` adds them to the first controller's actions (`PCAddKeyboard` in `input.cpp`), with the same
+  dead zone, response and press edge. Which set applies (menu, play or pause) follows from whether the player updated
+  since the last input update. The menus' backdrop is a level with a player in it, so the menus are told apart by
+  `g_GameFlow.levelIsShell`.
+- The mouse (`pc/main/mouse.cpp`) is added to the view's yaw and pitch in `AttemptUpdateFacing`, and to a mounted
+  gun's in `BeginUpdate`. `mouse_sensitivity`, `aim_sensitivity`, `scope_sensitivity` and `invert_mouse` in
+  `settings.ini` set it.
+- The number keys pick a kind of weapon (1 rifle or submachine gun, 2 pistol, 3 sniper rifle, shotgun or bazooka,
+  4 grenades). They send the script's own switch event, and `BIFunc_PlayerSwitchWeapons` asks `PCTakeSwitchTarget`
+  which weapon to go to, so the animations and the script's rules stay the game's.
+- `--press` also takes `key=NAME`, `mousex=N` and `mousey=N`: scripted runs ignore the real keyboard and mouse.

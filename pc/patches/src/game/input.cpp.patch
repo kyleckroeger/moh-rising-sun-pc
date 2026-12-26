@@ -1,0 +1,130 @@
+--- a/src/game/input.cpp
++++ b/src/game/input.cpp
+@@ -11,6 +11,8 @@
+ #include "MathFun.h"
+ 
+ extern "C" int PAD_scan(int);
++#include <pc/input.h>  // PC
++static void PCAddKeyboard(CInputManager *manager, CInputEvent *table);  // PC
+ extern "C" float powf(float, float);
+ float TurnRateToTurnRateMultiplier(float);
+ 
+@@ -158,6 +160,8 @@
+             if (field2400 == -1 && value)
+                 field2400 = GetPortNum(i);
+         }
++        if (i == 0)
++            PCAddKeyboard(this, table);  // PC: the keyboard and mouse (pc/input.h)
+     }
+     UpdateActuators(dt);
+ }
+@@ -186,7 +190,11 @@
+     return value;
+ }
+ 
++static bool s_pcAnyKey;  // PC: the keyboard or mouse did something at the last input update
++
+ int CInputManager::GetInputAnyDevice() const {
++    if (s_pcAnyKey)  // PC
++        return 1;
+     if (PAD_scan(0xffff))
+         return 1;
+     for (int i = 0; i < GetNumDevices(); i++) {
+@@ -283,3 +291,97 @@
+         badControllerSet = 1;
+     }
+ }
++
++// PC: the keyboard and mouse, added to the first controller's keys (pc/input.h). Each key gets what a controller
++// input mapped to it would give: the same dead zone, range and response for analog keys, the same edge for keys
++// that fire once per press, with the keyboard's own previous values.
++static int s_pcPlayerUpdates;     // the first player's updates in play so far (PCTakeActions)
++static int s_pcSeenUpdates;       // as of the last input update
++static int s_pcPrevious[PC_INPUT_KEYS];  // the keyboard's last value of each edge key
++static unsigned int s_pcHeld;     // PC_ACTION_* held at the last input update
++static unsigned int s_pcPressed;  // and pressed since the player last took them
++
++// CInputManager::Update's value for an analog byte of the first controller. The byte is a key's: 0, 1 or 255.
++static int PCAnalogValue(const CInputEvent &event, unsigned char raw) {
++    int flags = event.flags;
++    int dead = event.deadZone;
++    int limit = (flags & 4) ? 127 : 255;
++    int value = raw;
++    if (flags & 4)
++        value -= 128;
++    if (g_bPadInput_RampFromZero) {
++        if (value > 0)
++            value = MathFunClamp((value - dead) * limit / (limit - dead), 0, limit);
++        else
++            value = MathFunClamp((value + dead) * limit / (limit - dead), -limit, 0);
++    } else if (__builtin_abs(value) < dead) {
++        value = 0;
++    }
++    value = MathFunClamp(value, (flags & 4) ? -limit : 0, limit);
++    if (flags & 8) {
++        if (flags & 4) {
++            SCoreGameSettings *settings = g_GameSettings.profile;
++            SControllerPrefs &prefs = settings->profiles[settings->profileIndex[0]].controllerPrefs;
++            float sensitivity = prefs.analogSensitivity;
++            if (!(sensitivity >= 0.01f))
++                sensitivity = 0.01f;
++            int size = value < 0 ? -value : value;
++            float exponent = 3.0f - 2.0f * sensitivity;
++            float gain = 0.5f * (sensitivity * sensitivity) + 0.8725f;
++            size = (int)(powf(size * (1.0f / 127.0f), exponent) * (gain * 127.0f) *
++                         TurnRateToTurnRateMultiplier(prefs.turnSpeed));
++            value = value < 0 ? -size : size;
++        } else {
++            value = value * value / 255;
++        }
++    }
++    return value;
++}
++
++static void PCAddKeyboard(CInputManager *manager, CInputEvent *table) {
++    // The menus' backdrop is a level too, with a player in it.
++    bool inPlay = s_pcPlayerUpdates != s_pcSeenUpdates && !g_GameFlow.levelIsShell;
++    s_pcSeenUpdates = s_pcPlayerUpdates;
++    PCInputKeys in;
++    s_pcAnyKey = pcInputKeys(inPlay ? PC_INPUT_PLAY : g_GameFlow.levelIsShell ? PC_INPUT_MENU : PC_INPUT_PAUSE, &in);
++    for (int j = 0; j < PC_INPUT_KEYS; ++j) {
++        int flags = table[j].flags;
++        int value = in.down[j];
++        if (flags & 1) {
++            int raw = in.analog[j] ? in.analog[j] : in.down[j] ? 255 : 0;
++            value = raw ? PCAnalogValue(table[j], raw) : 0;
++        }
++        if (flags & 2) {
++            int previous = s_pcPrevious[j];
++            s_pcPrevious[j] = value;
++            value = value && !previous;
++        }
++        if (!value)
++            continue;
++        if (manager->field2400 == -1)
++            manager->field2400 = manager->GetPortNum(0);
++        if (flags & 1) {
++            // Both together turn no faster than the stronger alone could.
++            int limit = __builtin_abs(table[j].value);
++            if (limit < __builtin_abs(value))
++                limit = __builtin_abs(value);
++            table[j].value = MathFunClamp(table[j].value + value, -limit, limit);
++        } else if (!table[j].value) {
++            table[j].value = value;
++        }
++    }
++    s_pcPressed |= in.actions & ~s_pcHeld;
++    s_pcHeld = in.actions;
++    if (!inPlay)
++        s_pcPressed = 0;
++}
++
++// PC: called by the first player's update before it reads its keys. Counts the update if the player is in play, so
++// the keyboard's next input update uses the player's bindings, and returns the PC actions pressed since the last call.
++unsigned int PCTakeActions(bool inPlay) {
++    if (inPlay)
++        ++s_pcPlayerUpdates;
++    unsigned int pressed = s_pcPressed;
++    s_pcPressed = 0;
++    return pressed;
++}

@@ -36,7 +36,8 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
                      them from one frame through another: FROM-TO:BUTTON
                      (start a b x y z l r up down left right; forward back strafeleft straferight on the main
-                     stick, lookup lookdown lookleft lookright on the C stick)
+                     stick, lookup lookdown lookleft lookright on the C stick; key=NAME for a key or mouse
+                     button as bindings.ini names it; mousex=N, mousey=N to move the mouse N counts)
   --lockstep         for tests: game time moves only when the game waits, so the same presses give the same
                      game every time, as fast as the PC can go
   --verbose          log everything Aurora reports

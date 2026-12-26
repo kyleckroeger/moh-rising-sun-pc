@@ -3,14 +3,17 @@
 // pcGameMain by the build, on this thread.
 
 #include "audio_output.hpp"
+#include "bindings.hpp"
 #include "frame_dump.hpp"
 #include "game_constructors.hpp"
 #include "game_memory.hpp"
 #include "keyboard.hpp"
+#include "mouse.hpp"
 #include "disc.hpp"
 #include "options.hpp"
 #include "original_data.hpp"
 #include "restart.hpp"
+#include "settings.hpp"
 #include "start_level.hpp"
 
 #include <aurora/aurora.h>
@@ -26,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <thread>
 
@@ -48,6 +52,35 @@ void log(AuroraLogLevel level, const char* module, const char* message, unsigned
   }
 }
 
+// A setting of settings.ini, or its default if it's missing or out of range.
+double numberSetting(const char* key, double fallback, double least, double most) {
+  const std::string text = pc::settings().get(key);
+  char* end = nullptr;
+  const double value = std::strtod(text.c_str(), &end);
+  if (text.empty()) {
+    return fallback;
+  }
+  if (*end != '\0' || !(value >= least && value <= most)) {
+    std::fprintf(stderr, "settings.ini: %s must be a number from %g to %g, not %s\n", key, least, most, text.c_str());
+    return fallback;
+  }
+  return value;
+}
+
+void initInput(const AuroraInfo& info) {
+  const std::string userDir = info.userPath != nullptr ? info.userPath : "";
+  if (!userDir.empty()) {
+    pc::settings().load(std::filesystem::path{userDir} / "settings.ini");
+  }
+  pc::initMouse(g_options.headless ? nullptr : info.window, numberSetting("mouse_sensitivity", 1.5, 0.01, 100.0),
+                pc::settings().get("invert_mouse") == "on", pc::scriptedInput());
+  pc::setAimSensitivity(numberSetting("aim_sensitivity", 0.75, 0.01, 10.0), numberSetting("scope_sensitivity", 0.75, 0.01, 10.0));
+  pc::loadBindings(userDir);
+  if (!g_options.headless && !pc::scriptedInput()) {
+    pc::initBindings();
+  }
+}
+
 // Other game threads may be parked anywhere, so nothing is unwound.
 [[noreturn]] void quit(int code) {
   std::fflush(nullptr);
@@ -61,6 +94,7 @@ void pumpEvents() {
     }
   }
   pc::updateKeyboardPad(g_frames);
+  pc::updateMouseCapture();
 }
 
 void beginFrame() {
@@ -82,6 +116,7 @@ void onFrame(void*, BOOL black) {
     return;
   }
   ++g_frames;
+  pc::endMouseFrame();
   aurora_end_frame();
   pumpEvents();
   if (g_options.exitAfter != 0 && g_frames >= g_options.exitAfter && !pc::frameDumpPending()) {
@@ -134,6 +169,7 @@ int main(int argc, char** argv) {
 
   pc::setRestartArguments(argc, argv, info.userPath);
   pc::loadRestartState(g_options);
+  initInput(info);
   pc::initFrameDump(g_options.dumpDir, g_options.dumpEvery);
   if (g_options.lockstep) {
     pcOSSetLockstep();
