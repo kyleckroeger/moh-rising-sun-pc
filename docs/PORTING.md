@@ -192,3 +192,13 @@ Debug info is in `moh_rising_sun.debug`; `pc/main/version.h` has the version.
 The settings' Cheats page (`cheats.cpp`, `pc/cheats.h`) only records what was picked. `PCSetCheats` and `PCApplyCheats` in
 `Moh3.cpp` act on it between updates and before a level loads; the switches go through a restart in `restart.bin`, after
 the game's block. The level select leaves the level as the pause screen does and starts the next as the mission map does.
+
+## Shaders, start-up checks and releases
+
+- Aurora compiles a pipeline for each combination of drawing state. The port waits for one that isn't ready rather than
+  leave the draw out, and compiles all it knows of at start: the user folder's `pipeline_cache.db`, seeded from
+  `pc/aurora/initial_pipeline_cache.db`. The log's last lines count the draws that had to wait. After drawing something
+  new, `python3 tools/pipeline_seed.py RUNS...` adds the pipelines that test runs' user folders have.
+- `vc_runtime.cpp` checks for the Visual C++ runtime before the DLLs that need it load, and offers to install it.
+- `tools/soak.py` plays levels and menus at random, headless; `--warp N` moves the player about the level.
+- `tools/package.py` makes the release zips from a build of a committed tree.

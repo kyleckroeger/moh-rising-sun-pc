@@ -11,4 +11,7 @@ bool setStartLevel(const std::string& name);
 // --win-after: win each level after this many updates; 0 for never.
 void setWinAfter(int updates);
 
+// --warp: move the player somewhere random every this many updates; 0 for never.
+void setWarp(int updates);
+
 }  // namespace pc

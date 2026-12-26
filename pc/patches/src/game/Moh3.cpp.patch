@@ -192,7 +192,7 @@
  }
  
  void TEMP_DisplayMessage(const char *first, const char *second, const char *third, const char *fourth) {
-@@ -609,6 +540,62 @@
+@@ -609,6 +540,77 @@
      }
  }
  
@@ -252,10 +252,25 @@
 +    }
 +}
 +
++// PC: --warp, for tests: to one of the places the level puts something (a trigger, a soldier, an item).
++static void PCWarp() {
++    const unsigned int random = pcWarpNow();
++    CPlayerObject *player = g_scene.GetPlayer(0);
++    if (!random || !player || !g_pNumTriggers || g_GameFlow.levelIsShell) return;
++    CVector3 position;
++    g_pTriggerObjects[random % g_pNumTriggers].GetPosition(position);
++    if (position.x == 0.0f && position.y == 0.0f) return; // placed nowhere
++    position.z += 0.5f;
++    CMatrix matrix;
++    ((ISceneNode *)player)->GetTMLocalToWorld(matrix);
++    matrix.SetPos(position);
++    ((IMovingSceneNode *)player)->SetTMLocalToWorld(matrix);
++}
++
  void OnePassScanTask::Execute(const char *, unsigned int) {
      done = 1;
  }
-@@ -645,6 +632,7 @@
+@@ -645,6 +647,7 @@
      InitRomFont();
      InitCORE();
      RestoreCheats();
@@ -263,7 +278,7 @@
      char image[80];
      GetLoadImageFileName(image, 0, -1, -1, -1);
      SetImage(*loader, image);
-@@ -692,7 +680,10 @@
+@@ -692,7 +695,10 @@
      if (loader->gameDataValid != true) {
          OnePassScanTask scan;
          g_pScreen->SetClear(false);
@@ -275,7 +290,7 @@
              g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
              g_StaticScreen.intro = intro;
          } else {
-@@ -706,8 +697,11 @@
+@@ -706,8 +712,11 @@
      g_GameSettings.PerformLevelReset();
      g_GameFlow.startingMP = false;
      g_GameFlow.levelEnding = 0;
@@ -289,11 +304,12 @@
      TLT_Init(g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level);
      if (loader->gameDataValid != true)
          GcDisplayLoadingScreen(image);
-@@ -754,8 +748,14 @@
+@@ -754,8 +763,15 @@
                          g_GameSettings.profile->profiles[player].volumeB);
          while (!g_GameFlow.levelEnding && !g_GameFlow.startingMP && !g_GameFlow.unknown_10) {
              Gameloop_Update(&g_StaticScreen);
 +            PCApplyCheats(); // PC
++            PCWarp(); // PC
              GBALink::Update();
              NightRunnerLoop();
 +            if (!g_GameFlow.levelIsShell && !g_GameFlow.levelEnding && // PC: --win-after, as BIFunc_EndLevel does it
@@ -304,7 +320,7 @@
          }
      } while (false);
      g_GameFlow.unknown_0 = 0;
-@@ -808,7 +808,7 @@
+@@ -808,7 +824,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

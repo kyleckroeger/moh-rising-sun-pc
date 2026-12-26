@@ -27,6 +27,7 @@
 #include "settings.hpp"
 #include "settings_overlay.hpp"
 #include "user_settings.hpp"
+#include "vc_runtime.hpp"
 #include "window_state.hpp"
 #include "draw_tags.hpp"
 #include "object_blend.hpp"
@@ -63,9 +64,26 @@
 #include <string>
 #include <thread>
 
+#include <windows.h>
+
 int pcGameMain();  // Moh3.cpp's main()
 
 namespace {
+
+// The game code uses FMA3 (fused multiply-add, as the GameCube's CPU has: tools/game_flags.py), which CPUs older than
+// about 2013 lack. Checked before any of it runs, the game's static constructors included, so such a CPU gets a
+// message rather than a crash.
+__attribute__((constructor(101))) void checkCpu() {
+  __builtin_cpu_init();
+  if (__builtin_cpu_supports("fma")) {
+    return;
+  }
+  static const char kMessage[] =
+      "This processor has no FMA3 instructions, which the game needs (Intel Haswell, AMD Piledriver or later).";
+  std::fprintf(stderr, "%s\n", kMessage);
+  MessageBoxA(nullptr, kMessage, "Medal of Honor Rising Sun", MB_OK | MB_ICONERROR);  // not SDL's: not loaded yet
+  std::_Exit(1);
+}
 
 constexpr u32 kAudioMemory = 16u * 1024 * 1024;  // ARAM, as on the GameCube
 
@@ -288,6 +306,9 @@ void onFrame(void*, BOOL black) {
   }
   pumpEvents();
   if (g_options.exitAfter != 0 && g_frames >= g_options.exitAfter && !pc::frameDumpPending()) {
+    const auto pipelines = aurora_get_pipeline_stats();
+    pc::logOnly("pipelines: %llu compiled, %llu draws needed one that wasn't ready",
+                static_cast<unsigned long long>(pipelines.compiled), static_cast<unsigned long long>(pipelines.misses));
     std::fprintf(stderr, "stopping after %d frames\n", g_frames);
     quit(0);
   }
@@ -337,6 +358,7 @@ int main(int argc, char** argv) {
   }
 
   pc::setWinAfter(g_options.winAfter);
+  pc::setWarp(g_options.warp);
 
   // The user folder: saves, settings, bindings and logs. --user's, or %APPDATA%\\Medal of Honor Rising Sun.
   std::string userPath = g_options.userPath;
@@ -358,6 +380,7 @@ int main(int argc, char** argv) {
   const bool interactive =
       !g_options.headless && !g_options.lockstep && !pc::scriptedInput() && g_options.windowTest == 0;
   pc::startLog(std::filesystem::path{userPath}, !g_options.restartState.empty());
+  pc::logOnly("Visual C++ runtime %s", pc::vcRuntimeSummary());
   pc::setCrashReport(pc::logDir(), interactive);
   pc::settings().load(std::filesystem::path{userPath} / "settings.ini");
   pc::SettingsModel& model = pc::userSettings();
@@ -379,6 +402,9 @@ int main(int argc, char** argv) {
   AuroraConfig config{};
   config.appName = kAppName;
   config.userPath = userPath.empty() ? nullptr : userPath.c_str();
+  // The pipeline caches (pipeline_cache.db, dawn_cache.db) go with the saves, so test runs never touch the player's.
+  config.cachePath = config.userPath;
+  config.waitForPipelines = true;  // never a missing object the first time it's drawn
   config.vsync = g_options.vsync != 0;
   if (!g_options.headless) {
     const std::string backend = model.get("backend");
@@ -407,6 +433,17 @@ int main(int argc, char** argv) {
     config.surface.height = g_options.height != 0 ? g_options.height : 448;
   }
   const AuroraInfo info = aurora_initialize(argc, argv, &config);
+  // Compile every pipeline the game is known to draw with (the player's pipeline cache, seeded from
+  // initial_pipeline_cache.db) before it starts, so none is compiled mid-game. After the first run Dawn's own
+  // cache makes this quick.
+  {
+    const auto start = std::chrono::steady_clock::now();
+    const bool all = aurora_wait_for_pipelines(30000);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    pc::logOnly("compiled %llu pipelines in %.0f ms%s",
+                static_cast<unsigned long long>(aurora_get_pipeline_stats().compiled), ms,
+                all ? "" : ", and went on with some still compiling");
+  }
 
   pc::setRestartArguments(argc, argv, info.userPath);
   pc::setRestartHandover(g_options.restartHandover);

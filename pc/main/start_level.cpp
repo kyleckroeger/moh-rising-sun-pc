@@ -9,6 +9,9 @@ unsigned int g_mission = 0;
 unsigned int g_level = 0;
 int g_winAfter = 0;
 int g_updates = 0;
+int g_warpEvery = 0;
+int g_warpUpdates = 0;
+unsigned g_random = 1;
 }  // namespace
 
 bool pc::setStartLevel(const std::string& name) {
@@ -17,6 +20,21 @@ bool pc::setStartLevel(const std::string& name) {
 }
 
 void pc::setWinAfter(int updates) { g_winAfter = updates; }
+
+void pc::setWarp(int updates) {
+  g_warpEvery = updates;
+  g_random = 2463534242u ^ static_cast<unsigned>(updates);
+}
+
+extern "C" unsigned int pcWarpNow(void) {
+  if (g_warpEvery == 0 || ++g_warpUpdates % g_warpEvery != 0) {
+    return 0;
+  }
+  g_random ^= g_random << 13;  // xorshift: the same places every run
+  g_random ^= g_random >> 17;
+  g_random ^= g_random << 5;
+  return g_random;
+}
 
 extern "C" BOOL pcStartLevel(unsigned int* mission, unsigned int* level) {
   if (g_mission == 0) {

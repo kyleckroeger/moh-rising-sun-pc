@@ -1,0 +1,68 @@
+Medal of Honor: Rising Sun PC Port @VERSION@
+==========================================
+
+An unofficial native Windows port of Medal of Honor: Rising Sun (GameCube, 2003). It contains no game data: it plays
+your own copy of the game, from disc images of your US GameCube discs.
+
+What you need
+-------------
+
+- Windows 10 or 11, 64-bit.
+- A processor with FMA3: Intel Haswell (2013), AMD Piledriver (2012) or later.
+- A graphics card with Direct3D 12 or Vulkan.
+- The Microsoft Visual C++ Redistributable (x64), 14.51 or later, which many PCs already have. If it is missing
+  or older, the game says so when it starts and offers to install it from Microsoft (Windows asks for your
+  permission). Or install it yourself: https://aka.ms/vc14/vc_redist.x64.exe
+- Disc images of your own Medal of Honor: Rising Sun discs, USA, revision 0 (GR8E69): .iso, .gcm, .rvz, .wia, .gcz
+  or .ciso, as Dolphin or a disc dumper writes them. Disc 1 has the menus and the campaign up to Singapore Sling;
+  disc 2 has the rest.
+
+Starting
+--------
+
+Unzip this folder anywhere and run moh_rising_sun.exe. The first time, it asks for your disc 1 image and remembers it.
+It checks the image once (a few seconds) and says what is wrong if it is the wrong disc or damaged. Put the disc 2
+image in the same folder, named the same but with "Disc 2" for "Disc 1"; or choose it when the game asks for it.
+
+The .exe isn't signed, so Windows may warn about it (SmartScreen: More info, Run anyway).
+
+The first start asks how to play: Modern (widescreen, hold to crouch, no lean, crosshair always shown) or Classic (as
+on the GameCube: 4:3, toggle crouch, lean, the crosshair as the game shows it). F1 changes any of it later.
+
+Keys
+----
+
+Mouse to look, W A S D to move, left mouse button to fire, right to aim, E use, R reload, Ctrl or C crouch, Space jump,
+Q melee, G throw a grenade, mouse wheel next or previous weapon (or zoom, in a sniper scope), 1 main weapon, 2 pistol,
+3 special weapon, 4 grenades, V level the view, Tab hint from HQ, Esc pause.
+
+In the menus: arrow keys or W A S D to move, Enter or Space to accept, Esc or Backspace to go back. Or the mouse: point
+at an item, left-click to accept, right-click to go back. Where a name or a password is asked for, type it.
+
+F1 opens the settings in any menu or while playing: video, sound, controls with every key, and cheats with a level
+select. Alt+Enter switches between a window and full screen. To quit: Quit game, at the bottom right of the settings.
+
+The game runs 30 updates a second, as on the GameCube, but the port draws as many frames as your display shows, with
+the view, soldiers and vehicles moving smoothly between updates (Smooth motion, on by default).
+
+Not in this version: split screen and online play.
+
+Where your files are
+--------------------
+
+%APPDATA%\Medal of Honor Rising Sun (paste it into Explorer's address bar) holds:
+
+- USA\Card A: your profiles and saved games, as Dolphin's GCI files.
+- settings.ini and bindings.ini: the settings and keys.
+- logs\moh_rising_sun.log: the log of the last run (.1.log to .4.log are the runs before), and logs\crash-DATE-TIME.dmp
+  if the game crashed. Send these with a report of a problem, and say what you were doing.
+
+From a terminal, moh_rising_sun.exe --help lists the options and --version prints the version. In PowerShell add
+| Out-Host to wait for the output.
+
+Licenses
+--------
+
+The port's code is under the MIT License (LICENSE.txt). THIRD_PARTY_NOTICES.md and the licenses folder cover the
+software it is built with. Not affiliated with or endorsed by Electronic Arts or Nintendo. Medal of Honor is a
+trademark of Electronic Arts.

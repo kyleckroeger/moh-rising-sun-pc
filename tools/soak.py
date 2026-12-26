@@ -11,7 +11,7 @@ on a Windows drive for speed: Windows' temporary folder by default.
 import argparse, concurrent.futures, os, random, re, subprocess, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(ROOT, "build/windows/moh-rising-sun/moh_rising_sun.exe")
+EXE = os.environ.get("SOAK_EXE") or os.path.join(ROOT, "build/windows/moh-rising-sun/moh_rising_sun.exe")
 LEVELS = ["1_1", "1_2", "1_3", "menu", "1_4", "1_5", "1_11"]  # menu: from the title screen, keys and clicks at random
 KEYS = {"E": 8, "R": 3, "Space": 5, "Ctrl": 3, "C": 3, "1": 3, "2": 3, "3": 2, "4": 3, "Q": 3, "Wheel Up": 3, "Wheel Down": 2,
         "Tab": 1, "V": 1, "G": 2}
@@ -86,6 +86,8 @@ def run(seed, args):
                "--cheats", "400" if seed % 2 else "0", "--press", (menu_presses if level == "menu" else presses)(rng, args.frames)]
     if level != "menu":
         command += ["--level", level]
+        if args.warp:
+            command += ["--warp", str(args.warp + seed)]  # the interval is the places' seed too
     if args.pictures:
         command += ["--dump-frames", user, "--dump-every", str(args.pictures)]
     command.append(args.disc)
@@ -127,6 +129,7 @@ def main():
     p.add_argument("--seeds", default="1-8")
     p.add_argument("--frames", type=int, default=5000)
     p.add_argument("--pictures", type=int, default=0, help="write every Nth frame too")
+    p.add_argument("--warp", type=int, default=0, help="move the player to a random place about every N updates")
     p.add_argument("--out", help="where the runs' folders go")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--timeout", type=int, default=90)
