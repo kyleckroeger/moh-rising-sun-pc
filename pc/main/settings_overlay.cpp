@@ -2,6 +2,7 @@
 #include "settings_overlay.hpp"
 
 #include "bindings.hpp"
+#include "cheats.hpp"
 #include "focus_pause.hpp"
 #include "mouse.hpp"
 #include "overlay_theme.hpp"
@@ -34,8 +35,8 @@ namespace {
 
 using namespace theme;  // the colours and fonts: overlay_theme.hpp
 
-const char* const kTabs[] = {"Video", "Sound and game", "Controls"};
-constexpr int kTabCount = 3;
+const char* const kTabs[] = {"Video", "Sound and game", "Controls", "Cheats"};
+constexpr int kTabCount = 4;
 
 // Font sizes built into the atlas (pixels); the overlay picks the one nearest its scale.
 constexpr float kFontSizes[] = {15, 18, 22, 27, 33, 40, 48};
@@ -791,6 +792,9 @@ void drawWindow(float scale) {
             g_note = "Every key is back to its default.";
           }
           break;
+        case 3:
+          drawCheatsPage();
+          break;
         }
         ImGui::EndChild();
         ImGui::EndTabItem();
@@ -1221,6 +1225,12 @@ void overlayDumpedFrame(int frame, const unsigned char* rgba, unsigned width, un
 bool overlayOpen() { return g_open; }
 
 bool overlayQuit() { return g_quit && !pcCARDBusy(); }
+
+void closeOverlay() {
+  if (g_open) {
+    g_toggle = true;
+  }
+}
 
 void openOverlay() {
   if (!g_open) {

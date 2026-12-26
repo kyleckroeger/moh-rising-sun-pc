@@ -94,6 +94,14 @@ void pc::openFirstDisc(const Options& options) {
   }
 }
 
+bool pc::secondDiscKnown() { return !g_paths[1].empty(); }
+
+void pc::chooseSecondDisc() {
+  if (const std::string picked = g_showMessages ? pickSecondDisc() : std::string(); !picked.empty()) {
+    g_paths[1] = picked;
+  }
+}
+
 extern "C" BOOL pcChangeDisc(int number) {
   const int current = DVDGetCurrentDiskID()->diskNumber;
   if (number == current) {

@@ -8,4 +8,8 @@ namespace pc {
 // Opens disc 1, or leaves with a message.
 void openFirstDisc(const Options& options);
 
+// Whether there is an image for disc 2; and asking the player for it (a file dialog).
+bool secondDiscKnown();
+void chooseSecondDisc();
+
 }  // namespace pc

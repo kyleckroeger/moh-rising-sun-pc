@@ -39,6 +39,8 @@ bool overlayOpen();
 
 // Opens the overlay at the next game frame, as F1 does.
 void openOverlay();
+// Closes it at the next one.
+void closeOverlay();
 
 // The frame rate in the top right corner (Video, Show frame rate): the frames presented in the last second.
 void setFpsCounter(bool on);

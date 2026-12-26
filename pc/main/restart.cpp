@@ -1,5 +1,6 @@
 #include "restart.hpp"
 
+#include "cheats.hpp"
 #include "console.hpp"
 
 #include "window_state.hpp"
@@ -35,6 +36,13 @@ std::string quoted(const std::string& argument) {
   out.append(backslashes, '\\');
   return out + '"';
 }
+
+// After the block in the state file: the cheats on (cheats.hpp).
+struct Trailer {
+  char magic[8];
+  unsigned cheats;
+};
+constexpr char kTrailerMagic[8] = {'M', 'O', 'H', 'R', 'S', 'P', 'C', '1'};
 
 // A player's next process (restart.hpp): the event it sets once it shows frames, and how many it has presented.
 HANDLE g_handover = nullptr;
@@ -88,6 +96,11 @@ void loadRestartState(const Options& options) {
   if (std::fread(g_block, 1, sizeof g_block, f) != sizeof g_block) {
     std::memset(g_block, 0, sizeof g_block);
   }
+  Trailer trailer{};
+  if (std::fread(&trailer, 1, sizeof trailer, f) == sizeof trailer &&
+      std::memcmp(trailer.magic, kTrailerMagic, sizeof kTrailerMagic) == 0) {
+    pc::restoreCheatFlags(trailer.cheats);
+  }
   std::fclose(f);
   std::error_code ec;
   std::filesystem::remove(options.restartState, ec);
@@ -133,7 +146,11 @@ void* pcRestartBlock(void) { return g_block; }
 void pcRestartGame(void) {
   pc::saveWindowSettings();
   std::FILE* f = std::fopen(g_statePath.c_str(), "wb");
-  const bool saved = f != nullptr && std::fwrite(g_block, 1, sizeof g_block, f) == sizeof g_block;
+  Trailer trailer{};
+  std::memcpy(trailer.magic, kTrailerMagic, sizeof kTrailerMagic);
+  trailer.cheats = pc::cheatFlags();
+  const bool saved = f != nullptr && std::fwrite(g_block, 1, sizeof g_block, f) == sizeof g_block &&
+                     std::fwrite(&trailer, 1, sizeof trailer, f) == sizeof trailer;
   if (f == nullptr || std::fclose(f) != 0 || !saved) {
     std::fprintf(stderr, "can't write %s: %s\n", g_statePath.c_str(), std::strerror(errno));
     std::fflush(nullptr);

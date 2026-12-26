@@ -186,3 +186,9 @@ it. The screens about the controller keep its buttons. `--prompt-texts FILE` pri
 kept beside it. A crash adds a backtrace and `crash-DATE-TIME.dmp`, and in a player's run a message (`crash.cpp`;
 `--crash-test N` tries it). The .exe is a Windows program: `console.cpp` finds the terminal or pipe it was started from.
 Debug info is in `moh_rising_sun.debug`; `pc/main/version.h` has the version.
+
+## Cheats and the level select
+
+The settings' Cheats page (`cheats.cpp`, `pc/cheats.h`) only records what was picked. `PCSetCheats` and `PCApplyCheats` in
+`Moh3.cpp` act on it between updates and before a level loads; the switches go through a restart in `restart.bin`, after
+the game's block. The level select leaves the level as the pause screen does and starts the next as the mission map does.
