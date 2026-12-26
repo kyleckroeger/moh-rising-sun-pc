@@ -7,6 +7,7 @@
 #include "game_constructors.hpp"
 #include "game_memory.hpp"
 #include "keyboard.hpp"
+#include "disc.hpp"
 #include "options.hpp"
 #include "original_data.hpp"
 #include "restart.hpp"
@@ -92,20 +93,6 @@ void onFrame(void*, BOOL black) {
 
 void onDisplayCopy() { pc::dumpFrame(g_frames); }
 
-void openDisc(const std::string& path) {
-  if (!aurora_dvd_open(path.c_str())) {
-    std::fprintf(stderr, "not a disc image Aurora can read: %s\n", path.c_str());
-    quit(2);
-  }
-  DVDInit();
-  const DVDDiskID* id = DVDGetCurrentDiskID();
-  if (std::memcmp(id->gameName, "GR8E", 4) != 0 || std::memcmp(id->company, "69", 2) != 0) {
-    std::fprintf(stderr, "this disc is %.4s%.2s; the game needs disc 1 of Medal of Honor: Rising Sun (USA), GR8E69\n",
-                 id->gameName, id->company);
-    quit(2);
-  }
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -153,7 +140,7 @@ int main(int argc, char** argv) {
   }
   pc::initAudio(!g_options.headless && !g_options.lockstep, g_options.dumpAudio);
   pc::initOS();
-  openDisc(g_options.disc);
+  pc::openFirstDisc(g_options);
 
   pcVISetFrameHook(onFrame);
   pcGXSetCopyHook(onDisplayCopy);

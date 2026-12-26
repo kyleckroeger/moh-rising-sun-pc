@@ -55,6 +55,12 @@ The GameCube is big-endian, Windows little-endian.
   Set everything the callback uses first (`iFILE_addbigreadcallback` in `src/ea/filesys.cpp`).
 - `THREAD_yieldticks` waits at least half a millisecond: the game's loops ask for as little as one tick.
 
+## Two discs
+
+- `SwapDiscs` calls `pcChangeDisc` (`pc/main/disc.cpp`), which opens the other image: `--disc2`, `MOH_RISING_SUN_DISC2`, or a
+  file beside disc 1 with "Disc 2" in its name. Without one the player gets a message and the game goes to its main menu.
+- A level's end restarts the program, which always opens disc 1 first and changes again if the next level needs it.
+
 ## Start-up and the C++ library
 
 - The program's `main` starts Aurora and the SDK and opens the disc, then reads the original's data tables from the disc's

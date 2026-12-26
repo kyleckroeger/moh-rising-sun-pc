@@ -202,7 +202,21 @@
              g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
              g_StaticScreen.intro = intro;
          } else {
-@@ -756,6 +688,11 @@
+@@ -706,8 +638,11 @@
+     g_GameSettings.PerformLevelReset();
+     g_GameFlow.startingMP = false;
+     g_GameFlow.levelEnding = 0;
+-    if (!LevelOnDisc())
+-        SwapDiscs(SwapInitial);
++    if (!LevelOnDisc() && SwapDiscs(SwapInitial)) { // PC: without the other disc, to the shell
++        g_GameSettings.SetCurrentMissionAndLevel(1, 16);
++        g_GameFlow.levelIsShell = g_GameSettings.CurrentLevelIsShell();
++        g_GameSettings.PerformLevelReset();
++    }
+     TLT_Init(g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level);
+     if (loader->gameDataValid != true)
+         GcDisplayLoadingScreen(image);
+@@ -756,6 +691,11 @@
              Gameloop_Update(&g_StaticScreen);
              GBALink::Update();
              NightRunnerLoop();
@@ -214,7 +228,7 @@
          }
      } while (false);
      g_GameFlow.unknown_0 = 0;
-@@ -808,7 +745,7 @@
+@@ -808,7 +748,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

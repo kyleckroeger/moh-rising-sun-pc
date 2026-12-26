@@ -1,0 +1,100 @@
+#include "disc.hpp"
+
+#include <aurora/dvd.h>
+#include <dolphin/dvd.h>
+#include <pc/disc.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <string>
+
+#include <windows.h>
+
+namespace {
+std::string g_paths[2];
+bool g_showMessages = true;
+
+enum class Opened { Yes, NotAnImage, WrongDisc };
+
+// Opens an image that must be the game's disc 1 (number 0) or 2 (number 1). The one that was open is closed in any case.
+Opened open(const std::string& path, int number) {
+  if (path.empty() || !aurora_dvd_open(path.c_str())) {
+    return Opened::NotAnImage;
+  }
+  DVDInit();
+  const DVDDiskID* id = DVDGetCurrentDiskID();
+  if (std::memcmp(id->gameName, "GR8E", 4) != 0 || std::memcmp(id->company, "69", 2) != 0 || id->diskNumber != number) {
+    std::fprintf(stderr, "%s is %.4s%.2s, disc %d; expected GR8E69, disc %d\n", path.c_str(), id->gameName, id->company,
+                 id->diskNumber + 1, number + 1);
+    return Opened::WrongDisc;
+  }
+  return Opened::Yes;
+}
+
+// "... (Disc 1).iso" has its second disc beside it as "... (Disc 2).iso"; so do "disc1", "Disk 1" and the like.
+std::string besideFirst(const std::string& first) {
+  const size_t name = first.find_last_of("/\\") + 1;
+  for (size_t i = name; i + 4 < first.size(); ++i) {
+    if (_strnicmp(&first[i], "disc", 4) != 0 && _strnicmp(&first[i], "disk", 4) != 0) {
+      continue;
+    }
+    const size_t digit = first.find_first_not_of(" _-", i + 4);
+    if (digit == std::string::npos || first[digit] != '1') {
+      continue;
+    }
+    std::string second = first;
+    second[digit] = '2';
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(second, ec)) {
+      return second;
+    }
+  }
+  return {};
+}
+}  // namespace
+
+void pc::openFirstDisc(const Options& options) {
+  g_paths[0] = options.disc;
+  g_paths[1] = options.disc2.empty() ? besideFirst(options.disc) : options.disc2;
+  g_showMessages = !options.headless;
+  const Opened opened = open(g_paths[0], 0);
+  if (opened != Opened::Yes) {
+    std::fprintf(stderr, opened == Opened::NotAnImage ? "not a disc image Aurora can read: %s\n"
+                                                      : "%s: the game needs disc 1 of Medal of Honor: Rising Sun (USA)\n",
+                 g_paths[0].c_str());
+    std::fflush(nullptr);
+    std::_Exit(2);
+  }
+}
+
+extern "C" BOOL pcChangeDisc(int number) {
+  const int current = DVDGetCurrentDiskID()->diskNumber;
+  if (number == current) {
+    return TRUE;
+  }
+  while (DVDGetDriveStatus() == DVD_STATE_BUSY) {
+    Sleep(1);
+  }
+  if (!g_paths[number].empty()) {
+    if (open(g_paths[number], number) == Opened::Yes) {
+      std::fprintf(stderr, "changed to disc %d\n", number + 1);
+      return TRUE;
+    }
+    if (open(g_paths[current], current) != Opened::Yes) {
+      std::fprintf(stderr, "can't open disc %d again: %s\n", current + 1, g_paths[current].c_str());
+      std::fflush(nullptr);
+      std::_Exit(2);
+    }
+  }
+  std::string message = "This part of the game is on disc " + std::to_string(number + 1) + ", which ";
+  message += g_paths[number].empty() ? "wasn't found.\n\nPut your image of it in the folder of the disc 1 image, with the same "
+                                       "name but \"Disc 2\" in place of \"Disc 1\", and start the game again."
+                                     : "couldn't be read:\n" + g_paths[number];
+  std::fprintf(stderr, "%s\n", message.c_str());
+  if (g_showMessages) {
+    MessageBoxA(nullptr, message.c_str(), "Medal of Honor Rising Sun", MB_OK | MB_ICONINFORMATION);
+  }
+  return FALSE;
+}

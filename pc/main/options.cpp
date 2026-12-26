@@ -20,6 +20,8 @@ constexpr char kUsage[] =
 DISC_IMAGE is your own copy of Medal of Honor: Rising Sun (USA, disc 1, GR8E69): .iso, .rvz and the
 other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can name it too.
 
+  --disc2 FILE       your image of disc 2. Without it, or MOH_RISING_SUN_DISC2, the game looks beside disc 1 for a
+                     file of the same name with "Disc 2" in place of "Disc 1"
   --user DIR         keep saves and settings in DIR
   --fullscreen       start in full screen
   --no-vsync         don't wait for the display
@@ -68,7 +70,9 @@ Options parseOptions(int argc, char** argv) {
       }
       return static_cast<int>(n);
     };
-    if (arg == "--user") {
+    if (arg == "--disc2") {
+      o.disc2 = value();
+    } else if (arg == "--user") {
       o.userPath = value();
     } else if (arg == "--dump-frames") {
       o.dumpDir = value();
@@ -110,6 +114,11 @@ Options parseOptions(int argc, char** argv) {
   if (o.disc.empty()) {
     if (const char* env = std::getenv("MOH_RISING_SUN_DISC")) {
       o.disc = env;
+    }
+  }
+  if (o.disc2.empty()) {
+    if (const char* env = std::getenv("MOH_RISING_SUN_DISC2")) {
+      o.disc2 = env;
     }
   }
   if (o.disc.empty()) {
