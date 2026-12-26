@@ -89,12 +89,28 @@
          body->flagTeam = teamWord;
      }
      LevelFileContentsStruct_ *resource = TLT_FindNextResourceByTypeAndVal((TLTResourceID)13, 0, g_levelWeaponSetID, 0);
-@@ -828,7 +832,100 @@
+@@ -828,7 +832,116 @@
      front = matrix.GetFront();
  }
  
 +// PC: the mouse and the weapon keys (pc/view.h, pc/input.h).
 +unsigned int PCTakeActions(bool inPlay);  // input.cpp
++int PCCrouchHeld();                       // input.cpp
++
++// PC: whether crouch is pressed for the player, with the crouch setting on hold: whenever they aren't as the key is, so
++// that standing waits for room and for the ground as it does. A controller's button works as before.
++static bool PCHoldCrouch(bool pressed, bool crouched) {
++    static bool byKey = false;  // the key crouched him
++    if (PCCrouchHeld()) {
++        byKey = true;
++        return !crouched;
++    }
++    if (byKey) {
++        byKey = crouched;
++        return crouched;
++    }
++    return pressed;
++}
 +static float s_pcMouseYawScale;    // what the mouse's turn is multiplied by this update: 0 when it can't turn the view
 +static float s_pcMousePitchScale;  // the same for pitch, the game's inverted look included
 +static int s_pcSwitchTo;           // the weapon (its crc) the next switch goes to, in place of the next one: 0 for none
@@ -190,7 +206,38 @@
      CVector3 previous = velocity;
      SetZ(previous, 0.0f);
  
-@@ -1013,6 +1110,8 @@
+@@ -939,6 +1052,8 @@
+         BeginStand();
+     } else {
+         bool crouch = (bool)Input(*this, 11);
++        if (pcCrouchHold() && playerIndex == 0)  // PC
++            crouch = PCHoldCrouch(crouch, pathBits.crouched);
+         if (crouch && flags.pitchWhileMounted && (onGround || pathBits.mmgBlocked)) {
+             if (pathBits.crouched)
+                 BeginStand();
+@@ -965,10 +1080,11 @@
+                 alternate = true;
+         }
+     }
++    const bool pcNoLeaning = pcNoLean() && playerIndex == 0;  // PC: he walks while aiming instead (below)
+     if (!pathBits.crouching && flags.pitchWhileMounted) {
+         if (pathBits.crouched) {
+             float peek = 0.0f;
+-            if (pathBits.bit27) {
++            if (pathBits.bit27 && !pcNoLeaning) {
+                 if (g_bInMultiplayerMode) {
+                     if (!alternate)
+                         peek = -Input(*this, 6) / 127.0f;
+@@ -981,7 +1097,7 @@
+             PeekUp(peek);
+         } else if (flags.canCrouch) {
+             float duck = 0.0f;
+-            if (pathBits.bit27 && onGround && !alternate) {
++            if (pathBits.bit27 && onGround && !alternate && !pcNoLeaning) {
+                 if (g_bInMultiplayerMode)
+                     duck = Input(*this, 6) / 127.0f;
+                 else
+@@ -1013,6 +1129,8 @@
              } else
                  pitchRate = sign * Input(*this, 9) * (PHYS_TURNSPEED * PHYS_UPDOWN_PERCENT / 127.0f);
              yawRate = -Input(*this, 8) * (PHYS_TURNSPEED / 127.0f);
@@ -199,7 +246,7 @@
              CPlayerWeaponObject *gun = GetCurrentPlayerWeapon();
              if (gun || pathBits.meleeImmune) {
                  float scale = 1.0f;
-@@ -1034,6 +1133,11 @@
+@@ -1034,11 +1152,25 @@
                      scale += scale;
                  pitchRate *= scale;
                  yawRate *= scale;
@@ -211,7 +258,22 @@
              }
          } else {
              yawRate = pitchRate = 0.0f;
-@@ -1143,8 +1247,18 @@
+         }
+-        if (!pathBits.bit17) {
++        if (!pathBits.bit17 && pcNoLeaning && !pathBits.mmgBlocked && !pathBits.binoculars && !pathBits.climbing) {
++            // PC: as when not aiming. In the air he goes on as he was.
++            if (onGround) {
++                const float scale = (g_bInMultiplayerMode ? MP_SPEED_SCALE : 1.0f) * (pathBits.crouched ? 0.25f : 1.0f);
++                const float forward = -Input(*this, 6) / 127.0f;
++                acceleration.x = Input(*this, 7) / 127.0f * PHYS_STRAFESPEED * scale;
++                acceleration.y = forward * (forward > 0.0f || g_bInMultiplayerMode ? PHYS_RUNSPEED : 0.06673340499f) * scale;
++            }
++            peekBase = localToWorld.GetPos();
++        } else if (!pathBits.bit17) {
+             acceleration.x = 0.0f;
+             acceleration.y = 0.0f;
+             if (!pathBits.mmgBlocked)
+@@ -1143,8 +1275,18 @@
              ACCUM_PUSH = 0.0f;
          }
          yawRate = MathFunClamp(yawRate, MIN_ANG_VEL_Z * turnMultiplier, MAX_ANG_VEL_Z * turnMultiplier);
@@ -231,7 +293,7 @@
                  if (flags.flag24) {
                      BSObjectTriggerEvent(script, 23, 0, 0, true);
                      flags.flag24 = 0;
-@@ -1157,6 +1271,9 @@
+@@ -1157,6 +1299,9 @@
          ShakeCamera(field_284, field_288, dt);
          field_e1c += yawRate * dt;
          field_e20 += pitchRate * dt;
@@ -241,7 +303,7 @@
          if (mmgYawLimit < 3.141592741f) {
              field_e1c = Min(mmgYawLimit, field_e1c);
              field_e1c = Max(-mmgYawLimit, field_e1c);
-@@ -1174,6 +1291,13 @@
+@@ -1174,6 +1319,13 @@
              field_e20 = limited;
          }
  
@@ -255,7 +317,7 @@
          if (field_e1c > 3.141592741f)
              field_e1c -= 6.283185482f;
          else if (field_e1c < -3.141592741f)
-@@ -1311,6 +1435,8 @@
+@@ -1311,6 +1463,8 @@
              else
                  sign = g_inputMgr.padOption ? -1.0f : 1.0f;
              pitchRate = sign * Input(*this, 9) * (PHYS_TURNSPEED * PHYS_UPDOWN_PERCENT / 127.0f);
@@ -264,7 +326,7 @@
              float turn = -Input(*this, 8);
              yawRate = turn * (PHYS_TURNSPEED / 127.0f);
              if ((float)fabs(turn) >= SPIN_THRESHOLD * turnMultiplier) {
-@@ -1451,8 +1577,12 @@
+@@ -1451,8 +1605,12 @@
                          BSObjectTriggerEvent(script, 19, 0, 0, false);
                      if (Input(*this, 14))
                          BSObjectTriggerEvent(script, 17, 0, 0, false);
@@ -278,7 +340,7 @@
                      if (secondary)
                          BSObjectTriggerEvent(script, 20, 0, 0, false);
                      else if (flags.flag13)
-@@ -1554,6 +1684,21 @@
+@@ -1554,6 +1712,21 @@
          ShakeCamera(field_284, field_288, dt);
          pitch += angularVelocityX * dt;
          yaw += angularVelocityZ * dt;
@@ -300,7 +362,7 @@
          if (yaw > 3.141592741f)
              yaw -= 6.283185482f;
          else if (yaw < -3.141592741f)
-@@ -2299,7 +2444,7 @@
+@@ -2299,7 +2472,7 @@
  struct PlayerScriptData {
      unsigned char unknown_0[4];
      int weaponCrc;
@@ -309,7 +371,7 @@
  };
  
  int CPlayerObject::CycleWeapon(int direction, int crc) {
-@@ -2603,6 +2748,7 @@
+@@ -2603,6 +2776,7 @@
  }
  
  void CPlayerObject::SetUsingMountedMachineGun(bool use, CStaticObject *gun) {
@@ -317,7 +379,7 @@
      if (use && !pathBits.meleeImmune && !pathBits.bit11) {
          mountedGun = gun;
          pathBits.bit12 = ((ISceneNode *)gun)->AsHierObject() != 0;
-@@ -2658,9 +2804,9 @@
+@@ -2658,9 +2832,9 @@
              pathBits.bit10 = 0;
              mmgTurnScale = 1.0f;
              if (trigger->GetChildType() == (int)0xf6798fe8)
@@ -329,7 +391,7 @@
          }
  
          mmgSavedProperties = mountedWeapon->properties;
-@@ -2728,11 +2874,11 @@
+@@ -2728,11 +2902,11 @@
              mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
              ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);
          }

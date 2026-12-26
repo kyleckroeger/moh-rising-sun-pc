@@ -32,6 +32,9 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
                      with a checksum of game memory; --dump-memory N writes frame N's memory to FILE.mem
   --fullscreen       start in full screen
   --no-vsync         don't wait for the display
+  --ui-dump DIR      for tests: draw the settings (F1) in software over the dumped frames, into DIR;
+                     --press FRAME:ui=ACTION works them (open, close, tab:NAME, click:X/Y, set:KEY=VALUE, skip...)
+  --window-test N    for tests: from frame N, switch to full screen and back, minimise and restore
   --fps N            show at most N frames a second (display: the display's rate, the default; max: no limit). The
                      game updates 30 times a second whatever this is; frames between updates move smoothly
   --smooth-motion on|off  off: show only the game's own 30 frames. Both are in settings.ini too (fps, smooth_motion)
@@ -134,6 +137,10 @@ Options parseOptions(int argc, char** argv) {
       o.headless = true;
     } else if (arg == "--fullscreen") {
       o.fullscreen = true;
+    } else if (arg == "--ui-dump") {
+      o.uiDump = value();
+    } else if (arg == "--window-test") {
+      o.windowTest = number();
     } else if (arg == "--fps") {
       const std::string text = value();
       o.fps = text == "display" ? -2 : text == "max" ? 0 : std::atoi(text.c_str());
@@ -160,7 +167,7 @@ Options parseOptions(int argc, char** argv) {
         o.blendTest.push_back(std::strtof(item.c_str(), nullptr));
       }
     } else if (arg == "--no-vsync") {
-      o.vsync = false;
+      o.vsync = 0;
     } else if (arg == "--verbose") {
       o.verbose = true;
     } else if (arg == "--help" || arg == "-h") {

@@ -10,10 +10,17 @@
 #include "keyboard.hpp"
 #include "mouse.hpp"
 #include "disc.hpp"
+#include "first_start.hpp"
+#include "focus_pause.hpp"
+#include "motion_blur.hpp"
 #include "options.hpp"
 #include "original_data.hpp"
+#include "present_filter.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
+#include "settings_overlay.hpp"
+#include "user_settings.hpp"
+#include "window_state.hpp"
 #include "draw_tags.hpp"
 #include "object_blend.hpp"
 #include "smooth_view.hpp"
@@ -25,15 +32,21 @@
 #include <aurora/aurora.h>
 #include <aurora/dvd.h>
 #include <aurora/event.h>
+#include <aurora/gfx.h>
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
+#include <dolphin/vi.h>
 #include <pc/gx.h>
 #include <pc/os.h>
+#include <pc/restart.h>
 #include <pc/vi.h>
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_video.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -50,6 +63,7 @@ namespace {
 constexpr u32 kAudioMemory = 16u * 1024 * 1024;  // ARAM, as on the GameCube
 
 pc::Options g_options;
+SDL_Window* g_window = nullptr;
 int g_frames = 0;
 bool g_black = true;
 
@@ -62,79 +76,117 @@ void log(AuroraLogLevel level, const char* module, const char* message, unsigned
   }
 }
 
-// A setting of settings.ini, or its default if it's missing or out of range.
-double numberSetting(const char* key, double fallback, double least, double most) {
-  const std::string text = pc::settings().get(key);
-  char* end = nullptr;
-  const double value = std::strtod(text.c_str(), &end);
-  if (text.empty()) {
-    return fallback;
-  }
-  if (*end != '\0' || !(value >= least && value <= most)) {
-    std::fprintf(stderr, "settings.ini: %s must be a number from %g to %g, not %s\n", key, least, most, text.c_str());
-    return fallback;
-  }
-  return value;
-}
+constexpr char kAppName[] = "Medal of Honor Rising Sun";
 
-void initInput(const AuroraInfo& info) {
-  const std::string userDir = info.userPath != nullptr ? info.userPath : "";
-  if (!userDir.empty()) {
-    pc::settings().load(std::filesystem::path{userDir} / "settings.ini");
+// How many frames a second to present: a number, max (0), or the display's rate.
+int presentRate(const std::string& fps) {
+  if (fps == "max") {
+    return 0;
   }
-  pc::initMouse(g_options.headless ? nullptr : info.window, numberSetting("mouse_sensitivity", 1.5, 0.01, 100.0),
-                pc::settings().get("invert_mouse") == "on", pc::scriptedInput());
-  pc::setAimSensitivity(numberSetting("aim_sensitivity", 0.75, 0.01, 10.0), numberSetting("scope_sensitivity", 0.75, 0.01, 10.0));
-  pc::loadBindings(userDir);
-  if (!g_options.headless && !pc::scriptedInput()) {
-    pc::initBindings();
-  }
-}
-
-// The picture's shape, after initInput has read settings.ini. A headless run keeps the game's shape unless told, so
-// tests look the same whatever the settings.
-void initPicture() {
-  std::string aspect = g_options.aspect;
-  if (aspect.empty()) {
-    aspect = g_options.headless ? "original" : pc::settings().get("aspect");
-  }
-  pc::setAspect(aspect != "original");
-  pc::initWidePass(g_options.widePass);
-  pc::initWideStats(g_options.wideStats, g_options.dumpMemory);
-  pc::setHudEdges(pc::settings().get("hud") != "center");
-}
-
-// How many frames a second to present: the setting's number, max (0), or the display's rate.
-int presentRate(int fps, SDL_Window* window) {
-  if (fps == -1) {
-    const std::string text = pc::settings().get("fps");
-    fps = text == "max" ? 0 : std::atoi(text.c_str());
-    if (fps <= 0 && text != "max") {
-      fps = -2;
-    }
-  }
-  if (fps >= 0) {
-    return fps;
+  if (const int n = std::atoi(fps.c_str()); n > 0) {
+    return n;
   }
   const SDL_DisplayMode* mode =
-      window != nullptr ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : nullptr;
+      g_window != nullptr ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_window)) : nullptr;
   return mode != nullptr && mode->refresh_rate > 0.0f ? static_cast<int>(std::lround(mode->refresh_rate)) : 60;
 }
 
+// Lines the game is drawn with: the setting's, or as many as the window shows.
+void setResolution(const std::string& value) {
+  const float height = value == "original" ? 448.0f : std::strtof(value.c_str(), nullptr);  // window: 0
+  VISetFrameBufferScale(height / 448.0f);
+}
+
+void setAimSensitivity() {
+  const pc::SettingsModel& model = pc::userSettings();
+  pc::setAimSensitivity(model.number("aim_sensitivity"), model.number("scope_sensitivity"));
+}
+
+// A setting changed in the settings overlay, applied to the running game: false if it can't be until a restart.
+bool applySetting(const std::string& key, const std::string& value) {
+  const bool on = value == "on";
+  if (key == "resolution") {
+    setResolution(value);
+  } else if (key == "fullscreen") {
+    if (g_window == nullptr) {
+      return false;
+    }
+    pc::setWindowFullscreen(on);
+  } else if (key == "vsync") {
+    if (!pc::presentPaced()) {
+      aurora_enable_vsync(on);
+    }
+    aurora_allow_tearing(!on);
+  } else if (key == "fps") {
+    if (!pc::presentPaced()) {
+      return presentRate(value) == 30;
+    }
+    pc::setPresentRate(presentRate(value));
+  } else if (key == "master_volume") {
+    pc::setMasterVolume(std::atoi(value.c_str()));
+  } else if (key == "mouse_sensitivity") {
+    pc::setMouseSensitivity(std::strtod(value.c_str(), nullptr));
+  } else if (key == "aim_sensitivity" || key == "scope_sensitivity") {
+    setAimSensitivity();
+  } else if (key == "invert_mouse") {
+    pc::setInvertMouse(on);
+  } else if (key == "keyboard_layout") {
+    pc::setNoLean(value == "nolean");
+  } else if (key == "crouch_mode") {
+    pc::setCrouchHold(value == "hold");
+  } else if (key == "crosshair") {
+    pc::setCrosshairAlways(value == "always");
+  } else if (key == "aspect") {
+    pc::setAspect(value == "fill");
+  } else if (key == "hud") {
+    pc::setHudEdges(value != "center");
+  } else if (key == "pause_on_focus_loss") {
+    pc::setFocusPause(on);
+  } else if (key == "fps_counter") {
+    pc::setFpsCounter(on);
+  } else if (key == "motion_blur") {
+    pc::setMotionBlur(value, g_options.headless);
+  } else if (pc::isPresentSetting(key)) {
+    pc::applyPresentFilter(pc::userSettings());
+  } else {
+    return false;
+  }
+  return true;
+}
+
+// Every setting that can change while the game runs, as it starts. A headless run keeps the game's shape and size
+// unless told, so tests look the same whatever the settings.
+void applySettings() {
+  const pc::SettingsModel& model = pc::userSettings();
+  std::string aspect = g_options.aspect;
+  if (aspect.empty()) {
+    aspect = g_options.headless ? "original" : model.get("aspect");
+  }
+  applySetting("aspect", aspect);
+  for (const char* key : {"hud", "master_volume", "mouse_sensitivity", "aim_sensitivity", "invert_mouse",
+                          "keyboard_layout", "crouch_mode", "crosshair", "pause_on_focus_loss"}) {
+    applySetting(key, model.get(key));
+  }
+  if (!g_options.headless) {
+    for (const char* key : {"resolution", "motion_blur", "look", "fps_counter"}) {
+      applySetting(key, model.get(key));
+    }
+  }
+}
+
 // Frames between the game's updates (smooth_view.hpp). Not in runs that must be the same every time.
-void initSmoothMotion(const AuroraInfo& info) {
+void initSmoothMotion() {
   pc::initViewLog(g_options.viewLog);
   const bool on = g_options.smoothMotion >= 0 ? g_options.smoothMotion != 0
-                                              : pc::settings().get("smooth_motion") != "off";
+                                              : pc::userSettings().on("smooth_motion");
   const bool test = !g_options.blendTest.empty();
   if (!on || (!test && (g_options.headless || g_options.lockstep))) {
     return;
   }
   pc::SmoothOptions options;
-  options.fps = presentRate(g_options.fps, info.window);
-  if (!test && options.fps > 0 && options.fps <= 30) {
-    return;  // the game's own frames only
-  }
+  options.fps = g_options.fps == -2   ? presentRate("display")
+                : g_options.fps >= 0 ? g_options.fps
+                                     : presentRate(pc::userSettings().get("fps"));
   options.latency = g_options.latency;
   options.testAlphas = g_options.blendTest;
   options.testDir = g_options.dumpDir;
@@ -155,6 +207,7 @@ void hostIdle() {
 
 // Other game threads may be parked anywhere, so nothing is unwound.
 [[noreturn]] void quit(int code) {
+  pc::saveWindowSettings();
   std::fflush(nullptr);
   std::_Exit(code);
 }
@@ -167,6 +220,18 @@ void pumpEvents() {
   }
   pc::updateKeyboardPad(g_frames);
   pc::updateMouseCapture();
+  pc::updateWindow();
+  // Alt+Enter changes full screen too: the settings show it.
+  if (g_window != nullptr) {
+    pc::userSettings().observe("fullscreen", pc::windowFullscreen() ? "on" : "off");
+  }
+  if (g_options.windowTest != 0 && !pc::windowTestStep(g_frames, g_options.windowTest)) {
+    quit(0);
+  }
+  if (pc::overlayQuit()) {
+    std::fprintf(stderr, "quit: asked for in the settings\n");
+    quit(0);
+  }
 }
 
 void beginFrame() {
@@ -188,6 +253,7 @@ void onFrame(void*, BOOL black) {
     return;
   }
   ++g_frames;
+  pc::overlayFrame(g_frames);
   pc::endMouseFrame();
   pc::endWidePassFrame(g_frames);
   pc::attachFrameView();
@@ -201,6 +267,30 @@ void onFrame(void*, BOOL black) {
 }
 
 void onDisplayCopy() { pc::dumpFrame(g_frames); }
+
+// The first start's question (first_start.hpp), before the game: frames with only it.
+void runFirstStart() {
+  pc::openFirstStart();
+  auto next = std::chrono::steady_clock::now();
+  while (pc::firstStartOpen()) {
+    ++g_frames;
+    pc::overlayFrame(g_frames);
+    pc::attachFrameView();
+    pc::dumpFrame(g_frames);
+    aurora_end_frame();
+    next = std::max(next + std::chrono::microseconds(8333), std::chrono::steady_clock::now());
+    std::this_thread::sleep_until(next);
+    pumpEvents();
+    if (g_options.exitAfter != 0 && g_frames >= g_options.exitAfter) {
+      quit(0);
+    }
+    beginFrame();
+  }
+  if (pc::userSettings().anyRestartNeeded()) {
+    std::fprintf(stderr, "first start: starting again for the settings that need it\n");
+    pcRestartGame();
+  }
+}
 
 }  // namespace
 
@@ -219,15 +309,46 @@ int main(int argc, char** argv) {
 
   pc::setWinAfter(g_options.winAfter);
 
+  // The user folder: saves, settings and bindings. --user's, or %APPDATA%\\Medal of Honor Rising Sun.
+  std::string userPath = g_options.userPath;
+  if (userPath.empty()) {
+    if (char* path = SDL_GetPrefPath(nullptr, kAppName)) {  // made if it isn't there
+      userPath = path;
+      SDL_free(path);
+    }
+  } else {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path{userPath}, ec);
+  }
+  // A player's run, as opposed to a test's: it may take over the screen and ask questions.
+  const bool interactive =
+      !g_options.headless && !g_options.lockstep && !pc::scriptedInput() && g_options.windowTest == 0;
+  pc::settings().load(std::filesystem::path{userPath} / "settings.ini");
+  pc::SettingsModel& model = pc::userSettings();
+  model.load(&pc::settings());
+  if (g_options.vsync < 0) {
+    g_options.vsync = model.on("vsync");
+  }
+
   AuroraConfig config{};
-  config.appName = "Medal of Honor Rising Sun";
-  config.userPath = g_options.userPath.empty() ? nullptr : g_options.userPath.c_str();
-  config.vsync = g_options.vsync;
-  config.startFullscreen = g_options.fullscreen;
-  config.windowPosX = -1;
-  config.windowPosY = -1;
-  config.windowWidth = g_options.width != 0 ? g_options.width : 1280;
-  config.windowHeight = g_options.height != 0 ? g_options.height : 960;
+  config.appName = kAppName;
+  config.userPath = userPath.empty() ? nullptr : userPath.c_str();
+  config.vsync = g_options.vsync != 0;
+  if (!g_options.headless) {
+    const std::string backend = model.get("backend");
+    config.desiredBackend = backend == "d3d12" ? BACKEND_D3D12 : backend == "vulkan" ? BACKEND_VULKAN : BACKEND_AUTO;
+    config.msaa = static_cast<uint32_t>(model.number("msaa"));
+    config.forceTextureAnisotropy = static_cast<uint16_t>(model.number("aniso"));
+    config.imGuiInitCallback = [](const AuroraWindowSize*) { pc::addOverlayFonts(); };
+    pc::loadWindowSettings(config, g_options.fullscreen, interactive);  // where it was last time
+    if (!interactive) {
+      SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");  // a test's window leaves the focus where it is
+    }
+  }
+  if (g_options.width != 0) {
+    config.windowWidth = g_options.width;
+    config.windowHeight = g_options.height;
+  }
   config.allowCpuAdapter = true;  // Windows' software renderer, where there is no GPU
   config.emulateXfb = true;       // the copy to the display clears the EFB
   config.logCallback = log;
@@ -243,12 +364,33 @@ int main(int argc, char** argv) {
 
   pc::setRestartArguments(argc, argv, info.userPath);
   pc::loadRestartState(g_options);
-  initInput(info);
-  initPicture();
+  g_window = g_options.headless ? nullptr : info.window;
+  pc::initWindow(g_window);
+  pc::initMouse(g_window, model.number("mouse_sensitivity"), model.on("invert_mouse"), pc::scriptedInput());
+  pc::loadBindings(userPath);
+  if (!g_options.headless && !pc::scriptedInput()) {
+    pc::initBindings();
+  }
+  if (interactive) {
+    pc::initFocusPause(g_window);
+  }
+  pc::initWidePass(g_options.widePass);
+  pc::initWideStats(g_options.wideStats, g_options.dumpMemory);
+  model.setApplier(applySetting);
+  applySettings();
+  aurora_allow_tearing(g_options.vsync == 0);
+  pc::OverlayOptions overlay;
+  overlay.dumpDir = g_options.uiDump;
+  overlay.dumpEvery = g_options.dumpEvery;
+  if (g_options.headless && g_options.width >= 640) {
+    overlay.dumpWidth = g_options.width;
+    overlay.dumpHeight = g_options.height;
+  }
+  pc::initOverlay(g_window, overlay);
   if (g_options.blendTest.empty()) {
     pc::initFrameDump(g_options.dumpDir, g_options.dumpEvery);
   }
-  initSmoothMotion(info);
+  initSmoothMotion();
   if (g_options.lockstep) {
     pcOSSetLockstep();
   }
@@ -263,6 +405,9 @@ int main(int argc, char** argv) {
   beginFrame();
   if (!pc::loadOriginalData()) {
     quit(2);
+  }
+  if (g_options.restartState.empty() && pc::firstStartWanted(!interactive)) {
+    runFirstStart();
   }
   pc::runGameConstructors();
   quit(pcGameMain());

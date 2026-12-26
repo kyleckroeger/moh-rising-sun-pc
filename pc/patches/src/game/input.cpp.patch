@@ -30,7 +30,7 @@
      if (PAD_scan(0xffff))
          return 1;
      for (int i = 0; i < GetNumDevices(); i++) {
-@@ -283,3 +291,97 @@
+@@ -283,3 +291,101 @@
          badControllerSet = 1;
      }
  }
@@ -42,6 +42,7 @@
 +static int s_pcSeenUpdates;       // as of the last input update
 +static int s_pcPrevious[PC_INPUT_KEYS];  // the keyboard's last value of each edge key
 +static unsigned int s_pcHeld;     // PC_ACTION_* held at the last input update
++static int s_pcCrouchHeld;        // the keyboard's crouch key held in play (PCCrouchHeld)
 +static unsigned int s_pcPressed;  // and pressed since the player last took them
 +
 +// CInputManager::Update's value for an analog byte of the first controller. The byte is a key's: 0, 1 or 255.
@@ -87,6 +88,7 @@
 +    s_pcSeenUpdates = s_pcPlayerUpdates;
 +    PCInputKeys in;
 +    s_pcAnyKey = pcInputKeys(inPlay ? PC_INPUT_PLAY : g_GameFlow.levelIsShell ? PC_INPUT_MENU : PC_INPUT_PAUSE, &in);
++    s_pcCrouchHeld = inPlay && in.down[11];
 +    for (int j = 0; j < PC_INPUT_KEYS; ++j) {
 +        int flags = table[j].flags;
 +        int value = in.down[j];
@@ -118,6 +120,8 @@
 +    if (!inPlay)
 +        s_pcPressed = 0;
 +}
++
++int PCCrouchHeld() { return s_pcCrouchHeld; }  // PC
 +
 +// PC: called by the first player's update before it reads its keys. Counts the update if the player is in play, so
 +// the keyboard's next input update uses the player's bindings, and returns the PC actions pressed since the last call.

@@ -1,5 +1,7 @@
 #include "restart.hpp"
 
+#include "window_state.hpp"
+
 #include <pc/restart.h>
 
 #include <cerrno>
@@ -70,6 +72,7 @@ extern "C" {
 void* pcRestartBlock(void) { return g_block; }
 
 void pcRestartGame(void) {
+  pc::saveWindowSettings();
   std::FILE* f = std::fopen(g_statePath.c_str(), "wb");
   const bool saved = f != nullptr && std::fwrite(g_block, 1, sizeof g_block, f) == sizeof g_block;
   if (f == nullptr || std::fclose(f) != 0 || !saved) {

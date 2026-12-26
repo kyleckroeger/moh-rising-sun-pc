@@ -47,12 +47,14 @@ target_include_directories(moh_game PRIVATE ${DECOMP_GAME_INCLUDES})
 # The host's main() calls it.
 set_source_files_properties("${PC_GAME_DIR}/src/game/Moh3.cpp" PROPERTIES COMPILE_DEFINITIONS main=pcGameMain)
 
-add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp frame_dump.cpp keyboard.cpp mouse.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp start_level.cpp crash.cpp audio_output.cpp
+add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp frame_dump.cpp keyboard.cpp mouse.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp
+  motion_blur.cpp present_filter.cpp user_settings.cpp settings_overlay.cpp first_start.cpp focus_pause.cpp window_state.cpp
+  start_level.cpp crash.cpp audio_output.cpp
   game_memory.cpp game_constructors.cpp original_data.cpp moh_rising_sun.rc)
 set_source_files_properties(moh_rising_sun.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/moh_rising_sun.manifest")
 target_link_libraries(moh_rising_sun PRIVATE moh_game pc_sdk
-  aurora::core aurora::os aurora::gx aurora::vi aurora::dvd aurora::card aurora::pad aurora::si aurora::mtx)
+  aurora::core aurora::os aurora::gx aurora::vi aurora::dvd aurora::card aurora::pad aurora::si aurora::mtx imgui)
 
 # The .exe and the DLLs it needs, alone in a folder that runs from anywhere.
 set(_dist "${PROJECT_BINARY_DIR}/moh-rising-sun")

@@ -10,6 +10,8 @@
 // runs stay reproducible.
 
 #include "bindings.hpp"
+
+#include "focus_pause.hpp"
 #include "settings.hpp"
 
 #include <SDL3/SDL_events.h>
@@ -727,6 +729,19 @@ int bindingsFrame() {
 
 }  // namespace pc
 
+namespace pc {
+namespace {
+std::atomic_bool g_crouchHold{false}, g_noLean{false}, g_crosshairAlways{false};
+}
+void setCrouchHold(bool on) { g_crouchHold = on; }
+void setNoLean(bool on) { g_noLean = on; }
+void setCrosshairAlways(bool on) { g_crosshairAlways = on; }
+}  // namespace pc
+
+extern "C" BOOL pcCrouchHold(void) { return pc::g_crouchHold; }
+extern "C" BOOL pcNoLean(void) { return pc::g_noLean; }
+extern "C" BOOL pcCrosshairAlways(void) { return pc::g_crosshairAlways; }
+
 extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
   using namespace pc;
   bool now[kInputs];
@@ -784,6 +799,20 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
         break;
       }
     }
+  }
+  // A pause owed (focus_pause.hpp): the pause key pressed for the player, again every other update until it's taken.
+  static bool pausePressed = false;
+  if (context == PC_INPUT_PLAY && pauseOwed()) {
+    pausePressed = !pausePressed;
+    if (pausePressed) {
+      out->down[kActions[kPause].target] = 1;
+      any = true;
+    }
+  } else {
+    if (context == PC_INPUT_PAUSE && pausePressed) {
+      cancelPause();
+    }
+    pausePressed = false;
   }
   for (int axis = 0; axis < kAxes; ++axis) {
     if (axes[axis] != 0) {

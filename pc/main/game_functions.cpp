@@ -3,8 +3,12 @@
 #include "CAIStatus.h"
 #include "CAIStatusInline.h"
 #include "DebugMsg.h"
+#include "GameSettings.h"
 #include "ISceneNode.h"
 #include "MathFun.h"
+#include "SoundControls.h"
+
+#include <pc/game_options.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -35,4 +39,51 @@ void srand(unsigned int seed) { randNext = seed; }
 int rand() {
   randNext = randNext * 1103515245 + 12345;
   return static_cast<int>(randNext & 0x7fffffff);
+}
+
+// The game's own options for the settings overlay (pc/game_options.h), changed as HandlerAudioConfig and
+// HandlerHUDPreferences change them.
+static SPlayerProfile* playerProfile() {
+  SCoreGameSettings* settings = g_GameSettings.profile;
+  if (settings == nullptr || settings->profileIndex[0] < 0 || settings->profileIndex[0] >= 4) {
+    return nullptr;
+  }
+  return &settings->profiles[settings->profileIndex[0]];
+}
+
+extern "C" int pcGameOption(int option) {
+  const SPlayerProfile* profile = playerProfile();
+  if (profile == nullptr) {
+    return -1;
+  }
+  switch (option) {
+  case PC_GAME_EFFECTS_VOLUME: return static_cast<int>(profile->volumeA * 100.0f + 0.5f);
+  case PC_GAME_MUSIC_VOLUME: return static_cast<int>(profile->volumeB * 100.0f + 0.5f);
+  case PC_GAME_SOUND_MODE: return g_GameSettings.GetSoundModeValue(0);
+  case PC_GAME_SUBTITLES: return profile->languageSelected != 0;
+  case PC_GAME_CROSSHAIRS: return profile->controllerPrefs.crosshairs != 0;
+  }
+  return -1;
+}
+
+extern "C" BOOL pcSetGameOption(int option, int value) {
+  SPlayerProfile* profile = playerProfile();
+  const int most = option <= PC_GAME_MUSIC_VOLUME ? 100 : option == PC_GAME_SOUND_MODE ? 2 : 1;
+  if (profile == nullptr || option < 0 || option > PC_GAME_CROSSHAIRS || value < 0 || value > most) {
+    return FALSE;
+  }
+  switch (option) {
+  case PC_GAME_EFFECTS_VOLUME:
+  case PC_GAME_MUSIC_VOLUME:
+    (option == PC_GAME_MUSIC_VOLUME ? profile->volumeB : profile->volumeA) = value / 100.0f;
+    SoundSetVolumes(profile->volumeA, profile->volumeB);
+    break;
+  case PC_GAME_SOUND_MODE:
+    g_GameSettings.SetSoundModeValue(0, static_cast<ESoundMode>(value));
+    g_GameSettings.InitAudioFromOptions(0, true);
+    break;
+  case PC_GAME_SUBTITLES: profile->languageSelected = value; break;
+  case PC_GAME_CROSSHAIRS: profile->controllerPrefs.crosshairs = value; break;
+  }
+  return TRUE;
 }

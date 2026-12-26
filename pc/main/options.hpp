@@ -27,7 +27,9 @@ struct Options {
   bool headless = false;
   bool lockstep = false;  // reproducible runs (pcOSSetLockstep); no sound output
   bool fullscreen = false;
-  bool vsync = true;
+  int vsync = -1;            // -1: settings.ini's
+  std::string uiDump;        // draw the settings overlay in software into pictures here (settings_overlay.hpp)
+  int windowTest = 0;        // from this frame, try full screen and back (window_state.hpp)
   int fps = -1;              // -1: settings.ini's; -2: the display's rate; 0: no limit
   int smoothMotion = -1;     // -1: settings.ini's
   bool latency = false;

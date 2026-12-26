@@ -2,6 +2,7 @@
 
 #include "bindings.hpp"
 #include "mouse.hpp"
+#include "settings_overlay.hpp"
 
 #include <dolphin/pad.h>
 
@@ -91,6 +92,12 @@ bool setScriptedPresses(const std::string& list) {
     g_scripted = true;
     const std::string what = rest + 1;
     if (parseMouseMove(what, static_cast<int>(frame))) {
+      continue;
+    }
+    if (what.rfind("ui=", 0) == 0) {  // the settings overlay's, not the game's
+      if (!addOverlayScript(static_cast<int>(frame), what.substr(3))) {
+        return false;
+      }
       continue;
     }
     if (what.rfind("key=", 0) == 0) {

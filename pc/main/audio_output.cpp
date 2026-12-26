@@ -5,6 +5,7 @@
 #include <SDL3/SDL_init.h>
 #include <pc/ax.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdio>
@@ -18,6 +19,7 @@ constexpr int kChannels = 2;
 constexpr int kSampleBytes = kChannels * sizeof(s16);
 
 SDL_AudioStream* stream;
+float gain = 1.0f;
 std::FILE* wav;
 u32 wavBytes;
 
@@ -64,6 +66,15 @@ constexpr pcAXOutput kOutput{queued, write};
 
 }  // namespace
 
+void setMasterVolume(int percent) {
+  // As ears hear it: half the setting sounds about half as loud.
+  const float share = std::clamp(percent, 0, 100) / 100.0f;
+  gain = share * share;
+  if (stream != nullptr) {
+    SDL_SetAudioStreamGain(stream, gain);
+  }
+}
+
 void initAudio(bool play, const std::string& dumpPath) {
   if (!dumpPath.empty()) {
     wav = std::fopen(dumpPath.c_str(), "wb");
@@ -83,6 +94,7 @@ void initAudio(bool play, const std::string& dumpPath) {
     if (stream == nullptr) {
       std::fprintf(stderr, "no sound: %s\n", SDL_GetError());
     } else {
+      SDL_SetAudioStreamGain(stream, gain);
       SDL_ResumeAudioStreamDevice(stream);
     }
   }

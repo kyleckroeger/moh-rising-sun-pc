@@ -1,14 +1,21 @@
 --- a/src/ui/HeadsUpDisplay.cpp
 +++ b/src/ui/HeadsUpDisplay.cpp
-@@ -2,6 +2,7 @@
+@@ -2,6 +2,8 @@
  // stamps at a level's start. AI-assisted GR8E69 reconstruction with Medal of Honor: Frontline as a semantic reference.
  // Frontline's UserInterface.cpp by kyleckroeger and contributors (CC0) informed the control flow and the stamps.
  // The names of the file's variables come from the symbol table. See docs/research/hud-drawing.md and docs/Rendering.md.
++#include <pc/input.h>  // PC
 +#include <pc/widescreen.h>  // PC
  #include "profile.h"
  #include <map>
  #include "DwiContainers.h"
-@@ -382,6 +383,30 @@
+@@ -378,10 +380,36 @@
+ }
+ 
+ static inline int CrosshairEnabled(IMovingSceneNode *player) {
++    if (pcCrosshairAlways() && player->GetPlayerIndex() == 0)  // PC (pc/input.h)
++        return 1;
+     SPlayerProfile *profile = &g_GameSettings.profile->profiles[g_GameSettings.profile->profileIndex[player->GetPlayerIndex()]];
      return profile->unknown_29;
  }
  
@@ -39,7 +46,7 @@
  void CHeadsUpDisplay::Draw(float elapsed) {
      static int firstframe = 1;
      Update(elapsed);
-@@ -479,11 +504,15 @@
+@@ -479,11 +507,15 @@
                          aiming = 0;
                      }
                      if ((!(player->pathFlags & 0x4000) && !aiming) || reloading) {
@@ -55,7 +62,7 @@
                      }
                      if (weapon && ((player->pathFlags & 0x08000000) || CrosshairEnabled(player)) &&
                              (!weapon->weapon->reloading || !ammo)) {
-@@ -497,6 +526,7 @@
+@@ -497,6 +529,7 @@
                                  {0.0f, 1.0f, 0.0f, bottom, 0.0f, {128, 128, 128, 255}},
                              };
                              weapon->aimOverlay->DrawPoly(v, 4, CSprite::Polygon);
@@ -63,7 +70,7 @@
                          } else if (weapon->crosshair) {
                              CSprite *cursor = weapon->crosshair;
                              float x = (int)CScreen::m_sWidth * 0.5f - cursor->width * 0.5f;
-@@ -515,6 +545,7 @@
+@@ -515,6 +548,7 @@
                      {0.0f, 1.0f, 0.0f, bottom, 0.0f, {128, 128, 128, 255}},
                  };
                  player->binocularOverlay->DrawPoly(v, 4, CSprite::Polygon);
@@ -71,7 +78,7 @@
              }
          } else {
              memcpy(TempVerts, LetterBoxVerts, sizeof(LetterBoxVerts));
-@@ -557,8 +588,10 @@
+@@ -557,8 +591,10 @@
                  break;
              }
              }

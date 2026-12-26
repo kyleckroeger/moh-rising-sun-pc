@@ -138,3 +138,17 @@ display (or `fps`) asks, with the camera and what moves placed in between (`--sm
 - To check it: `--view-log` (`off_place`, `off_turn` and `off_mouse` should be 0 on foot), `--blend-log` (what was left
   still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its own).
   The tags lie in the draw queue in game memory, so `--wide-stats` checksums differ with smoothing on; nothing else may.
+
+## Settings
+
+F1 opens the settings over the game (`settings_overlay.cpp`, Dear ImGui); `user_settings.cpp` is the list, each written
+to `settings.ini` at once and applied by `applySetting` in `main.cpp`. At the first start `first_start.cpp` asks for
+Modern or Classic, which set several.
+
+- The game's own options (volumes, sound format, subtitles, crosshairs) are read and changed in the player's profile, as
+  its Options screens do (`pc/game_options.h`), so both agree.
+- Three settings change how the player moves, only in `player.cpp` and `HeadsUpDisplay.cpp` and only when on
+  (`pc/input.h`): hold to crouch, walking while aiming, and the crosshair.
+- Opening the settings or switching away owes the game a pause (`focus_pause.cpp`): the pause key is pressed for the
+  player while he is in play, so the game's own pause screen opens.
+- To check it without a window: `--ui-dump DIR` with `--press FRAME:ui=ACTION`. `--window-test N` tries full screen.

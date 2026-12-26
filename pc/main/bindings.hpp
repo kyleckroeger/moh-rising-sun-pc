@@ -72,6 +72,11 @@ std::string inputLabel(int input);
 // Which bindings applied at the last input update: PC_INPUT_MENU, PC_INPUT_PLAY or PC_INPUT_PAUSE (pc/input.h).
 int bindingsContext();
 
+// The settings that change how the keyboard plays (pc/input.h).
+void setCrouchHold(bool on);
+void setNoLean(bool on);
+void setCrosshairAlways(bool on);
+
 // While the settings overlay is open: no key or mouse button reaches the game, and those held when it closes do
 // nothing until they're let go.
 void setBindingsBlocked(bool blocked);

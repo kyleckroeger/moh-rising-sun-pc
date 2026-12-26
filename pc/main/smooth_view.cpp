@@ -211,6 +211,8 @@ u32 g_onHand = 0;  // the frame last presented
 float g_lastFix[4][4]{};
 double g_lastPhase = -1.0;
 
+bool g_paced = false;
+
 // --latency.
 bool g_latency = false;
 int64_t g_statsNs = 0;
@@ -455,11 +457,14 @@ void initSmoothView(const SmoothOptions& options) {
     return;
   }
   setPresentRate(options.fps);
+  g_paced = true;
   // The port paces presenting. Without vsync Aurora presents in mailbox mode, which doesn't tear.
   aurora_enable_vsync(false);
   aurora_set_replay_presents(true);
   aurora_set_replay_hook(replay);
 }
+
+bool presentPaced() { return g_paced; }
 
 void setPresentRate(int fps) { g_intervalNs = fps > 0 ? 1'000'000'000LL / fps : 0; }
 

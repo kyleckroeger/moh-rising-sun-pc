@@ -30,6 +30,9 @@ void initViewLog(const std::string& path);
 void attachFrameView();
 
 // What a frame carries, for blending its objects: false if it has nothing.
+// Whether the port presents frames itself (then Aurora's own vsync stays off).
+bool presentPaced();
+
 struct FrameInfo {
   unsigned frame = 0;       // the game frame's number, from 1
   bool hasView = false;
