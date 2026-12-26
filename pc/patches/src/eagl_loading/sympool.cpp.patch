@@ -9,3 +9,11 @@
  }
  
  void *SymbolPool::Search(const char *Name, bool &Valid) {
+@@ -124,6 +124,7 @@
+ const char *SymbolPool::AddSymbol(const char *Name, void *Address) {
+     EAGLInternal::SymbolEntry *p = (EAGLInternal::SymbolEntry *)EAGLInternal::EAGLMalloc(
+         strlen(Name) + sizeof(*p) + 1, "EAGL::SymbolEntry");
++    memset(p, 0, (strlen(Name) + sizeof(*p) + 1 + 7) & ~7); // PC: nothing left of what the memory held before
+     p->Address = Address;
+     strcpy((char *)(p + 1), Name);
+     Insert(Name, p);

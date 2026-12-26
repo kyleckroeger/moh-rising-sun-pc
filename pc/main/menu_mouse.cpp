@@ -12,6 +12,8 @@
 
 #include "menu_mouse.hpp"
 
+#include "pause_settings.hpp"
+
 #include "settings_overlay.hpp"
 
 #include <SDL3/SDL_events.h>
@@ -266,6 +268,9 @@ int clickKey(float x, float y) {
       return key;
     }
   }
+  if (pointPauseSettings(x, y, false)) {
+    return kKeySettings;
+  }
   int buttons = 0;
   bool accepts = false;
   for (auto package = g_packages.rbegin(); package != g_packages.rend(); ++package) {
@@ -389,6 +394,25 @@ bool menuSeen(const std::string& name) { return g_seen.count(name + ".fng") != 0
 
 bool menuOnTop(const std::string& name) {
   return g_sinceButtons <= kGone && !g_packages.empty() && g_packages.back().name == name + ".fng";
+}
+
+bool menuCurrent(const std::string& name) {
+  return g_sinceButtons <= kGone && !g_packages.empty() &&
+         std::any_of(g_packages.back().buttons.begin(), g_packages.back().buttons.end(),
+                     [&](const Button& button) { return button.current && button.name == name; });
+}
+
+std::string menuTextOnLine(const std::string& named, float y) {
+  const Box* best = nullptr;
+  float nearest = 12.0f;
+  for (const auto& [object, box] : g_drawn) {
+    const float off = std::abs(0.5f * (box.y0 + box.y1) - y);
+    if (!box.text.empty() && box.name.find(named) != std::string::npos && off < nearest) {
+      best = &box;
+      nearest = off;
+    }
+  }
+  return best != nullptr ? best->text : std::string();
 }
 
 bool menuKeyboard() { return g_sinceButtons <= kGone && !g_packages.empty() && keyboard() != nullptr; }
@@ -518,10 +542,10 @@ extern "C" BOOL pcMenuSettingsHint(const char* name) {
   if (name == nullptr || (std::strcmp(name, "Shell.fng") != 0 && std::strcmp(name, "Pause.fng") != 0)) {
     return FALSE;
   }
-  // Not on the pause screen's Notes, whose score reaches there.
+  // Not on the pause screen's Notes, whose score reaches there, nor its Preferences, which have a line for the settings.
   static const std::unordered_set<std::string> kScreens = {
       "Single_Multiplayer_selection.fng", "MainMenu.fng", "Option_overlay.fng", "ObjectivesOverlay.fng",
-      "Preferences.fng",                  "LoadRestart.fng"};
+      "LoadRestart.fng"};
   return std::any_of(g_packages.begin(), g_packages.end(),
                      [](const Package& package) { return kScreens.count(package.name) != 0; });
 }
@@ -619,6 +643,7 @@ extern "C" const void* pcMenuPointed(void) {
   }
   last = moves;
   const Button* button = buttonAt(package, x, y);
+  pointPauseSettings(x, y, button != nullptr);
   if (button == nullptr) {
     if (package.buttons.size() > 0) {
       g_on = nullptr;

@@ -42,6 +42,8 @@ struct Options {
   int vsync = -1;            // -1: settings.ini's
   std::string promptTexts;   // print this file's texts with keys for buttons (prompts.hpp)
   std::string uiDump;        // draw the settings overlay in software into pictures here (settings_overlay.hpp)
+  std::string fingerprint;          // write hashes of game state here (fingerprint.hpp)
+  std::string dumpState;            // FRAME+FRAME...,PREFIX: and those frames' state
   bool restartInPlace = true;      // a level's end restarts in this process (inplace_restart.hpp)
   int restartEvery = 0;            // for tests: start one of restartLevels, in turn, every this many frames
   std::vector<int> restartLevels;  // by their numbers in the level select (cheats.cpp)

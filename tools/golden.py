@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Golden fingerprints: play disc 1's levels in lockstep with a fixed script and check that game state hasn't changed.
+
+    python3 tools/golden.py record DISC [--exe EXE] [--levels 1_1,1_4]
+    python3 tools/golden.py check  DISC [the same options]
+
+DISC is the image of disc 1 as Windows names it. Each level is played headless for FRAMES frames: the opening skipped,
+then walking, turning, firing, reloading, crouching, jumping, aiming, melee and a grenade, and at the end a change of level in place.
+tests/golden/LEVEL.txt holds a hash of game memory and one of the game's globals every 50 frames (--fingerprint), nothing
+of the game's. A change to the port that isn't meant to change play must leave them the same; one that is, or that adds a
+variable to a game class or a global to game code, needs `record`, with the reason in the commit.
+
+Where a level differs, `check` names the first frame, and --dump-state writes that frame's state from both builds to
+compare. Exit code 0 if all are the same.
+"""
+
+import argparse
+import concurrent.futures
+import os
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GOLDEN = os.path.join(ROOT, "tests", "golden")
+LEVELS = ["1_1", "1_11", "1_2", "1_3", "1_4", "1_5"]
+FRAMES = 2400
+CHANGE = 2000  # the next level starts here, in the same process
+
+
+def script():
+    presses = ["%d:a" % f for f in range(30, 700, 40)]
+    for at in range(720, CHANGE, 320):
+        presses += ["%d-%d:forward" % (at, at + 90), "%d-%d:lookright" % (at + 60, at + 85), "%d-%d:r" % (at + 100, at + 115),
+                    "%d:key=R" % (at + 125), "%d-%d:strafeleft" % (at + 160, at + 190), "%d:key=C" % (at + 195),
+                    "%d:key=Space" % (at + 215), "%d-%d:key=Mouse2" % (at + 230, at + 250), "%d:mousex=-300" % (at + 240),
+                    "%d:key=Q" % (at + 262), "%d:key=G" % (at + 285)]
+    return ",".join(presses)
+
+
+def play(args, runs, level):
+    out = os.path.join(runs, level)
+    os.makedirs(out, exist_ok=True)
+    windows = subprocess.check_output(["wslpath", "-w", out], text=True).strip()
+    prints = os.path.join(out, "fingerprint.txt")
+    after = LEVELS[(LEVELS.index(level) + 1) % len(LEVELS)].split("_")[1]
+    with open(os.path.join(out, "log.txt"), "wb") as log:
+        code = subprocess.call(
+            [args.exe, "--headless", "--lockstep", "--user", windows + "\\user", "--level", level, "--press", script(),
+             "--exit-after", str(FRAMES), "--restart-every", "%d:%s" % (CHANGE, after), "--fingerprint",
+             windows + "\\fingerprint.txt", args.disc], stdout=log, stderr=log, timeout=300)
+    lines = open(prints).read().splitlines() if os.path.exists(prints) else []
+    # frame, everything, game memory, globals
+    return code, [" ".join([f[0], f[2], f[3]]) for f in (line.split() for line in lines)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("what", choices=["record", "check"])
+    parser.add_argument("disc")
+    parser.add_argument("--exe", default=os.path.join(ROOT, "build/windows/moh-rising-sun/moh_rising_sun.exe"))
+    parser.add_argument("--levels", default=",".join(LEVELS))
+    args = parser.parse_args()
+    temp = subprocess.check_output(["cmd.exe", "/c", "echo %TEMP%"], text=True, cwd="/mnt/c").strip()
+    temp = subprocess.check_output(["wslpath", temp], text=True).strip()
+    runs = os.path.join(temp, "mohrs", "golden-%s-%d" % (time.strftime("%H%M%S"), os.getpid()))
+    failed = 0
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        for level, future in [(v, pool.submit(play, args, runs, v)) for v in args.levels.split(",")]:
+            code, got = future.result()
+            path = os.path.join(GOLDEN, level + ".txt")
+            if code != 0 or len(got) != FRAMES // 50:
+                print("%-5s exit %d, %d fingerprints: %s" % (level, code, len(got), os.path.join(runs, level)))
+                failed += 1
+            elif args.what == "record":
+                os.makedirs(GOLDEN, exist_ok=True)
+                open(path, "w").write("\n".join(got) + "\n")
+                print("%-5s recorded, %d fingerprints" % (level, len(got)))
+            else:
+                want = open(path).read().splitlines()
+                at = next((i for i in range(max(len(got), len(want))) if got[i:i + 1] != want[i:i + 1]), None)
+                if at is None:
+                    print("%-5s the same" % level)
+                else:
+                    failed += 1
+                    a, b = (x[at].split() if at < len(x) else ["", "", ""] for x in (want, got))
+                    print("%-5s DIFFERS from frame %s: %s%s" % (level, b[0] or a[0], "game memory " * (a[1] != b[1]),
+                                                               "globals" * (a[2] != b[2])))
+            sys.stdout.flush()
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

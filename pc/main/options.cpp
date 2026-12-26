@@ -79,6 +79,9 @@ Without either, the game asks once and remembers the image in settings.ini.
   --win-after N      for tests: win each level after N updates, as its script would
   --restart-every N:LEVEL,...  for tests: every N frames, start the next of these levels (1 to 5 and 11, over and
                      over) as the settings' level select does
+  --fingerprint FILE for tests: every 50 frames, write a hash of game state to FILE (tools/golden.py)
+  --dump-state F+F...,PREFIX  for tests: write game memory and the game's globals at frames F, as the
+                     fingerprint sees them, to PREFIX<F>.bin, .gdata.bin and .gbss.bin
   --restart-mode M   how a level's end starts the game's program again: inplace (the default) in this process, or
                      process in a new one
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
@@ -164,6 +167,10 @@ Options parseOptions(int argc, char** argv) {
       o.saveAfter = number();
     } else if (arg == "--win-after") {
       o.winAfter = number();
+    } else if (arg == "--fingerprint") {
+      o.fingerprint = value();
+    } else if (arg == "--dump-state") {
+      o.dumpState = value();
     } else if (arg == "--restart-mode") {
       const std::string mode = value();
       if (mode != "inplace" && mode != "process") {

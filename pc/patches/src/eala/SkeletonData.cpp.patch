@@ -1,7 +1,34 @@
 --- a/src/eala/SkeletonData.cpp
 +++ b/src/eala/SkeletonData.cpp
-@@ -102,7 +102,7 @@
-         CharacterString joint(name + 1);
+@@ -10,6 +10,7 @@
+ #include "StringCRC.h"
+ #include "EAGLAnim/Skeleton.h"
+ #include "EAGLDynamicLoader.h"
++#include <pc/clear_string.h> // PC
+ 
+ namespace {
+ struct Compare : public _STL::binary_function<_STL::string, _STL::string, bool> {
+@@ -70,10 +71,10 @@
+ 
+ // Attach points this game's models use under other joint names.
+ void SkeletonData::GatherAttachPoints() {
+-    RemapAttachPoint(_STL::string("head"), _STL::string("JO_helmet"));
+-    RemapAttachPoint(_STL::string("VisionCone"), _STL::string("JO_eye_L"));
+-    RemapAttachPoint(_STL::string("lt_hand"), _STL::string("JO_prop"));
+-    RemapAttachPoint(_STL::string("rt_hand"), _STL::string("JO_gun"));
++    RemapAttachPoint(pc::clearString("head"), pc::clearString("JO_helmet")); // PC
++    RemapAttachPoint(pc::clearString("VisionCone"), pc::clearString("JO_eye_L")); // PC
++    RemapAttachPoint(pc::clearString("lt_hand"), pc::clearString("JO_prop")); // PC
++    RemapAttachPoint(pc::clearString("rt_hand"), pc::clearString("JO_gun")); // PC
+ }
+ 
+ void SkeletonData::RemapAttachPoint(const CharacterString &name, const CharacterString &joint) {
+@@ -99,10 +100,10 @@
+         const char *name = symbol.name + strlen(symbol.name);
+         while (name >= symbol.name && *name != '.')
+             --name;
+-        CharacterString joint(name + 1);
++        CharacterString joint = pc::clearString(name + 1); // PC
          void *value;
          loader->GetAddr(EAGL::DynamicLoader::BoneType, symbol.name, value);
 -        int bone = *(int *)value;
@@ -9,3 +36,12 @@
          jointMap[joint] = bone;
      }
  done:
+@@ -172,7 +173,7 @@
+     }
+     SkeletonData *data = new ("source/Character/SkeletonData.cpp:416") SkeletonData(name);
+     if (data) {
+-        SkeletonMap::value_type entry(name, data);
++        SkeletonMap::value_type entry(pc::clearString(name), data); // PC
+         if (g_mapData.insert(entry).second) {
+             return data;
+         }

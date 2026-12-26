@@ -2,6 +2,7 @@
 
 #include "bindings.hpp"
 #include "keycaps.hpp"
+#include "menu_mouse.hpp"
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_scancode.h>
@@ -53,6 +54,18 @@ unsigned g_version = 0;
 std::unordered_map<std::string, std::string> g_texts;
 bool g_buttonsMeant = false;     // a screen about the controller is being drawn
 Texture* g_replacing = nullptr;  // for the picture being drawn
+bool g_pause = false;            // the pause screen is being drawn
+bool g_layoutPage = false;       // and in it the controller's layout
+std::unordered_map<std::string, Texture*> g_layoutKeys;  // by action
+std::array<const char*, 2> g_row{};                      // the actions of the row being drawn
+
+// The rows of the layout, by their texts, and the actions they are.
+constexpr struct {
+  std::string_view text;
+  std::array<const char*, 2> actions;
+} kRows[] = {{"Fire", {"fire"}},           {"Action/Reload", {"use", "reload"}}, {"Change Weapon", {"next_weapon"}},
+             {"Grenade Throw", {"grenade"}}, {"Aim Mode", {"aim"}},                {"Jump", {"jump"}},
+             {"Crouch", {"crouch"}},       {"Melee Attack", {"melee"}},          {"Sniper Zoom", {"zoom_in", "zoom_out"}}};
 
 bool SDLCALL watchDevices(void*, SDL_Event* event) {
   switch (event->type) {
@@ -354,6 +367,7 @@ void refresh() {
   if (g_version != bindingsVersion()) {
     g_version = bindingsVersion();
     g_textures.fill(nullptr);
+    g_layoutKeys.clear();
     g_texts.clear();
   }
 }
@@ -374,8 +388,9 @@ void rebootPrompts() {
   g_madeTextures.clear();
   g_version = 0;
   g_texts.clear();
-  g_buttonsMeant = false;
+  g_buttonsMeant = g_pause = g_layoutPage = false;
   g_replacing = nullptr;
+  g_layoutKeys.clear();
 }
 
 bool keyboardPrompts() {
@@ -398,6 +413,11 @@ using namespace pc;
 
 extern "C" void pcPromptPackage(const char* name) {
   const std::string_view package = name != nullptr ? name : "";
+  // The pause screen's list of the layout is a package a preset, over the page. The main menu's, with its picture of the
+  // controller, is where a preset is chosen: it stays.
+  g_pause = !package.empty() && (g_pause || package == "Pause.fng");
+  g_layoutPage = g_pause && (package.rfind("ControllerPreset", 0) == 0 || package.rfind("ControllerCustom", 0) == 0 ||
+                             package.rfind("Custom", 0) == 0);
   g_buttonsMeant = package.rfind("Controller", 0) == 0 || package.rfind("Custom", 0) == 0;
 }
 
@@ -419,6 +439,63 @@ extern "C" BOOL pcPromptPicture(const char* name) {
     }
   }
   return FALSE;
+}
+
+extern "C" int pcPromptLayoutRow(const char* name, f32 y) {
+  if (!g_layoutPage || name == nullptr || !keyboardPrompts()) {
+    return -1;
+  }
+  const std::string_view picture = name;
+  const auto starts = [&](std::string_view with) { return picture.rfind(with, 0) == 0; };
+  if (starts("Move_") || starts("Rotate_")) {
+    return 0;  // the arrows on the sticks' pictures
+  }
+  if (starts("Sticks_Left") || starts("Sticks_Right")) {
+    g_row = {starts("Sticks_Left") ? "move" : "look"};
+    return 1;
+  }
+  if (picture.find("_button(") == std::string_view::npos && !starts("DPad_left(") && !starts("DPad_right(") &&
+      !starts("DPad_up(") && !starts("DPad_down(") && !starts("DPad_updown(") && !starts("DPad_leftright(")) {
+    return -1;
+  }
+  const std::string text = menuTextOnLine("_TEXT(", y);
+  for (const auto& row : kRows) {
+    if (row.text == text) {
+      g_row = row.actions;
+      return row.actions[1] != nullptr ? 2 : 1;
+    }
+  }
+  return -1;
+}
+
+extern "C" void pcPromptLayoutPicture(int key) {
+  refresh();
+  const char* action = g_row[static_cast<size_t>(key)];
+  Texture*& texture = g_layoutKeys[action];
+  if (texture == nullptr) {
+    keycaps::Image image;
+    if (std::strcmp(action, "move") == 0) {
+      constexpr const char* kDirections[4] = {"forward", "strafe_left", "back", "strafe_right"};
+      keycaps::Face faces[4];
+      for (int i = 0; i < 4; ++i) {
+        faces[i] = faceFor(firstInput(kDirections[i], true), false);
+      }
+      image = keycaps::drawCluster(faces, 128, 128);
+    } else if (std::strcmp(action, "look") == 0) {
+      image = keycaps::drawMouse(0, 128, 128);
+    } else {
+      image = inputPicture(firstInput(action, true), 128, 128);
+    }
+    g_madeTextures.push_back(textureOf(std::move(image)));
+    texture = g_madeTextures.back().get();
+  }
+  g_replacing = texture;
+}
+
+extern "C" const char* pcPromptLayoutText(const char* name, const char* text) {
+  return g_layoutPage && name != nullptr && std::strcmp(name, "Config name text") == 0 && keyboardPrompts()
+             ? "Keyboard and Mouse"
+             : text;
 }
 
 extern "C" void pcPromptPictureDone(void) { g_replacing = nullptr; }

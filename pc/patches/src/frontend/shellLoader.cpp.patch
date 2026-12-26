@@ -1,6 +1,14 @@
 --- a/src/frontend/shellLoader.cpp
 +++ b/src/frontend/shellLoader.cpp
-@@ -70,11 +70,11 @@
+@@ -8,6 +8,7 @@
+ #include "DwiNew.h"
+ #include "Screen.h"
+ #include "Toilet.h"
++#include <pc/clear_string.h> // PC
+ 
+ 
+ ShellLoader::ShellLoader() { bigFile = 0; }
+@@ -70,11 +71,11 @@
  
  int ShellLoader::UnloadResources(FEPackage *, int, FEResourceRequest *) { return 1; }
  
@@ -14,3 +22,21 @@
  }
  
  void ShellLoader::ReplaceFilenameExtension(char *name, char *extension) {
+@@ -93,7 +94,7 @@
+         CSprite *asset = new ("source/UserInterface/shellLoader.cpp:181") CSprite((ShapeFile *)data);
+         request->handle = asset;
+         request->data = 0;
+-        sprites[file] = asset;
++        sprites[pc::clearString(file)] = asset; // PC
+     } else {
+         request->handle = found->second;
+         request->data = 0;
+@@ -113,7 +114,7 @@
+             request->data = (void *)(strncmp(file, "FEFont12", 8) == 0);
+         else
+             request->data = 0;
+-        fonts[file] = asset;
++        fonts[pc::clearString(file)] = asset; // PC
+     } else {
+         request->handle = found->second;
+         if (CScreen::m_sVideoMode == 1)

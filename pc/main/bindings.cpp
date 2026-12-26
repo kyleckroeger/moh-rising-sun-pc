@@ -12,6 +12,7 @@
 #include "bindings.hpp"
 
 #include "menu_mouse.hpp"
+#include "pause_settings.hpp"
 #include "settings_overlay.hpp"
 
 #include "focus_pause.hpp"
@@ -898,6 +899,9 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
     if (axes[axis] != 0) {
       out->analog[kAxisKeys[axis]] = (axes[axis] > 0) == kAxisFalls[axis] ? 1 : 255;
     }
+  }
+  if (context == PC_INPUT_PAUSE) {
+    pauseSettingsKeys(out->down);
   }
   return any ? TRUE : FALSE;
 }

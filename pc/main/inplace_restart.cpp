@@ -1,5 +1,6 @@
 #include "inplace_restart.hpp"
 
+#include "fixed_stack.hpp"
 #include "game_memory.hpp"
 #include "process_usage.hpp"
 
@@ -135,8 +136,10 @@ void reboot() {
 
 void CALLBACK gameFiber(void*) {
   std::fesetenv(&g_fenv);  // the floating-point settings a new process starts with
-  pc::checkScriptAddresses();  // this stack, too, must be above 4 GB (pc/script_ptr.h)
-  g_result = g_gameMain();
+  pc::callOnFixedStack([] {
+    pc::checkScriptAddresses();  // this stack, too, must be above 4 GB (pc/script_ptr.h)
+    g_result = g_gameMain();
+  });
   g_returned = true;
   SwitchToFiber(g_mainFiber);
 }
@@ -186,6 +189,7 @@ int runGame(int (*gameMain)()) {
 bool canRestartInPlace() { return restartInPlace() && pcOSRebootReady(); }
 
 void restartProgramInPlace() {
+  leaveFixedStack();
   SwitchToFiber(g_mainFiber);
   std::abort();  // never: the fiber was deleted
 }

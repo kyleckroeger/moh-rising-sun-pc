@@ -20,9 +20,11 @@
 #include "focus_pause.hpp"
 #include "motion_blur.hpp"
 #include "options.hpp"
+#include "pause_settings.hpp"
 #include "original_data.hpp"
 #include "present_filter.hpp"
 #include "prompts.hpp"
+#include "fingerprint.hpp"
 #include "inplace_restart.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
@@ -327,6 +329,7 @@ void onFrame(void*, BOOL black) {
   }
   pc::overlayFrame(g_frames);
   pc::endMouseFrame();
+  pc::writeFingerprint(g_frames);
   pc::endWidePassFrame(g_frames);
   pc::attachFrameView();
   aurora_end_frame();
@@ -358,6 +361,7 @@ void rebootHost() {
   pc::rebootDrawTags();
   pc::rebootVertexBlend();
   pc::rebootMenuMouse();
+  pc::rebootPauseSettings();
   pc::rebootPrompts();
   pc::rebootCheats();
   pc::rebootStartLevel();
@@ -530,6 +534,7 @@ int main(int argc, char** argv) {
   }
   pc::initWidePass(g_options.widePass);
   pc::initWideStats(g_options.wideStats, g_options.dumpMemory, !g_options.restartState.empty());
+  pc::initFingerprint(g_options.fingerprint, !g_options.restartState.empty(), g_options.dumpState);
   model.setApplier(applySetting);
   applySettings();
   aurora_allow_tearing(g_options.vsync == 0);

@@ -1,15 +1,17 @@
 --- a/src/eala/State.cpp
 +++ b/src/eala/State.cpp
-@@ -8,13 +8,16 @@
+@@ -7,6 +7,10 @@
+ #include "CharacterAnimation.h"
  #include "SerializeInput.h"
  #include "Toilet.h"
- 
++#include <pc/clear_string.h> // PC
++
 +extern "C" void *DWI_alloc(const char *, int, int); // PC
 +extern "C" void DWI_free(void *);
-+
+ 
  typedef _STL::map<_STL::string, EALA::Resource::Pointer<EALA::Character::State>, StringCompare> StateMap;
  StateMap g_mapStates;
- 
+@@ -14,7 +18,7 @@
  namespace EALA {
  namespace Character {
  
@@ -18,7 +20,14 @@
  
  // Builds the name table and, when the state carries an animation bank in its file image, loads it.
  void State::Init() {
-@@ -36,14 +39,15 @@
+@@ -30,20 +34,21 @@
+     }
+     for (unsigned int i = 0; i < substateCount; i++) {
+         if (substates[i]->name.text)
+-            (*names)[_STL::string(substates[i]->name.text)] = i;
++            (*names)[pc::clearString(substates[i]->name.text)] = i; // PC
+     }
+ }
  
  void *State::operator new(__SIZE_TYPE__, void *where) { return where; }
  
@@ -36,7 +45,7 @@
  
  void State::UnloadAll() { g_mapStates.clear(); }
  
-@@ -60,10 +64,17 @@
+@@ -60,10 +65,17 @@
      {
          Serialize::In::Ranges ranges;
          stream.ranges = &ranges;
@@ -57,7 +66,16 @@
          stream.ranges = 0;
      }
      return state;
-@@ -158,25 +169,32 @@
+@@ -103,7 +115,7 @@
+         Serialize::In stream(data, size);
+         State *state = ReadState(stream);
+         state->Init();
+-        g_mapStates[key] = state;
++        g_mapStates[pc::clearString(key)] = state; // PC
+         return state;
+     }
+     return 0;
+@@ -158,25 +170,32 @@
  } // namespace EALA
  
  Serialize::Any &operator<<(Serialize::Any &stream, EALA::Character::Substate &substate) {

@@ -1,16 +1,17 @@
 --- a/src/frontend/shellManager.cpp
 +++ b/src/frontend/shellManager.cpp
-@@ -1,6 +1,9 @@
+@@ -1,6 +1,10 @@
  // shellManager.cpp: ShellManager, which owns the front end's engine, loader, factory and package handlers.
  // AI-assisted GR8E69 reconstruction. See docs/Frontend.md, docs/research/frontend-shell-state.md,
  // docs/research/frontend-popup-list.md, docs/research/frontend-mp-options.md and docs/research/frontend-screens.md.
 +#include <pc/widescreen.h>  // PC
 +#include <pc/menu_mouse.h> // PC
 +#include <pc/prompts.h> // PC
++#include <pc/pause_settings.h> // PC
  #include "profile.h"
  #include <map>
  #include "GameObjects.h"
-@@ -37,6 +40,37 @@
+@@ -37,6 +41,66 @@
  extern char *g_LanguageDir[];
  extern int g_bInMultiplayerMode, g_bCoopMultiplayer;
  
@@ -45,10 +46,39 @@
 +    font->GetRenderedSize("SETTINGS", width, height);
 +    pcMenuDrawn(package, "F1", 0, points[0].x, points[0].y, pen.x + width, points[2].y, 1.0f, 0);
 +}
++// PC: "PC Settings", a line below the Preferences page's last button, in its font and a thin box (pc/pause_settings.h).
++static void PCSettingsItem(FEPackage *package, EAGL::Transform &view) {
++    const void *above;
++    s32 color[4];
++    if (!pcPauseSettingsItem(package->name, &above, color)) return;
++    FEString *label = (FEString *)above;
++    FEObjData *data = (FEObjData *)label->data;
++    COORD4 pen = {data->position.x, data->position.y + 37.0f, 0.0f, 1.0f};  // the page's own spacing
++    view.TransformPoint(pen, pen);
++    CFont *font = (CFont *)label->resourceData;
++    float width = 0.0f, height = 0.0f;
++    font->SetColor(CColor(color[0], color[1], color[2], color[3]));
++    font->SetScale(data->scale.x, data->scale.y);
++    font->SetJustification(0);
++    font->DrawText(pen.x, pen.y, "PC Settings");
++    font->GetRenderedSize("PC Settings", width, height);
++    float x0 = pen.x - 6.0f, y0 = pen.y - 1.0f, x1 = pen.x + width + 6.0f, y1 = pen.y + height + 1.0f;
++    float sides[4][4] = {{x0, y0, x1, y0 + 1.0f}, {x0, y1 - 1.0f, x1, y1}, {x0, y0, x0 + 1.0f, y1}, {x1 - 1.0f, y0, x1, y1}};
++    FengColour colors[4];
++    colors[0].packed = colors[1].packed = colors[2].packed = colors[3].packed = PackChannels(color[3], 255, 255, 255);
++    CSprite sprite(0, CSprite::SpriteLoadUnknown1);
++    for (int i = 0; i < 4; ++i) {
++        float *side = sides[i];
++        COORD4 points[4] = {{side[0], side[1], 0.0f, 1.0f}, {side[2], side[1], 0.0f, 1.0f},
++                            {side[2], side[3], 0.0f, 1.0f}, {side[0], side[3], 0.0f, 1.0f}};
++        sprite.DrawQuadNoTex(points, colors);
++    }
++    pcPauseSettingsDrawn(x0, y0, x1, y1);
++}
  ShellManager::ShellManager() {
      factory = 0;
      loader = 0;
-@@ -205,7 +239,7 @@
+@@ -205,7 +269,7 @@
      DrawUnplugged();
  }
  void ShellManager::DrawUnplugged() {}
@@ -57,7 +87,7 @@
  int ShellManager::LoadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->LoadResources(package, count, requests); }
  int ShellManager::UnloadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->UnloadResources(package, count, requests); }
  
-@@ -229,13 +263,13 @@
+@@ -229,13 +293,13 @@
      }
      return 1;
  }
@@ -73,16 +103,21 @@
      ShellHandlerMap::iterator it = handlers.find((FEPackage *)package);
      if (it != handlers.end()) {
          (*it).second->HandleSoundEvent(message, object);
-@@ -252,7 +286,7 @@
+@@ -252,7 +316,12 @@
      }
  }
  
 -void ShellManager::EndPackageRendering(FEPackage *) {}
-+void ShellManager::EndPackageRendering(FEPackage *package) { PCSettingsHint(package, viewTransform); }  // PC
++void ShellManager::EndPackageRendering(FEPackage *package) {  // PC
++    PCSettingsHint(package, viewTransform);
++    PCSettingsItem(package, viewTransform);
++    const int sound = pcPauseSettingsSound();
++    if (sound >= 0) PlayShellSound((EShellSoundType)sound);
++}
  
  // The menu compares precomputed FE identifiers, including two runs of numbered cheats.
  int ShellManager::CheckIfValidPassword(char *input) {
-@@ -319,6 +353,7 @@
+@@ -319,6 +388,7 @@
      GenerateXformMatrix(&contexts[index].transform, (FEObjData *)object->data, object->renderContext);
      contexts[index].color = *(FEColor *)object->data;
      contexts[index].color *= contexts[object->renderContext].color;
@@ -90,7 +125,7 @@
  }
  
  int ShellManager::GetContextTransform(unsigned short index, FEMatrix4 &matrix) {
-@@ -420,7 +455,21 @@
+@@ -420,7 +490,39 @@
      ((FengClearMemory)memset)(&corners[3], 0, sizeof(COORD2));
      corners[3].x = data->u0; corners[3].y = data->v1;
      memcpy(uv, corners, sizeof(uv));
@@ -100,6 +135,24 @@
 +                   points[2].x >= CScreen::m_sWidth - 1.0f && points[0].y <= 1.0f &&
 +                   points[2].y >= CScreen::m_sHeight - 1.0f;
 +    s32 pcAnchor = pcWideAnchor(pcShade ? PC_WIDE_STRETCH : PC_WIDE_CENTER);
++    // PC: the controller's layout names the keys: each in place of the button's picture, two side by side.
++    int pcKeys = pcPromptLayoutRow(image->name, (points[0].y + points[2].y) * 0.5f);
++    if (pcKeys >= 0) {
++        COORD2 pcCorners[4] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
++        float x = (points[0].x + points[2].x) * 0.5f, y = (points[0].y + points[2].y) * 0.5f;
++        for (int i = 0; i < pcKeys; ++i) {
++            float middle = x - 24.0f * (pcKeys - 1 - i), half = points[2].y - points[0].y > 22.0f ? 14.0f : 11.0f;
++            for (int j = 0; j < 4; ++j) {
++                points[j].x = middle + (j == 1 || j == 2 ? half : -half);
++                points[j].y = y + (j >= 2 ? half : -half);
++            }
++            pcPromptLayoutPicture(i);
++            sprite->DrawQuad(points, colors, pcCorners);
++            pcPromptPictureDone();
++        }
++        pcWideAnchor(pcAnchor);
++        return;
++    }
 +    // PC: a key in place of a button's picture: the whole of its texture.
 +    if (pcPromptPicture(image->name)) {
 +        COORD2 pcCorners[4] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
@@ -112,7 +165,27 @@
  }
  
  // Inferred inline helpers.
-@@ -464,6 +513,11 @@
+@@ -430,6 +532,7 @@
+ void ShellManager::RenderString(FEString *label) {
+     char buffer[1024];
+     label->text.Convert(buffer);
++    if (const char *text = pcPromptLayoutText(label->name, buffer); text != buffer) strcpy(buffer, text); // PC
+     FEObjData *data = (FEObjData *)label->data;
+     COORD4 point = {data->position.x, data->position.y, data->position.z, 1.0f};
+     // The first sixteen bytes hold the integer BGRA channels.
+@@ -444,6 +547,11 @@
+     }
+     viewTransform.TransformPoint(point, point);
+ 
++    { // PC
++        s32 channels[4] = {ClampChannel(color.r), ClampChannel(color.g), ClampChannel(color.b), ClampChannel(color.a)};
++        pcPauseTextColor(label, label->name, channels);
++        color.r = channels[0], color.g = channels[1], color.b = channels[2], color.a = channels[3];
++    }
+     CFont *font = (CFont *)label->resourceData;
+     font->SetColor(CColor(ClampChannel(color.r), ClampChannel(color.g),
+                          ClampChannel(color.b), ClampChannel(color.a)));
+@@ -464,6 +572,11 @@
      if (flags & 8) justify |= 4;
      font->SetJustification(justify);
      font->DrawText(point.x, point.y, buffer);
@@ -124,7 +197,7 @@
  }
  
  void ShellManager::RenderSimpleImage(FESimpleImage *image) {
-@@ -498,6 +552,7 @@
+@@ -498,6 +611,7 @@
      }
  
      renderer.DrawQuadNoTex(points, colors);
@@ -132,7 +205,7 @@
  }
  
  void ShellManager::GetViewTransformation(FEMatrix4 *matrix) { matrix->Identify(); }
-@@ -536,6 +591,13 @@
+@@ -536,6 +650,13 @@
      return 0xffff;
  }
  void ShellManager::GetMouseInfo(FEMouseInfo &) {}

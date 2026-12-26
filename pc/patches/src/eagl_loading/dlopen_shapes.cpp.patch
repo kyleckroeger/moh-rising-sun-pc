@@ -1,0 +1,11 @@
+--- a/src/eagl_loading/dlopen_shapes.cpp
++++ b/src/eagl_loading/dlopen_shapes.cpp
+@@ -7,7 +7,7 @@
+ using namespace EAGL;
+ 
+ void DynamicLoader::RegisterShapes(char *base) {
+-    char key[16];
++    char key[16] = {}; // PC: the symbol pool keeps all of it
+     const char *prefix = "shape_";
+     strcpy(key, prefix);
+     ShapeFile *file = (ShapeFile *)base;

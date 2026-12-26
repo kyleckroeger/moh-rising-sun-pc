@@ -21,6 +21,13 @@ void pcPromptPackage(const char* name);
 BOOL pcPromptPicture(const char* name);
 void pcPromptPictureDone(void);
 
+/* The pause screen's list of the controller's layout names your keys instead. For the picture `name` with its middle at
+ * `y`: how many keys go there in its place, side by side (pcPromptLayoutPicture, for each), or -1: draw the picture.
+ * And for a text by name: the text to draw instead of `text`, or `text`. */
+int pcPromptLayoutRow(const char* name, f32 y);
+void pcPromptLayoutPicture(int key);
+const char* pcPromptLayoutText(const char* name, const char* text);
+
 /* TARExtension::Use, after a texture was loaded on `unit`. */
 void pcPromptTexture(u32 unit);
 

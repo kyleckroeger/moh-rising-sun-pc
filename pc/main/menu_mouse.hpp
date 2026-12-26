@@ -26,6 +26,10 @@ bool menuOnTop(const std::string& name);
 
 // The screen for typing a name is up: a picture of a keyboard, its keys buttons named after what they type.
 bool menuKeyboard();
+// The text drawn on the line at y whose object's name has this in it, or empty.
+std::string menuTextOnLine(const std::string& named, float y);
+// Whether the package on top has the button of this name selected.
+bool menuCurrent(const std::string& name);
 
 // Types a key of it, by its button's name: "A", "7", ".", "@", "__" (space), "BACKSPACE" or "SEND" (done).
 void typeMenuKey(const std::string& name);

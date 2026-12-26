@@ -180,6 +180,11 @@ loads is replaced as it is drawn. Texts are changed in `CFont::DrawText`: "Press
 it. The screens about the controller keep its buttons. `--prompt-texts FILE` prints what a file's lines become.
 "F1 SETTINGS" is drawn by the game with the hints' font (`PCSettingsHint` in `shellManager.cpp`).
 
+The pause screen's list of the controller's layout shows the player's keys instead (`kRows` in `prompts.cpp`, by the
+row's text); the main menu's, with the picture of the controller, stays, as a preset is chosen there. "PC Settings" on the
+pause screen's Preferences page is the port's (`pause_settings.cpp`, `PCSettingsItem` in `shellManager.cpp`): the menu
+engine doesn't know of it, so the keys and the pointer are handled before they reach the engine.
+
 ## Logs and crashes
 
 `logs\moh_rising_sun.log` in the user folder gets everything written to stderr (`log_file.cpp`); the four runs before are
@@ -203,6 +208,19 @@ that keeps a pointer into game memory, a GX texture or a count of the game's upd
 - `--restart-mode process` starts a new process instead, as the port did at first. It is also the fallback.
 - To check it: `--restart-every N:LEVEL,...` changes level over and over. After a restart `--wide-stats` must give the
   same checksums as with `--restart-mode process`, and the log's `restart in place` lines must show memory staying flat.
+
+## Checking that play hasn't changed
+
+`python3 tools/golden.py check DISC` plays disc 1's six levels headless with a fixed script (about 40 seconds) and compares
+hashes of game memory and the game's globals, every 50 frames, with those in `tests/golden`. Run it after any change
+that shouldn't change play. After one that should, or that adds a member to a game class or a global to game code, run
+`record` and say why in the commit.
+
+- The hashes are the same for every build that plays the same: `fingerprint.cpp` counts a pointer by what it points to,
+  and `fixed_stack.cpp` gives the game a stack at a fixed address. What is left is memory the game never clears. Where
+  that made runs differ, the port clears it (`pc/clear_string.h`).
+- To find what differs, `--dump-state FRAME,PREFIX` writes the state from both builds, as the hashes see it.
+- In 1_3 the script is on a ladder and never walks; in the other levels it walks, fires, reloads and is shot at.
 
 ## Shaders, start-up checks and releases
 

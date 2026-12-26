@@ -1,6 +1,12 @@
 --- a/src/eagl_loading/EAGLLoader.cpp
 +++ b/src/eagl_loading/EAGLLoader.cpp
-@@ -16,6 +16,8 @@
+@@ -11,11 +11,14 @@
+ #include "ShapeFile.h"
+ #include "TARExtension.h"
+ #include "Toilet.h"
++#include <pc/clear_string.h> // PC
+ 
+ using namespace EAGL;
  
  extern const char *SHAPE_SYMBOLPREFIX; // "shape_". In this file's .data, behind failed_shape.
  
@@ -9,7 +15,7 @@
  namespace {
  struct Compare : public _STL::binary_function<_STL::string, _STL::string, bool> {
      bool operator()(const _STL::string &a, const _STL::string &b) const { return a.compare(b) < 0; }
-@@ -24,7 +26,6 @@
+@@ -24,7 +27,6 @@
  typedef _STL::map<const void *, EALA::EAGLLoader *> PointerMap;
  
  static EAGLInitMap *g_pEAGLInitMap = 0;
@@ -17,7 +23,7 @@
  static FilenameMap g_mapByFilename;
  static PointerMap g_mapByPointer;
  static Constructor oldTARConstructor;
-@@ -51,8 +52,8 @@
+@@ -51,8 +53,8 @@
      unsigned int unknown00;
      char code[4];
      unsigned char unknown08[20];
@@ -28,7 +34,7 @@
      unsigned char unknown28[48];
  };
  typedef char StoredTarSize[1]; /* GameCube layout check */
-@@ -92,9 +93,9 @@
+@@ -92,9 +94,9 @@
      else
          new (tar) TAR(MissingShape());
      tar->GetShape();
@@ -41,7 +47,16 @@
  }
  
  } // namespace
-@@ -124,12 +125,12 @@
+@@ -109,7 +111,7 @@
+     : ownsData(owns) {
+     dynamicLoader = new ("source/system/EAGLLoader.cpp:677") DynamicLoader(data, size, relocations, true, EAGLResolveSymbol);
+     if (dynamicLoader) {
+-        char name[16];
++        char name[16] = {}; // PC: the symbol pool keeps all of it
+         strcpy(name, SHAPE_SYMBOLPREFIX);
+         EAGLInitMap initMap;
+         g_pEAGLInitMap = &initMap;
+@@ -124,12 +126,12 @@
              }
          }
          if (shapes) {
@@ -57,3 +72,12 @@
                  int hash = hashKey(name);
                  g_pEAGLInitMap->insert(hash, shape);
              }
+@@ -202,7 +204,7 @@
+             EAGLLoader *loader = new ("source/system/EAGLLoader.cpp:886")
+                 EAGLLoader(data, size, true, 0, 0);
+             if (loader) {
+-                g_mapByFilename[name] = loader;
++                g_mapByFilename[pc::clearString(name)] = loader; // PC
+                 return loader;
+             }
+         }

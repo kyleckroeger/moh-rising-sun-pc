@@ -16,7 +16,7 @@ are not done.
 
 ## Building
 
-On Linux or WSL, with CMake, Ninja and Python 3, and [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) in
+On WSL, with CMake, Ninja and Python 3, and [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) in
 `build/tools/llvm-mingw` (or named by `LLVM_MINGW`):
 
     git submodule update --init
@@ -24,7 +24,8 @@ On Linux or WSL, with CMake, Ninja and Python 3, and [llvm-mingw](https://github
     ninja -C build/windows -j4
 
 The game is then in `build/windows/moh-rising-sun`. `python3 tools/package.py` makes the zips, `ctest` in
-`build/windows` runs the tests, and `python3 tools/soak.py` plays the game at random and reports crashes.
+`build/windows` runs the tests, `python3 tools/golden.py check DISC` checks that play
+hasn't changed, and `python3 tools/soak.py` plays the game at random and reports crashes.
 [docs/PORTING.md](docs/PORTING.md) says how the port works.
 
 ## Legal
