@@ -1,0 +1,20 @@
+--- a/src/game/Screen.cpp
++++ b/src/game/Screen.cpp
+@@ -1,6 +1,7 @@
+ // AI-assisted reconstruction from GR8E69 Screen.cpp. See docs/Rendering.md.
+ #pragma implementation "Screen.h"
+ #pragma implementation "LoopScreen.h"
++#include <pc/os.h> // PC
+ #include "profile.h"
+ #include <map>
+ #include "CRC.h"
+@@ -113,7 +114,8 @@
+ }
+ 
+ int CScreen::Wait() {
+-    while (g_bSwap == 1) {}
++    while (g_bSwap == 1)
++        pcOSWaitForInterrupt(); // PC: the retrace handler clears it
+     unsigned int elapsed = m_sFrameNum - g_WaitFrameNum;
+     g_WaitFrameNum = m_sFrameNum;
+     CFader::Update((float)elapsed);

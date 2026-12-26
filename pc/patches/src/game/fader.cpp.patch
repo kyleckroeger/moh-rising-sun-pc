@@ -1,0 +1,26 @@
+--- a/src/game/fader.cpp
++++ b/src/game/fader.cpp
+@@ -39,6 +39,8 @@
+ CColor CFader::GREY(128, 128, 128, 255);
+ static CFader *g_pFader = 0;
+ 
++// PC: host compilers don't bind a value straight to another type's reference.
++static inline const COORD3 &AsCoord3(const COORD4 &c) { return (const COORD3 &)c; }
+ static COORD4 Coord(float x, float y, float z) {
+     COORD4 c;
+     c.x = x;
+@@ -125,10 +127,10 @@
+             float width = (float)CScreen::m_sWidth;
+             float height = (float)CScreen::m_sHeight;
+             p->Begin((EAGL::PrimitiveType)152);
+-            p->AddVertex((const COORD3 &)Coord(0.0f, 0.0f, 1.0f), colour);
+-            p->AddVertex((const COORD3 &)Coord(width, 0.0f, 1.0f), colour);
+-            p->AddVertex((const COORD3 &)Coord(0.0f, height, 1.0f), colour);
+-            p->AddVertex((const COORD3 &)Coord(width, height, 1.0f), colour);
++            p->AddVertex(AsCoord3(Coord(0.0f, 0.0f, 1.0f)), colour);
++            p->AddVertex(AsCoord3(Coord(width, 0.0f, 1.0f)), colour);
++            p->AddVertex(AsCoord3(Coord(0.0f, height, 1.0f)), colour);
++            p->AddVertex(AsCoord3(Coord(width, height, 1.0f)), colour);
+             p->End();
+             p->InternalFlush();
+         }

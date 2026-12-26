@@ -1,0 +1,39 @@
+--- a/src/game/glare.cpp
++++ b/src/game/glare.cpp
+@@ -33,9 +33,6 @@
+     context.AddCommand((ERenderBins)10, command);
+ }
+ 
+-// The call site clears the CR1 argument bit before the original memset call.
+-extern "C" void *clearPosition(void *, int, unsigned int, ...) __asm__("memset");
+-
+ static inline void Copy(COORD3 &out, const CVector3 &position) {
+     out.x = position.x;
+     out.y = position.y;
+@@ -46,7 +43,7 @@
+     EAGL::ViewPort *view = EAGL::Device::Get()->GetCurrentRenderContext()->GetCurrentViewPort();
+     COORD3 center;
+     COORD3 point;
+-    clearPosition(&point, 0, sizeof(point));
++    memset(&point, 0, sizeof(point));
+     Copy(point, position);
+     center = point;
+     return view->IsSphereInView(center, resource->resource->records->sphereRadius->real);
+@@ -120,7 +117,7 @@
+     resource = (CGlareLevelResource *)file;
+     // ProDG uses a separate zero for the fade and cone checks. The local
+     // register name reproduces the fade operand without extending its lifetime.
+-    register float fadeZero __asm__("fr11") = 0.0f;
++    float fadeZero = 0.0f; // PC: without the register name
+     float near = resource->records->fadeStart->real;
+     float far = resource->records->fadeEnd->real;
+     if (near != fadeZero || far != fadeZero) {
+@@ -149,7 +146,7 @@
+     int size;
+     bool result;
+     char *data = (char *)TLT_LoadFromRepository(resource->records->texture->text, &size, &result);
+-    tar.SwapShape((const SHAPE *)(data + ((int *)data)[5]));
++    tar.SwapShape((const SHAPE *)(data + pc::readBE<int>(data + 20)));
+     tar.SetClampMode((EAGL::ClampMode)0);
+ }
+ 

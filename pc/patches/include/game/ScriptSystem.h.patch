@@ -1,0 +1,11 @@
+--- a/include/game/ScriptSystem.h
++++ b/include/game/ScriptSystem.h
+@@ -26,7 +26,7 @@
+ int BSObjectGetMemoryRequirements();
+ int BSInitBSObject();
+ void BSFreeAllBSObject();
+-int CreateBSObject(const char *, BSObject **, BSGO_Basic *, TriggerObject *, void **);
++int CreateBSObject(const char *, BSObject **, BSGO_Basic *, TriggerObject *, pc::ScriptPtr<void> *); // PC: the last is a field scripts read
+ int DestroyBSObject(BSObject *);
+ int BSObjectTriggerEvent(BSObject *, unsigned short, void *, BSObject *, bool);
+ void BSInitBSObjectStartupAllocator(int);

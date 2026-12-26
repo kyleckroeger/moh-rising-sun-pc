@@ -1,0 +1,26 @@
+--- a/src/ai/AISoldierObject.cpp
++++ b/src/ai/AISoldierObject.cpp
+@@ -93,7 +93,7 @@
+ 
+ void CAISoldierObject::UpdateFromGameObject(IMovingSceneNode *node) {
+     CAIObject::UpdateFromGameObject(node);
+-    health = *(float *)((char *)filter->bsgo + 20);
++    health = *(float *)((BSGO_Basic *)filter->bsgo)->GetScriptData(); // PC: at +20 on the GameCube
+ }
+ 
+ void CAISoldierObject::Update(float dt) {
+@@ -249,12 +249,12 @@
+     }
+     if (selection.object) {
+         targeting.SetNonAITarget(selection.object);
+-        return (int)selection.object;
++        return pc::scriptSlot(selection.object); // PC: a script slot
+     }
+     if (best) {
+         targeting.SetTarget(best);
+         if (best->GetSceneNode())
+-            return (int)best->GetSceneNode()->GetScriptObject();
++            return pc::scriptSlot(best->GetSceneNode()->GetScriptObject());
+     }
+     targeting.SetTarget(0);
+     return 0;

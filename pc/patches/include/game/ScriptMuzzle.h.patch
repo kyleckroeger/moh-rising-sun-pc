@@ -1,0 +1,17 @@
+--- a/include/game/ScriptMuzzle.h
++++ b/include/game/ScriptMuzzle.h
+@@ -21,10 +21,11 @@
+ 
+ // A negative index uses the main object. A nonnegative one selects a
+ // hierarchy child. The original assumes the requested object is present.
+-static inline AttachMesh **GunMesh(BSObject *source, int index) {
++// PC: the mesh itself. The original returns the model, whose first word is its mesh pointer; here that is the vtable.
++static inline AttachMesh *GunMesh(BSObject *source, int index) {
+     if (index < 0)
+-        return (AttachMesh **)source->gameObject->GetSceneNode()->AsStaticObject()->model;
+-    return (AttachMesh **)source->gameObject->GetSceneNode()->AsHierObject()->GetSubObject(index)->model;
++        return (AttachMesh *)source->gameObject->GetSceneNode()->AsStaticObject()->model->mesh;
++    return (AttachMesh *)source->gameObject->GetSceneNode()->AsHierObject()->GetSubObject(index)->model->mesh;
+ }
+ 
+ static inline void GunTransform(CMatrix &world, BSObject *source, int index,

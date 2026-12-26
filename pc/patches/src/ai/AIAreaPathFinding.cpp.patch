@@ -1,0 +1,20 @@
+--- a/src/ai/AIAreaPathFinding.cpp
++++ b/src/ai/AIAreaPathFinding.cpp
+@@ -150,7 +150,7 @@
+                        TriggerObject **second) {
+     unsigned char visited[256];
+     memset(visited, 0, 256);
+-    _STL::map<unsigned char, PathFindingNetwork>::iterator found(0);
++    _STL::map<unsigned char, PathFindingNetwork>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_networks.find(from);
+     if (found == g_networks.end())
+         return 0;
+@@ -160,7 +160,7 @@
+ int NetworksAreLinked(unsigned char from, unsigned char to) {
+     unsigned char visited[256];
+     memset(visited, 0, 256);
+-    _STL::map<unsigned char, PathFindingNetwork>::iterator found(0);
++    _STL::map<unsigned char, PathFindingNetwork>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_networks.find(from);
+     if (found == g_networks.end())
+         return 0;

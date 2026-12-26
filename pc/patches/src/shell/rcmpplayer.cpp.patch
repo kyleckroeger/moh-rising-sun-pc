@@ -1,0 +1,33 @@
+--- a/src/shell/rcmpplayer.cpp
++++ b/src/shell/rcmpplayer.cpp
+@@ -46,10 +46,10 @@
+ static int s_iMemClass; // The memory class the decoder allocates from while a movie plays.
+ 
+ // The decoder's allocator aligns to 32 bytes and offsets the result by the caller's value.
+-void *RCMPAlloc(const char *label, int size, int alignment, int offset, int flags) {
++void *RCMPAlloc(const char *label, int size, int alignment, int offset, GameAddr flags) { // PC: pointer-sized, as rcmp_sys.field8
+     char *block;
+     if (s_iMemClass)
+-        block = (char *)DWI_allocalign(label, size, alignment, s_iMemClass | flags);
++        block = (char *)DWI_allocalign(label, size, alignment, s_iMemClass | (int)flags);
+     else
+         block = (char *)DWI_allocalign("source/shell/rcmpplayer.cpp:79", size, 32, 1024);
+     return block + offset;
+@@ -58,7 +58,7 @@
+ // The original tests s_iMemClass and makes the same call on both paths. The if/else with identical
+ // arms is inferred: it is the plain form that keeps the test the binary performs.
+ int RCMPFree(void *block) {
+-    block = (void *)((unsigned int)block & ~31);
++    block = (void *)((GameAddr)block & ~(GameAddr)31);
+     if (s_iMemClass)
+         DWI_free(block);
+     else
+@@ -168,7 +168,7 @@
+         int saved = DWI_setclassid(s_iMemClass);
+         subtitleText = TLT_LoadFileNormal(subtitleTextFile, 0, s_iMemClass);
+         subtitleFontData = TLT_LoadFileNormal(subtitleFontFile, 0, s_iMemClass);
+-        index = TLT_LoadFileNormal(subtitleIndexFile, &size, (int)RCMP::rcmp_sys.field8);
++        index = TLT_LoadFileNormal(subtitleIndexFile, &size, (int)(GameAddr)RCMP::rcmp_sys.field8);
+         if (subtitleFontData)
+             subtitleFont = FONT_create(subtitleFontData);
+         if (subtitleText && index) {

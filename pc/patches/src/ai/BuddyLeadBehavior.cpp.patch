@@ -1,0 +1,20 @@
+--- a/src/ai/BuddyLeadBehavior.cpp
++++ b/src/ai/BuddyLeadBehavior.cpp
+@@ -103,7 +103,7 @@
+     Checkpoint_t *reached = g_checkpointMap[id];
+     if (!reached->reached) {
+         int mark = 1;
+-        CheckpointMap::iterator it(0);
++        CheckpointMap::iterator it; // PC: no constructor from 0; assigned before use
+         for (it = g_checkpointMap.begin(); it != g_checkpointMap.end(); ++it) {
+             Checkpoint_t *checkpoint = (*it).second;
+             if (checkpoint && checkpoint->order <= reached->order)
+@@ -117,7 +117,7 @@
+ static Checkpoint_t *GetNextCheckpoint(Checkpoint_t *checkpoint) {
+     Checkpoint_t *next = 0;
+     if (!checkpoint) {
+-        CheckpointMap::iterator it(0);
++        CheckpointMap::iterator it; // PC: no constructor from 0; assigned before use
+         for (it = g_checkpointMap.begin(); it != g_checkpointMap.end(); ++it) {
+             Checkpoint_t *candidate = (*it).second;
+             if (candidate && candidate->trigger->GetBool("IsFirst") == 1) {

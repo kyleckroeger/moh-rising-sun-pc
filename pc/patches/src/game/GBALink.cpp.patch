@@ -1,0 +1,16 @@
+--- a/src/game/GBALink.cpp
++++ b/src/game/GBALink.cpp
+@@ -60,12 +60,8 @@
+     return (int)(angle / (kPI * 0.25f));
+ }
+ 
+-struct SceneNodeLink {
+-    unsigned char unknown00[28];
+-    ISceneNode *next;
+-};
+ inline bool operator!=(const CScene::NodeIterator &a, CScene::NodeIterator b) { return a.node != b.node; }
+-inline void Next(CScene::NodeIterator &it) { it.node = ((SceneNodeLink *)it.node)->next; }
++inline void Next(CScene::NodeIterator &it) { it.node = it.node->nextNode; } // PC: by name, not offset
+ struct GbaMapArea {
+     float minX, minY, maxX, maxY;
+     GbaMapArea() : minX(0), minY(0), maxX(0), maxY(0) {}

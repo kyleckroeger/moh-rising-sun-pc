@@ -1,0 +1,11 @@
+--- a/src/game/thread.cpp
++++ b/src/game/thread.cpp
+@@ -48,7 +48,7 @@
+         return 0;
+     stackSize = size;
+     jobCount = count;
+-    jobs = (ThreadJob *)DWI_alloc("source/system/thread.cpp:95", count * 32, 1024);
++    jobs = (ThreadJob *)DWI_alloc("source/system/thread.cpp:95", count * sizeof(ThreadJob), 1024);
+     stack = (char *)DWI_alloc("source/system/thread.cpp:106", stackSize, 1024);
+     stackEnd = stack + stackSize;
+     DWI_intfill(stack, stackSize, 0xbad4c0de);

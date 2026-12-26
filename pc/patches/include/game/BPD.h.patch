@@ -1,0 +1,111 @@
+--- a/include/game/BPD.h
++++ b/include/game/BPD.h
+@@ -4,13 +4,14 @@
+ // The GameCube storage used by conversion and pointer setup. Verified array
+ // strides are documented in docs/BPD.md; other prefixes are not allocation types.
+ // Opaque prefixes and gaps must not be assigned an inferred historical type.
++// PC: these are the .bpd file's bytes, used in place: little-endian words (ChangeEndian does nothing), 32-bit pointers.
+ struct BPDPathFindingNode;
+ struct BPDPathFindingArea;
+ struct BPDPathFindingBSP;
+ // Path conversion and the original spline generator both use 12-byte points.
+ struct PropVec3 { float x, y, z; };
+ // The signed fields and pointer conversion establish this 12-byte path record.
+-struct BPDPolyPath { int id, pointCount; PropVec3 *points; };
++struct BPDPolyPath { int id, pointCount; GAME_PTR32(PropVec3) points; };
+ struct PropPlane4 { float x, y, z, d; };
+ struct BPDLight {
+     int type;
+@@ -21,29 +22,29 @@
+ struct BPDHeader {
+     int field00, field04, field08;
+     unsigned char unknown0c[4];
+-    BPDPolyPath *paths;
++    GAME_PTR32(BPDPolyPath) paths;
+     int pathCount;
+-    BPDPathFindingNode *nodes;
++    GAME_PTR32(BPDPathFindingNode) nodes;
+     int nodeCount;
+-    void **pointerTable;
++    GAME_PTR32(GAME_PTR32(void)) pointerTable;
+     int field24;
+-    void *animatedLights;
++    GAME_PTR32(void) animatedLights;
+     int animatedLightCount;
+-    void *lightPatterns;
++    GAME_PTR32(void) lightPatterns;
+     int lightPatternCount;
+-    BPDLightVolume *lightVolumes;
++    GAME_PTR32(BPDLightVolume) lightVolumes;
+     int lightVolumeCount;
+-    void *classLayouts;
++    GAME_PTR32(void) classLayouts;
+     int classLayoutCount;
+-    void *objects;
++    GAME_PTR32(void) objects;
+     int objectCount;
+     int stringCount;
+-    void *strings;
+-    BPDPathFindingArea *areas;
++    GAME_PTR32(void) strings;
++    GAME_PTR32(BPDPathFindingArea) areas;
+     int areaCount;
+-    PropVec3 *points;
++    GAME_PTR32(PropVec3) points;
+     int pointCount;
+-    BPDPathFindingBSP *bsp;
++    GAME_PTR32(BPDPathFindingBSP) bsp;
+     int bspCount;
+ };
+ // GameCube setup establishes 48-byte BPDLight and BPDLightVolume strides.
+@@ -51,9 +52,9 @@
+ struct BPDLightVolume {
+     float minimum[3], maximum[3];
+     int planeCount;
+-    PropPlane4 *planes;
++    GAME_PTR32(PropPlane4) planes;
+     int lightCount;
+-    BPDLight *lights;
++    pc::ScriptPtr<BPDLight> lights; // PC: not GAME_PTR32, as the default volume's lights are a global (light.cpp)
+     int priority;
+     unsigned char unknown2c[4];
+ };
+@@ -67,19 +68,19 @@
+     unsigned char unknown00[0x2c];
+     short field2c, field2e, field30, field32;
+     union {
+-        struct { unsigned int flag18 : 1, flag20 : 1, unknownFlags : 30; };
++        struct { unsigned int unknownFlags0 : 6, flag20 : 1, flag18 : 1, unknownFlags : 24; }; // PC: bit-fields start at the low bit; these are byte 0x34's top two
+         struct { unsigned char unknown34, field35; short field36; };
+     };
+     short field38, field3a, field3c;
+     unsigned char unknown3e[2];
+-    char *field40;
+-    unsigned int *field44;
++    GAME_PTR32(char) field40;
++    GAME_PTR32(unsigned int) field44;
+     int field48;
+-    char *field4c;
++    GAME_PTR32(char) field4c;
+     unsigned int field50;
+-    char *field54;
+-    unsigned int *field58, *field5c, *field60, *field64, *field68;
+-    unsigned int *field6c; // Relocated by PatchUpCore; not converted by EndianSwap.
++    GAME_PTR32(char) field54;
++    GAME_PTR32(unsigned int) field58, field5c, field60, field64, field68;
++    GAME_PTR32(unsigned int) field6c; // Relocated by PatchUpCore; not converted by EndianSwap.
+ };
+ struct MOH_mechanic_Struct {
+     MOH_core_Struct core;
+@@ -102,7 +103,9 @@
+     MOH_core_Struct core;
+     unsigned char field70, unknown71;
+     short field72;
+-    unsigned int *colours;
+-    float *times;
++    GAME_PTR32(unsigned int) colours; // Four bytes each, read as bytes: not swapped.
++    GAME_PTR32(float) times;
+ };
++static_assert(sizeof(BPDHeader) == 112 && sizeof(BPDPolyPath) == 12 && sizeof(BPDLight) == 48 && sizeof(BPDLightVolume) == 48 &&
++              sizeof(MOH_core_Struct) == 0x70 && sizeof(MOH_enemy_Struct) == 0xb0 && sizeof(MOH_animatedLight_Struct) == 124);
+ #endif

@@ -1,0 +1,11 @@
+--- a/src/ai/AIPlayerObject.cpp
++++ b/src/ai/AIPlayerObject.cpp
+@@ -23,7 +23,7 @@
+ 
+ void CAIPlayerObject::UpdateFromGameObject(IMovingSceneNode *node) {
+     CAIObject::UpdateFromGameObject(node);
+-    health = *(float *)((char *)filter->bsgo + 20);
++    health = *(float *)((BSGO_Basic *)filter->bsgo)->GetScriptData(); // PC: at +20 on the GameCube
+ }
+ 
+ void CAIPlayerObject::PreUpdate() {

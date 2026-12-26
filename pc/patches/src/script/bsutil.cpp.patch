@@ -1,0 +1,116 @@
+--- a/src/script/bsutil.cpp
++++ b/src/script/bsutil.cpp
+@@ -23,8 +23,18 @@
+ static EScriptSystemState g_script_system_state = (EScriptSystemState)0;
+ static BSUtilObjectInstanceMemoryAllocator g_pMemAllocators[4];
+ 
++// PC: the free link after each element is a native pointer, so elements are rounded up to 8 bytes.
++static inline int AlignElement(int size) { return (size + (int)sizeof(void *) - 1) & -(int)sizeof(void *); }
++static inline int *&FreeLink(int *link) { return *reinterpret_cast<int **>(link); }
++
++// PC: an object's threads are larger than the GameCube's 32 bytes. Its pool is still picked by its GameCube size, and every
++// pool's elements are larger by the growth of 5 threads, the most any class on the disc has.
++static const int kThreadGrowth = (int)sizeof(BSMachineThread_struct) - 32;
++static const int kPoolGrowth = 5 * kThreadGrowth;
++static const int kPoolSizes[4] = {68, 128, 320, 600}; // The sizes given to the four pools below.
++
+ int BSUtilObjectInstanceMemoryAllocator::ComputeElementSize(int size, int alignment) {
+-    size += 4;
++    size = AlignElement(size) + sizeof(void *);
+     if (alignment) {
+         int remainder = size & (alignment - 1);
+         if (remainder) size += alignment - remainder;
+@@ -40,7 +50,7 @@
+ void BSUtilObjectInstanceMemoryAllocator::Init(void *memory, int size, int count, int alignment) {
+     base = (int *)memory;
+     elementCount = count;
+-    payloadWords = size >> 2;
++    payloadWords = AlignElement(size) >> 2;
+     strideWords = ComputeElementSize(size, alignment) >> 2;
+     allocatedCount = 0;
+     totalWords = ComputeNeededSize(size, count, alignment) >> 2;
+@@ -50,7 +60,7 @@
+ void *BSUtilObjectInstanceMemoryAllocator::GetFreeElement(bool) {
+     if (allocatedCount < elementCount) {
+         int *result = freeHead;
+-        freeHead = (int *)result[payloadWords];
++        freeHead = FreeLink(result + payloadWords);
+         ++allocatedCount;
+         return result;
+     }
+@@ -58,7 +68,7 @@
+ }
+ 
+ void BSUtilObjectInstanceMemoryAllocator::FreeElement(void *memory) {
+-    ((int *)memory)[payloadWords] = (int)freeHead;
++    FreeLink((int *)memory + payloadWords) = freeHead;
+     freeHead = (int *)memory;
+     --allocatedCount;
+ }
+@@ -67,10 +77,10 @@
+     int *link = base + payloadWords;
+     int step = strideWords - payloadWords;
+     for (int i = 0; i < elementCount - 1; ++i) {
+-        *link = (int)(link + step);
++        FreeLink(link) = link + step;
+         link += strideWords;
+     }
+-    *link = 0;
++    FreeLink(link) = 0;
+     freeHead = base;
+ }
+ 
+@@ -119,10 +129,10 @@
+     size += NextBoundary(requested);
+     requested = CreateObjectGetMemoryRequirements();
+     size += NextBoundary(requested);
+-    int small = g_pMemAllocators[0].ComputeNeededSize(68, 50, 0);
+-    int medium = g_pMemAllocators[1].ComputeNeededSize(128, 50, 0);
+-    int large = g_pMemAllocators[2].ComputeNeededSize(320, 100, 0);
+-    int largest = g_pMemAllocators[3].ComputeNeededSize(600, 28, 0);
++    int small = g_pMemAllocators[0].ComputeNeededSize(68 + kPoolGrowth, 50, 0);
++    int medium = g_pMemAllocators[1].ComputeNeededSize(128 + kPoolGrowth, 50, 0);
++    int large = g_pMemAllocators[2].ComputeNeededSize(320 + kPoolGrowth, 100, 0);
++    int largest = g_pMemAllocators[3].ComputeNeededSize(600 + kPoolGrowth, 28, 0);
+     size += small + medium + large + largest;
+     g_memOffset = 0;
+     g_memSize = size;
+@@ -139,19 +149,19 @@
+     memory = BSUtilGetMemory(small, 0);
+     if (!memory)
+         printf("Requested %d, largest block == %d", small, MEM_largestunused(0));
+-    g_pMemAllocators[0].Init(memory, 68, 50, 0);
++    g_pMemAllocators[0].Init(memory, 68 + kPoolGrowth, 50, 0);
+     memory = BSUtilGetMemory(medium, 0);
+     if (!memory)
+         printf("Requested %d, largest block == %d", medium, MEM_largestunused(0));
+-    g_pMemAllocators[1].Init(memory, 128, 50, 0);
++    g_pMemAllocators[1].Init(memory, 128 + kPoolGrowth, 50, 0);
+     memory = BSUtilGetMemory(large, 0);
+     if (!memory)
+         printf("Requested %d, largest block == %d", large, MEM_largestunused(0));
+-    g_pMemAllocators[2].Init(memory, 320, 100, 0);
++    g_pMemAllocators[2].Init(memory, 320 + kPoolGrowth, 100, 0);
+     memory = BSUtilGetMemory(largest, 0);
+     if (!memory)
+         printf("Requested %d, largest block == %d", largest, MEM_largestunused(0));
+-    g_pMemAllocators[3].Init(memory, 600, 28, 0);
++    g_pMemAllocators[3].Init(memory, 600 + kPoolGrowth, 28, 0);
+     BSClass_struct *classList = g_pcClassList;
+     DebugMsg("INIT:  BSFile\n");
+     BSInitFile();
+@@ -223,10 +233,12 @@
+ void *BSUtilGetObjectInstanceMemory(BSClass_struct *scriptClass) {
+     int size = scriptClass->instanceMemorySize;
+     if (g_script_system_state == SCRIPT_SYSTEM_STARTUP) {
+-        return g_pScriptMemStack->Alloc(size, 4);
++        return g_pScriptMemStack->Alloc(size, sizeof(void *)); // PC: 4 on the GameCube
+     }
+     for (int i = 0; i < 4; ++i) {
+-        if (g_pMemAllocators[i].PayloadSize() >= size) {
++        // PC: compares GameCube sizes. A larger class than any on the disc has no pool.
++        if (scriptClass->levelCount <= 5 &&
++            kPoolSizes[i] >= size - scriptClass->levelCount * kThreadGrowth) {
+             void *memory = g_pMemAllocators[i].GetFreeElement(false);
+             if (memory) return memory;
+         }

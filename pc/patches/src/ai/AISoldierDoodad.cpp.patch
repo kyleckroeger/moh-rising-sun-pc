@@ -1,0 +1,29 @@
+--- a/src/ai/AISoldierDoodad.cpp
++++ b/src/ai/AISoldierDoodad.cpp
+@@ -7,6 +7,8 @@
+ #include "AIDoodad.h"
+ #include "SceneNode.h"
+ #include "SceneObjects.h"
++#include "AIFilterStorage.h" // PC
++#include "AIBot.h" // PC: for its size
+ 
+ CAISoldierDoodad::CAISoldierDoodad() {}
+ 
+@@ -16,7 +18,7 @@
+ }
+ 
+ void CAISoldierDoodad::Init(CBotObject *object) {
+-    filter = new ((char *)object + 8000)
++    filter = new ((char *)object + FilterOffset<CBotObject>())
+         CAIFilterSoldierObject((BSObject *)((ISceneNode *)object)->GetScriptObject());
+     filter->LinkGameObject(this);
+     soldier = (CSoldierObject *)object;
+@@ -24,7 +26,7 @@
+ }
+ 
+ void CAISoldierDoodad::Init(CSoldierObject *object) {
+-    filter = new ((char *)object + 0x1610)
++    filter = new ((char *)object + FilterOffset<CSoldierObject>())
+         CAIFilterSoldierObject((BSObject *)((ISceneNode *)object)->GetScriptObject());
+     filter->LinkGameObject(this);
+     soldier = object;

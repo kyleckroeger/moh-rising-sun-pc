@@ -1,0 +1,11 @@
+--- a/src/game/shadow.cpp
++++ b/src/game/shadow.cpp
+@@ -121,7 +121,7 @@
+ 
+ // A CAnimObject's skeleton lies at +0x88; the view here needs only that.
+ static inline EALA::Character::Skeleton *SkeletonOf(CAnimObject *object) {
+-    return (EALA::Character::Skeleton *)((char *)object + 0x88);
++    return object->GetSkeleton(); // PC: at +0x88 on the GameCube only
+ }
+ void CCharacterShadow::SetShadowCaster(CAnimObject *object) {
+     caster = object;

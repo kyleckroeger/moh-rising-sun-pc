@@ -1,0 +1,47 @@
+--- a/src/memory/MallocInit.cpp
++++ b/src/memory/MallocInit.cpp
+@@ -7,13 +7,8 @@
+ #include "EACore.h"
+ 
+ 
+-extern "C" {
+-unsigned int ARGetBaseAddress();
+-void VMInit(unsigned int, unsigned int, unsigned int);
+-int VMAlloc(unsigned int, unsigned int);
+-void VMSetPageReplacementPolicy(int);
+-}
+-extern unsigned int VMStartLoc;
++extern "C" unsigned int ARGetBaseAddress();
++char *VMStartLoc; // PC: where the VM window starts; toilet.cpp loads the animation and MVD files there
+ 
+ // Stand-in for a function that the original linker dropped. Its name is certain: the file's startup function is named after
+ // its first global function. Its body is a guess; the game has no other freopen.
+@@ -21,13 +16,12 @@
+     return 0;
+ }
+ 
+-void SetupVM() {
++// PC: no paging from ARAM. The window, of the original's size, is the start of the arena, so that 32-bit pointers reach it.
++static char *SetupVM(char *low) {
+     const unsigned int halfAram = 8 * 1024 * 1024;
+-    unsigned int base = ARGetBaseAddress() + halfAram;
+     unsigned int size = halfAram - ARGetBaseAddress();
+-    VMInit(256 * 1024, base, size);
+-    VMAlloc(VMStartLoc, size);
+-    VMSetPageReplacementPolicy(1);
++    VMStartLoc = low;
++    return low + size;
+ }
+ 
+ extern "C" {
+@@ -62,9 +56,8 @@
+ }
+ 
+ extern "C" void mallocinit() {
+-    SetupVM();
+     char *high = (char *)OSGetArenaHi();
+-    char *low = (char *)OSGetArenaLo();
++    char *low = SetupVM((char *)OSGetArenaLo()); // PC
+     int size = high - low;
+     OSInit();
+     DVDInit();

@@ -1,0 +1,20 @@
+--- a/src/ai/AITankDoodad.cpp
++++ b/src/ai/AITankDoodad.cpp
+@@ -6,6 +6,8 @@
+ #include "GameObjects.h"
+ #include "AIDoodad.h"
+ #include "SceneNode.h"
++#include "TankObject.h" // PC: for its size
++#include "AIFilterStorage.h" // PC
+ 
+ CAITankDoodad::CAITankDoodad() {}
+ 
+@@ -15,7 +17,7 @@
+ }
+ 
+ void CAITankDoodad::Init(CTankObject *object) {
+-    filter = new ((char *)object + 0xbf0)
++    filter = new ((char *)object + FilterOffset<CTankObject>())
+         CAIFilterTankObject((BSObject *)((ISceneNode *)object)->GetScriptObject());
+     filter->LinkGameObject(this);
+     tank = object;

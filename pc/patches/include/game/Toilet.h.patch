@@ -1,6 +1,76 @@
 --- a/include/game/Toilet.h
 +++ b/include/game/Toilet.h
-@@ -104,7 +104,7 @@
+@@ -6,32 +6,60 @@
+ // members those functions reach are named.
+ enum TLTResourceID { TLTResourceUnknown = 0, ProceduralRecipe = 18, MeshRecipe = 19 };
+ 
++// PC: a value word: an int, or a string in the file as a 32-bit address. Casts to a pointer convert the address. It can't be
++// passed through `...`; use the int or the string there.
++class TLTResourceValue {
++public:
++    TLTResourceValue() = default;
++    TLTResourceValue(const TLTResourceValue &other) : word(other.word) {}
++    TLTResourceValue &operator=(int v) { word = v; return *this; }
++    operator int() const { return word; }
++    template <class T> explicit operator T *() const { return GAME_FROM_ADDR32(T, word); }
++
++private:
++    int word;
++};
++// PC: an entry's records. *(float *)values reads the first as a float; for a string use `text`.
++class TLTResourceValues {
++public:
++    TLTResourceValue &operator[](int i) { return (&first)[i]; }
++    const TLTResourceValue &operator[](int i) const { return (&first)[i]; }
++    explicit operator float *() { return reinterpret_cast<float *>(&first); }
++
++private:
++    TLTResourceValue first;
++};
++
++// PC: the level contents file (levelfile.lfc) is big-endian. TLT_Load_InitContent, which visits every word, swaps it to the
++// host's order while it rebases the offsets, so these hold plain words and GAME_PTR32 pointers.
+ struct TLTResourceEntry {
+     int unknown00;
+     int count;  // +0x04: value records, for a table of names.
+-    int values[0]; // +0x08: `count` records; extent is not established here.
+-    union { int value; float scalar; const char *text; };
++    // +0x08: `count` records; extent is not established here.
++    union { TLTResourceValues values; TLTResourceValue value; float scalar; GAME_PTR32(const char) text; };
+ };
+ 
+ // A level-contents entry: 12 bytes, a type and a table of value records.
+ struct LevelFileContentsStruct_ {
+     TLTResourceID type;
+     int count;              // +0x04: records in the table.
+-    TLTResourceEntry **data; // +0x08
++    GAME_PTR32(GAME_PTR32(TLTResourceEntry)) data; // +0x08
+ };
++static_assert(sizeof(LevelFileContentsStruct_) == 12 && sizeof(TLTResourceEntry) == 12);
+ 
++// PC: .rtc files are big-endian and used in place.
+ struct RelocationTable {
+-    int key;
+-    char *data; // +0x04, rebased by Dearchive
+-    int unknown08;
++    pc::BE<int> key;
++    pc::BEPtr32<char> data; // +0x04, rebased by Dearchive
++    pc::BE<int> unknown08;
+     bool operator<(const RelocationTable &other) const { return key < other.key; }
+ };
+ 
+ struct RtcArchive {
+     unsigned char unknown00[0x0c];
+-    int fileSize;             // +0x0c
+-    int entryCount;           // +0x10
+-    int unknown14;
++    pc::BE<int> fileSize;     // +0x0c
++    pc::BE<int> entryCount;   // +0x10
++    pc::BE<int> unknown14;
+     // Entries follow at +0x18.
+     RelocationTable entries[0];
+     RelocationTable &Entry(int i) { return entries[i]; }
+@@ -104,7 +132,7 @@
      Iterator Find(char *key) const {
          if (used == 0)
              return End();
@@ -9,7 +79,7 @@
          for (; e->key != (char *)-1; e = Next(e)) {
              if (e->key == key)
                  return e;
-@@ -113,7 +113,7 @@
+@@ -113,7 +141,7 @@
      }
  
      Iterator Insert(char *key, char *value) {

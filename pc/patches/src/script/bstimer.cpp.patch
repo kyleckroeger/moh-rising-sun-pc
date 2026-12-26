@@ -1,0 +1,35 @@
+--- a/src/script/bstimer.cpp
++++ b/src/script/bstimer.cpp
+@@ -13,7 +13,7 @@
+ static unsigned char *g_pBSTimerMemory;
+ static int g_pBSTimerMemoryOffset;
+ 
+-int BSTimerGetMemoryRequirements() { return 7104; }
++int BSTimerGetMemoryRequirements() { return 120 * sizeof(BSTimerBucket) + 256 * sizeof(BSTimerEvent_struct); }
+ 
+ void BSInitTimer() {
+     g_pBSTimerMemory = (unsigned char *)BSUtilGetMemory(BSTimerGetMemoryRequirements(), 0);
+@@ -86,8 +86,13 @@
+         if (ownsEventMemory) BSEventDecrimentReferenceCount(context);
+         return;
+     }
++    if (!g_pFreeTimerEventHead) { // PC: with all 256 timers in use the original writes through a null pointer
++        if (ownsEventMemory) BSEventDecrimentReferenceCount(context);
++        return;
++    }
+     BSTimerEvent_struct *event = BSGetFreeTimerEvent();
+-    event->time = g_CurrentTime + delay;
++    // PC: as fctiwz, which saturates: a delay near 2^31 would become INT_MIN on x86, and a bucket before the table
++    event->time = pcFloatToInt(g_CurrentTime + delay);
+     event->eventNumber = number;
+     event->object = object;
+     event->context = context;
+@@ -141,7 +146,7 @@
+ }
+ 
+ int BSTimerRemoveLatterTimerInstances(BSObject *object, unsigned short number, int delay) {
+-    int targetTime = g_CurrentTime + delay;
++    int targetTime = pcFloatToInt(g_CurrentTime + delay); // PC: as fctiwz
+     int result = 1;
+     int first = (int)g_CurrentTime + 1;
+     int last = first + 120;

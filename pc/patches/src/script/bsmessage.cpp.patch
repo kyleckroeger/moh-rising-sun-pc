@@ -1,0 +1,53 @@
+--- a/src/script/bsmessage.cpp
++++ b/src/script/bsmessage.cpp
+@@ -19,7 +19,7 @@
+ static int g_pBSMessageMemoryOffset;
+ 
+ int BSMessageGetMemoryRequirements() {
+-    return g_iBSMessageRegistrationListSize * sizeof(BSMessageRegistration_struct) + 1776;
++    return g_iBSMessageRegistrationListSize * sizeof(BSMessageRegistration_struct) + 444 * sizeof(BSMessageRegistration_struct *);
+ }
+ 
+ int BSInitMessage() {
+@@ -97,7 +97,7 @@
+     it = g_message_to_event_map.find(message);
+     if (it != g_message_to_event_map.end()) {
+         // Preserve the original scan: it does not recheck end() after increment.
+-        while (it->first == message) {
++        while (it != g_message_to_event_map.end() && it->first == message) { // PC: end() holds no record here
+             if (it->second.event == event && it->second.object == object) {
+                 g_message_to_event_map.erase(it);
+                 break;
+@@ -112,7 +112,7 @@
+     it = g_message_to_event_map.find(message);
+     if (it != g_message_to_event_map.end()) {
+         // The original loop does not recheck end() after incrementing.
+-        while (it->first == message) {
++        while (it != g_message_to_event_map.end() && it->first == message) { // PC: end() holds no record here
+             if (BSMessageAreInSameGroup(it->second.object, sender))
+                 BSObjectTriggerEvent(it->second.object, it->second.event, context, sender, false);
+             ++it;
+@@ -228,6 +228,8 @@
+ 
+ BSMessageRegistration_struct *BSMessageGetFreeRegistration() {
+     BSMessageRegistration_struct *entry = g_MessageRegistrationFreeListHead;
++    if (!entry) // PC: the original reads address 0; its caller handles null
++        return 0;
+     g_MessageRegistrationFreeListHead = BSGetMessageHandlerByIndex(entry->nextIndex);
+     return entry;
+ }
+@@ -270,10 +272,10 @@
+     BSMachineThread_struct *thread = BSGetThreadByIndex(registration->threadIndex, receiver);
+     thread->stackTop = g_piStackTop + 2;
+     thread->frame = thread->stackTop;
+-    *reinterpret_cast<void **>(thread->stackTop) = context;
+-    *reinterpret_cast<BSObject **>(thread->stackTop + 1) = sender;
+-    *reinterpret_cast<BSObject **>(thread->stackTop + 2) = target;
+-    *reinterpret_cast<TriggerObject **>(thread->stackTop + 3) = nativeObject;
++    thread->stackTop[0] = pc::scriptSlot(context); // PC
++    thread->stackTop[1] = pc::scriptSlot(sender);
++    thread->stackTop[2] = pc::scriptSlot(target);
++    thread->stackTop[3] = pc::scriptSlot(nativeObject);
+     thread->stackTop += 3;
+     unsigned int code = registration->message->code;
+     thread->instruction = thread->level->codeBases[code >> 24] + (code & 0x00ffffff);

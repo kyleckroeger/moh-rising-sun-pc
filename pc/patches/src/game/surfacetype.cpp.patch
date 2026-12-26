@@ -1,0 +1,21 @@
+--- a/src/game/surfacetype.cpp
++++ b/src/game/surfacetype.cpp
+@@ -3,12 +3,14 @@
+ #include "CDB.h"
+ 
+ // A 12-byte surface record. The flag and field names follow the accessors.
++// PC: bytes of the .cdb file, big-endian and used in place.
+ struct SurfaceTypeRecord {
+-    unsigned short flags; // bit 0 shoot through, 1 pass through, 2 see through, 3 climbable
+-    unsigned short soundIndex;
+-    unsigned int decalCRC;
+-    unsigned int particleCRC;
++    pc::BE<unsigned short> flags; // bit 0 shoot through, 1 pass through, 2 see through, 3 climbable
++    pc::BE<unsigned short> soundIndex;
++    pc::BE<unsigned int> decalCRC;
++    pc::BE<unsigned int> particleCRC;
+ };
++static_assert(sizeof(SurfaceTypeRecord) == 12);
+ 
+ static const CDB *g_pCDB1 = 0;
+ static const CDB *g_pCDB2 = 0;

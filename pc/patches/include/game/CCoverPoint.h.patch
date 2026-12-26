@@ -1,0 +1,19 @@
+--- a/include/game/CCoverPoint.h
++++ b/include/game/CCoverPoint.h
+@@ -27,11 +27,12 @@
+     void SetOutOfArea(bool);
+     void Invalidate();
+ 
+-    unsigned int unknownHigh : 16;
+-    unsigned int unknownBits : 13;
+-    unsigned int outOfArea : 1;
+-    unsigned int invalid : 1;
++    // PC: in reverse order, as the host's bit-fields fill from the low bit; this is the trigger's flag word.
+     unsigned int occupied : 1;
++    unsigned int invalid : 1;
++    unsigned int outOfArea : 1;
++    unsigned int unknownBits : 13;
++    unsigned int unknownHigh : 16;
+ };
+ 
+ #endif

@@ -1,0 +1,42 @@
+--- a/src/shell/GameSettings.cpp
++++ b/src/shell/GameSettings.cpp
+@@ -40,7 +40,7 @@
+ extern "C" void OSSetSoundMode(unsigned int);
+ extern "C" unsigned char OSGetLanguage(void);
+ // Absolute linker symbol: the loader's reservation for SCoreGameSettings.
+-extern char GameSettingReserve[];
++static const unsigned int GameSettingReserve = 0x321f8; // PC: a linker symbol's address in the original
+ #define IsCoop() (g_Shell.inCoop || g_bCoopMultiplayer)
+ extern KEYMAP g_keymap[64];
+ extern KEYMAP g_config_keymap[4][64];
+@@ -208,7 +208,7 @@
+     }
+ }
+ CGameSettings::CGameSettings() : profile((SCoreGameSettings *)MohLoader::GameData()), unknown_a8(1) {
+-    if ((unsigned int)GameSettingReserve < sizeof(SCoreGameSettings)) {
++    if (GameSettingReserve < sizeof(SCoreGameSettings)) {
+         char message[512];
+         sprintf(message, "\n\nERROR!\n\nThere is not enough memory reserved\nin the loader for a copy of\nSCoreGameSettings.  Please fix.\n\nsizeof( settings reserve  ) = %6d.\nsizeof( SCoreGameSettings ) = %6d.\n", GameSettingReserve, sizeof(SCoreGameSettings));
+     }
+@@ -448,7 +448,7 @@
+ }
+ void CGameSettings::SetCurrentWeapon(CWeapon *weapon, int player) {
+     int id = 0;
+-    if (weapon) id = *(int *)((char *)weapon + 776);
++    if (weapon) id = weapon->crc;
+     profile->saveData.currentWeapon[player] = id;
+ }
+ int CGameSettings::GetCurrentWeapon(int &id, int player) {
+@@ -994,10 +994,10 @@
+     profile->levelStats.Reset();
+     for (i = 0; i <= 3; i++) SetCurrentCompartmentID(i, i);
+     LevelFileContentsStruct_ *tuning = TLT_FindNextResourceByType((TLTResourceID)27, 0);
+-    unsigned int count = ((CompartmentListEntry *)tuning->data[101])->count;
++    unsigned int count = ((CompartmentListEntry *)(TLTResourceEntry *)tuning->data[101])->count;
+     if (count > 1) {
+         for (i = 0; i <= 3; i++) SetCurrentCompartmentID(i, 0);
+-        for (i = 0; i < count; i++) SetCurrentCompartmentID(i, ((CompartmentListEntry *)tuning->data[101])->ids[i]);
++        for (i = 0; i < count; i++) SetCurrentCompartmentID(i, ((CompartmentListEntry *)(TLTResourceEntry *)tuning->data[101])->ids[i]);
+     }
+     levelStartData = profile->saveData;
+ }

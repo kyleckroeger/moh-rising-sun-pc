@@ -1,0 +1,11 @@
+--- a/include/game/CAIObject.h
++++ b/include/game/CAIObject.h
+@@ -172,7 +172,7 @@
+     float shadowAmount;                // +0x6e8
+     // Pointers to the four records that follow them; a built-in returns the address.
+     struct MatchList {
+-        aistatus_match *entries[4];
++        pc::ScriptPtr<aistatus_match> entries[4]; // PC: read by scripts
+         aistatus_match storage[4];
+         MatchList() {
+             entries[0] = &storage[0];

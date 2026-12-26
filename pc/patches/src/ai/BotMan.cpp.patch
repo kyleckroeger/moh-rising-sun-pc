@@ -1,0 +1,19 @@
+--- a/src/ai/BotMan.cpp
++++ b/src/ai/BotMan.cpp
+@@ -16,6 +16,7 @@
+ #include "GameSettings.h"
+ #include "SceneObjects.h"
+ #include "AIDoodad.h"
++#include "AIFilterStorage.h" // PC
+ #include "AnimFactoryDefinition.h"
+ #include "ScriptSystem.h"
+ #include "ScriptTimers.h"
+@@ -86,7 +87,7 @@
+ }
+ 
+ void *GetBotMem() {
+-    int size = 11568;
++    int size = SizeWithAI<CBotObject, CAISoldierObject>(); // PC: 11568 on the GameCube
+     s_BotMemSize = size;
+     char *mem = (char *)g_pBotMem + g_NumBotsCreated * size;
+     g_pBots[g_NumBotsCreated] = mem;

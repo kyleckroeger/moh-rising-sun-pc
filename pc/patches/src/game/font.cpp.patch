@@ -1,0 +1,22 @@
+--- a/src/game/font.cpp
++++ b/src/game/font.cpp
+@@ -132,8 +132,9 @@
+ void CFont::DrawTextF(float x, float y, const char *format, ...) {
+     char text[1024];
+     va_list args;
+-    *args = *(__va_list_tag *)__builtin_saveregs(); // Inferred: va_start written out, so the copy is inline.
++    va_start(args, format); // PC: was written out for the PowerPC's va_list
+     vsprintf(text, format, args);
++    va_end(args);
+     if (justification)
+         ComputeJustification(x, y, text);
+     DrawText(x, y, text);
+@@ -145,7 +146,7 @@
+ // middle of the screen; what this one did beyond that is not known.
+ static float RemovedFunction() { return (float)g_pScreen->width * 0.5f; }
+ 
+-void CFont::SetColor(CColor color) { handle->color = *(unsigned int *)&color; }
++void CFont::SetColor(CColor color) { handle->color = pc::readBE<unsigned int>(&color); /* PC: red in the top byte */ }
+ 
+ CColor CFont::GetColor() {
+     unsigned int packed = handle->color;

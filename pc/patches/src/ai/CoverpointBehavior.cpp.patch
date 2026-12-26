@@ -1,0 +1,20 @@
+--- a/src/ai/CoverpointBehavior.cpp
++++ b/src/ai/CoverpointBehavior.cpp
+@@ -99,14 +99,14 @@
+ void CCoverpointBehavior::StopBehavior(bool immediate) {
+     if (immediate) {
+         if (coverScript) {
+-            BSObjectTriggerEvent(coverScript, 271, (void *)aiObject->highLevelState, *(BSObject **)((char *)aiObject->filter + 8), true);
++            BSObjectTriggerEvent(coverScript, 271, (void *)aiObject->highLevelState, aiObject->filter->scriptObject, true);
+             LeaveCoverPoint();
+         }
+     } else {
+         if (coverScript)
+-            BSObjectTriggerEvent(coverScript, 270, (void *)aiObject->highLevelState, *(BSObject **)((char *)aiObject->filter + 8), true);
++            BSObjectTriggerEvent(coverScript, 270, (void *)aiObject->highLevelState, aiObject->filter->scriptObject, true);
+         else
+-            BSObjectTriggerEvent(*(BSObject **)((char *)aiObject->filter + 8), 272, (void *)aiObject->highLevelState, 0, true);
++            BSObjectTriggerEvent(aiObject->filter->scriptObject, 272, (void *)aiObject->highLevelState, 0, true);
+         stopping = 1;
+     }
+ }

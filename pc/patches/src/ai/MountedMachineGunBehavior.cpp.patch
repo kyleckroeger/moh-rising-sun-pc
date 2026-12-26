@@ -1,0 +1,96 @@
+--- a/src/ai/MountedMachineGunBehavior.cpp
++++ b/src/ai/MountedMachineGunBehavior.cpp
+@@ -171,13 +171,13 @@
+ };
+ 
+ float GetBestBid(TriggerObject *trigger) {
+-    BidInfoMap::iterator it(0);
++    BidInfoMap::iterator it; // PC: no constructor from 0; assigned before use
+     it = g_MMGBidInfoMap.find(trigger);
+     return (*it).second->bid;
+ }
+ 
+ CAIObject *GetBestBidder(TriggerObject *trigger) {
+-    BidInfoMap::iterator it(0);
++    BidInfoMap::iterator it; // PC: no constructor from 0; assigned before use
+     it = g_MMGBidInfoMap.find(trigger);
+     return (*it).second->bidder;
+ }
+@@ -191,7 +191,7 @@
+ 
+ void BidOnMMG(TriggerObject *trigger, CAIObject *object, float bid) {
+     if (trigger && object) {
+-        BidInfoMap::iterator it(0);
++        BidInfoMap::iterator it; // PC: no constructor from 0; assigned before use
+         it = g_MMGBidInfoMap.find(trigger);
+         MMGBidInfo *info = (*it).second;
+         if (!(bid <= info->bid)) {
+@@ -253,7 +253,7 @@
+ }
+ 
+ TriggerObject *CMountedMachineGunBehavior::ChooseMMGPoint() {
+-    BidInfoMap::iterator it(0);
++    BidInfoMap::iterator it; // PC: no constructor from 0; assigned before use
+     CAITarget target = aiObject->targeting.GetTarget();
+     TriggerObject *chosen = 0;
+     float closest = 25.0f;
+@@ -363,13 +363,13 @@
+ 
+ void CMountedMachineGunBehavior::RegisterGun(int linkCode, CStaticObject *gun) {
+     DwiAllocIdScope scope("RegisterGun");
+-    _STL::map<int, CStaticObject *>::iterator found(0);
++    _STL::map<int, CStaticObject *>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_guns.find(linkCode);
+     g_guns[linkCode] = gun;
+ }
+ 
+ void CMountedMachineGunBehavior::DeregisterGun(int linkCode) {
+-    _STL::map<int, CStaticObject *>::iterator found(0);
++    _STL::map<int, CStaticObject *>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_guns.find(linkCode);
+     if (found != g_guns.end())
+         g_guns.erase(found);
+@@ -378,7 +378,7 @@
+ void CMountedMachineGunBehavior::DeregisterAllGuns() { g_guns.clear(); }
+ 
+ CStaticObject *CMountedMachineGunBehavior::GetGunByLinkCode(int linkCode) {
+-    _STL::map<int, CStaticObject *>::iterator found(0);
++    _STL::map<int, CStaticObject *>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_guns.find(linkCode);
+     return found == g_guns.end() ? 0 : (*found).second;
+ }
+@@ -430,7 +430,7 @@
+ }
+ 
+ void CMountedMachineGunBehavior::DeregisterMMGTriggers() {
+-    BidInfoMap::iterator it(0);
++    BidInfoMap::iterator it; // PC: no constructor from 0; assigned before use
+     for (it = g_MMGBidInfoMap.begin(); it != g_MMGBidInfoMap.end(); ++it)
+         delete (*it).second;
+     g_MMGBidInfoMap.clear();
+@@ -438,7 +438,7 @@
+ 
+ void CMountedMachineGunBehavior::RegisterFeeder(int linkCode, BSObject *feeder) {
+     DwiAllocIdScope scope("RegisterFeeder");
+-    _STL::map<int, BSObject *>::iterator found(0);
++    _STL::map<int, BSObject *>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_MMGFeederMap.find(linkCode);
+     g_MMGFeederMap[linkCode] = feeder;
+ }
+@@ -446,13 +446,13 @@
+ void CMountedMachineGunBehavior::DeregisterAllFeeders() { g_MMGFeederMap.clear(); }
+ 
+ int CMountedMachineGunBehavior::GetFeederByLinkCode(int linkCode) {
+-    _STL::map<int, BSObject *>::iterator found(0);
++    _STL::map<int, BSObject *>::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_MMGFeederMap.find(linkCode);
+-    return found == g_MMGFeederMap.end() ? 0 : (int)(*found).second;
++    return found == g_MMGFeederMap.end() ? 0 : pc::scriptSlot((*found).second);
+ }
+ 
+ void CMountedMachineGunBehavior::ForceToMMGFeeder() {
+-    BidInfoMap::iterator it(0);
++    BidInfoMap::iterator it; // PC: no constructor from 0; assigned before use
+     float closest = 25.0f;
+     BSObject *nearest = 0;
+     for (it = g_MMGBidInfoMap.begin(); it != g_MMGBidInfoMap.end(); it++) {

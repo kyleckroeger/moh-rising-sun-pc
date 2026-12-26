@@ -1,0 +1,32 @@
+--- a/include/game/AreaPathNode.h
++++ b/include/game/AreaPathNode.h
+@@ -20,8 +20,9 @@
+     int back;  // +0x14
+ };
+ // One BSP per network (twelve bytes, from the stride).
++// PC: these are the level's BPD file, in place, so with 32-bit pointers.
+ struct BPDPathFindingBSP {
+-    BPDPathFindingBSPBranch *branches;
++    GAME_PTR32(BPDPathFindingBSPBranch) branches;
+     int branchCount;
+     unsigned char network; // +0x08
+ };
+@@ -49,14 +50,15 @@
+     bool LineEndsAtLinkEdge(const CLine2 &, CAreaPathNode *) const;
+     bool GetClosestPointOnBorder(const CVector3 &, CVector3 &) const;
+     bool LineIntersectsBorderEdges(const CLine2 &, CVector2 *) const;
+-    class CAreaSearchNode *searchNode; // +0x00
++    pc::ScriptPtr<class CAreaSearchNode> searchNode; // +0x00. PC: not file data, and the search nodes are globals
+     unsigned char borderVertexCount; // +0x04
+     unsigned char linkCount;         // +0x05
+     unsigned char inArea;            // +0x06
+     unsigned char network;           // +0x07
+-    unsigned short *vertexIndices;   // +0x08; borderVertexCount + linkCount entries.
+-    BPDLinkEdge *links;                // +0x0c
++    GAME_PTR32(unsigned short) vertexIndices; // +0x08; borderVertexCount + linkCount entries.
++    GAME_PTR32(BPDLinkEdge) links;     // +0x0c
+ };
++static_assert(sizeof(BPDLinkEdge) == 4 && sizeof(BPDPathFindingBSP) == 12 && sizeof(CAreaPathNode) == 16);
+ 
+ // Static navigation-mesh query. A namespace, not a class: ProDG mangles a no-argument
+ // function in a namespace with a trailing `v` (`ResetAreaPathNodes__13AIPathFindingv`) and a

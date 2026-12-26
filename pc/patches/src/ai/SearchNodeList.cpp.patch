@@ -1,0 +1,11 @@
+--- a/src/ai/SearchNodeList.cpp
++++ b/src/ai/SearchNodeList.cpp
+@@ -33,7 +33,7 @@
+ }
+ 
+ void CAreaSearchNodeQueue::ReplaceElement(CAreaSearchNode *oldNode, CAreaSearchNode *node) {
+-    ReplaceElement((int)oldNode->next, node);
++    ReplaceElement((int)(GameAddr)oldNode->next, node);
+     oldNode->next = 0;
+ }
+ 

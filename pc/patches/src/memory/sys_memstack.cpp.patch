@@ -1,0 +1,25 @@
+--- a/src/memory/sys_memstack.cpp
++++ b/src/memory/sys_memstack.cpp
+@@ -11,15 +11,15 @@
+ 
+ void *MemStack::Alloc(int size, int alignment) {
+     unsigned char *start = cursor;
+-    unsigned int mask = alignment - 1;
+-    unsigned int end;
+-    if ((unsigned int)start & mask) {
+-        start = (unsigned char *)(((unsigned int)start & ~mask) + alignment);
+-        end = (unsigned int)start + size;
++    GameAddr mask = alignment - 1; // PC: addresses are GameAddr
++    GameAddr end;
++    if ((GameAddr)start & mask) {
++        start = (unsigned char *)(((GameAddr)start & ~mask) + alignment);
++        end = (GameAddr)start + size;
+     } else {
+-        end = (unsigned int)cursor + size;
++        end = (GameAddr)cursor + size;
+     }
+-    if ((int)(end - (unsigned int)base) > capacity) return 0;
++    if ((int)(end - (GameAddr)base) > capacity) return 0;
+     cursor = (unsigned char *)end;
+     return start;
+ }

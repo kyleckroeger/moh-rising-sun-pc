@@ -1,0 +1,25 @@
+--- a/include/game/ScriptBuiltins.h
++++ b/include/game/ScriptBuiltins.h
+@@ -1,16 +1,21 @@
+ #ifndef GAME_SCRIPT_BUILTINS_H
+ #define GAME_SCRIPT_BUILTINS_H
+ 
++typedef void (*BIFunction)(int **, void *); // PC
++
+ // An entry of the 16-byte GameCube runtime table, not the on-disc format.
++// PC: the table is the file's (bsbifunc.dat), so the function is a 32-bit handle: GAME_BIF_FUNCTION and
++// GAME_SET_BIF_FUNCTION (pc/game_prelude.h).
+ // Names for accessed fields are reconstruction choices; unknown bytes stay opaque.
+ struct BuiltInFunctionStruct_ {
+-    void (*function)(int **, void *);
++    unsigned int function;
+     int crc; // +4, used by BSBifuncInvalid and the table lookup.
+     short field08;
+     short stackAdjustment;
+     short argumentCount;
+     unsigned char unknown0e[2];
+ };
++static_assert(sizeof(BuiltInFunctionStruct_) == 16);
+ 
+ 
+ class PopUpMessageHandler;

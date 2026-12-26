@@ -1,0 +1,28 @@
+--- a/src/ai/AITankObject.cpp
++++ b/src/ai/AITankObject.cpp
+@@ -9,6 +9,7 @@
+ #include "AIFilterGlobal.h"
+ #include "AIDoodad.h"
+ #include "SceneObjects.h"
++#include "BSGameObject.h" // PC
+ 
+ CAITankObject::CAITankObject(void *owner) : CAIObject(((CAIFilterObject *)owner)->scriptObject) {
+     filter = (CAIFilterObject *)owner;
+@@ -23,7 +24,7 @@
+ 
+ void CAITankObject::UpdateFromGameObject(IMovingSceneNode *node) {
+     CAIObject::UpdateFromGameObject(node);
+-    health = *(float *)((char *)filter->bsgo + 20);
++    health = *(float *)((BSGO_Basic *)filter->bsgo)->GetScriptData(); // PC: at +20 on the GameCube
+ }
+ 
+ void CAITankObject::PreUpdate() {
+@@ -94,7 +95,7 @@
+     for (CAIObject *other = CAIObject::GetGlobalListStart(); other; other = other->nextGlobal) {
+         if (other != this && other->team != team) {
+             targeting.SetTarget(other);
+-            return (int)other->GetSceneNode()->GetScriptObject();
++            return pc::scriptSlot(other->GetSceneNode()->GetScriptObject()); // PC: a script slot
+         }
+     }
+     targeting.SetTarget(0);

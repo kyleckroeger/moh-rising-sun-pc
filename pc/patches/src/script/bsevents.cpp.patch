@@ -1,0 +1,63 @@
+--- a/src/script/bsevents.cpp
++++ b/src/script/bsevents.cpp
+@@ -71,6 +71,10 @@
+         return 14;
+     }
+     BSEventRecord_struct *record = BSEventGetFreeEventRecord();
++    if (!record) { // PC: with all 256 records in use the original writes the event through a null pointer
++        if (owned) BSEventDecrimentReferenceCount(context);
++        return 14;
++    }
+     record->thread = thread;
+     record->next = 0;
+     record->declaredState = state;
+@@ -100,6 +104,10 @@
+         return 14;
+     }
+     BSEventRecord_struct *record = BSEventGetFreeEventRecord();
++    if (!record) { // PC: with all 256 records in use the original writes the event through a null pointer
++        if (owned) BSEventDecrimentReferenceCount(context);
++        return 14;
++    }
+     record->thread = thread;
+     record->next = 0;
+     record->declaredState = state;
+@@ -196,7 +204,7 @@
+ }
+ 
+ unsigned short BSEventFindDeclaredState(unsigned short event, BSMachineThread_struct *thread, BSCode_EventHandlerEntry_struct **handler) {
+-    BSCode_StateTableEntry_struct **states = thread->level->states;
++    GAME_PTR32(BSCode_StateTableEntry_struct) *states = thread->level->states;
+     unsigned short state = thread->stateId;
+     while (state != 0xffff) {
+         BSCode_StateTableEntry_struct *entry = states[state];
+@@ -221,6 +229,9 @@
+ 
+ void *BSEventGetEventMemoryBlock(unsigned int) {
+     BSEventMemory *block = (BSEventMemory *)g_pMemBlockAllocator.GetFreeElement(true);
++    // PC: with all 128 blocks in use the original writes the event through a null pointer, harmless on the GameCube.
++    PC_HOST_STATIC BSEventMemory spare;
++    if (!block) block = &spare;
+     block->referenceCount = 0;
+     return block;
+ }
+@@ -259,8 +270,8 @@
+         unsigned int code = handler->code;
+         thread->stackTop = g_piStackTop + 3;
+         thread->frame = g_piStackTop + 2;
+-        thread->stackTop[-1] = (int)record->context;
+-        *thread->stackTop = (int)record->sender;
++        thread->stackTop[-1] = pc::scriptSlot(record->context);
++        *thread->stackTop = pc::scriptSlot(record->sender);
+         thread->instruction = thread->level->codeBases[code >> 24] + (code & 0xffffff);
+         result = BSExecuteThread(record->object, record->thread);
+     }
+@@ -269,6 +280,7 @@
+ 
+ BSEventRecord_struct *BSEventGetFreeEventRecord() {
+     BSEventRecord_struct *record = g_BSEventModule.freeHead;
+-    g_BSEventModule.freeHead = record->next;
++    if (record) // PC
++        g_BSEventModule.freeHead = record->next;
+     return record;
+ }

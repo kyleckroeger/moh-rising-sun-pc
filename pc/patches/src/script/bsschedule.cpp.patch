@@ -1,0 +1,20 @@
+--- a/src/script/bsschedule.cpp
++++ b/src/script/bsschedule.cpp
+@@ -172,14 +172,14 @@
+             }
+             Record *current = record;
+             record = record->next;
+-            int data;
++            int data = 0; // PC: some callbacks leave it unset
+             int delay = 0;
+             if (callback(current->object, current->args[0], current->args[1], current->args[2],
+                          current->args[3], current->args[4], &data, &delay)) {
+                 if (delay)
+-                    BSRegisterTimerEvent(delay, current->event, current->object, (void *)data, TIMER_KEEP_EARLIER);
++                    BSRegisterTimerEvent(delay, current->event, current->object, pc::scriptPointer(data), TIMER_KEEP_EARLIER);
+                 else
+-                    BSObjectTriggerEvent(current->object, current->event, (void *)data, 0, false);
++                    BSObjectTriggerEvent(current->object, current->event, pc::scriptPointer(data), 0, false);
+                 if (current->once)
+                     Unregister(current);
+             }

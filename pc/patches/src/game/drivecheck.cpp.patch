@@ -1,0 +1,23 @@
+--- a/src/game/drivecheck.cpp
++++ b/src/game/drivecheck.cpp
+@@ -255,17 +255,13 @@
+ 
+ // Loads the ROM font behind the error messages.
+ void InitRomFont() {
+-    g_pFontData = (OSFontHeader *)new char[OS_FONT_SIZE_ANSI];
+-    OSInitFont(g_pFontData);
+-    g_fontSize = g_pFontData->cellWidth * 16;
+-    g_fontSpace = -16;
++    // PC: there is no boot ROM font. g_pFontData stays null, and the functions below then draw and measure nothing.
+ }
+ 
+ // Drawing an error message with the ROM font is the SDK's DEMOPuts code with the z coordinate dropped.
+ // The graphics write port, and the SDK's GXVert.h helpers for it.
+-volatile short gGXFifoS16 __attribute__((address(0xcc008000)));
+-static inline void GXPosition3s16(short x, short y, short z) { gGXFifoS16 = x; gGXFifoS16 = y; gGXFifoS16 = z; }
+-static inline void GXTexCoord2s16(short s, short t) { gGXFifoS16 = s; gGXFifoS16 = t; }
++static inline void GXPosition3s16(short x, short y, short z) { pcWGPipe.s16 = x; pcWGPipe.s16 = y; pcWGPipe.s16 = z; } // PC
++static inline void GXTexCoord2s16(short s, short t) { pcWGPipe.s16 = s; pcWGPipe.s16 = t; } // PC
+ 
+ static void LoadSheet(void *image, GXTexMapID texMapID) {
+     if (g_pLastSheet == image)

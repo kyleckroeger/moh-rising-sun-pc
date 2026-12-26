@@ -1,0 +1,11 @@
+--- a/src/game/rtc.cpp
++++ b/src/game/rtc.cpp
+@@ -67,7 +67,7 @@
+ void CRtcFile::Dearchive() {
+     if (archive && needsDearchive && dearchived) {
+         for (int i = 0; i < archive->entryCount; i++)
+-            archive->Entry(i).data = (char *)archive + (int)archive->Entry(i).data;
++            archive->Entry(i).data = (char *)archive + archive->Entry(i).data.raw();
+         needsDearchive = 0;
+     }
+ }

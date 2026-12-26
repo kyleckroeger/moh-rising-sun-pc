@@ -1,0 +1,20 @@
+--- a/src/lua/lundump.c
++++ b/src/lua/lundump.c
+@@ -100,7 +100,7 @@
+ 
+ static size_t LoadSize (lua_State* L, ZIO* Z, int swap)
+ {
+- size_t x;
++ unsigned int x;	/* PC: the disc's chunks have the GameCube's 4-byte size_t */
+  LoadBlock(L,&x,sizeof(x),Z,swap);
+  return x;
+ }
+@@ -220,7 +220,7 @@
+ 	ZNAME(Z),V(version),V(VERSION));
+  swap=(luaU_endianess()!=ezgetc(L,Z));	/* need to swap bytes? */
+  TestSize(L,sizeof(int),int_size_label,Z);
+- TestSize(L,sizeof(size_t),size_t_size_label,Z);
++ TestSize(L,4,size_t_size_label,Z);
+  TestSize(L,sizeof(Instruction),instruction_size_label,Z);
+  TestSize(L,SIZE_INSTRUCTION,instruction_bits_label,Z);
+  TestSize(L,SIZE_OP,opcode_bits_label,Z);

@@ -1,0 +1,25 @@
+--- a/include/game/AIFilterStorage.h
++++ b/include/game/AIFilterStorage.h
+@@ -3,13 +3,20 @@
+ #define GAME_AI_FILTER_STORAGE_H
+ #include "AIDoodad.h"
+ 
++// PC: a soldier, bot or tank has its AI filter and AI object after it in the same allocation. The original has the numbers
++// (the objects' sizes 0x1610, 8000 and 0xbf0; the allocations' 0x2400, 11568 and 5072); here they follow the host's sizes.
++template <class Object> constexpr int FilterOffset() { return (sizeof(Object) + 15) & ~15; }
++template <class Object, class AIObject> constexpr int SizeWithAI() {
++    return FilterOffset<Object>() + ((sizeof(CAIFilterObject) + 15) & ~15) + ((sizeof(AIObject) + 15) & ~15);
++}
++
+ // The soldier and tank have space after the filter. The player allocates separately.
+ enum AIObjectStorage { EmbeddedAIObject, SeparateAIObject };
+ 
+ static inline void *FilterObjectStorage(CAIFilterObject *filter, AIObjectStorage storage) {
+-    unsigned int place = (unsigned int)filter + sizeof(CAIFilterObject);
++    GameAddr place = (GameAddr)filter + sizeof(CAIFilterObject);
+     if (place & 15)
+-        place = (place & ~15u) + 16;
++        place = (place & ~(GameAddr)15) + 16;
+     return storage == EmbeddedAIObject ? (void *)place : 0;
+ }
+ 

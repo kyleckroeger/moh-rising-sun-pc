@@ -1,0 +1,39 @@
+--- a/src/ai/AreaPathNode.cpp
++++ b/src/ai/AreaPathNode.cpp
+@@ -32,12 +32,12 @@
+ }
+ 
+ void AIPathFinding::ImportAreaPathNodeNetwork(BPDHeader *header) {
+-    offsetPtr(header->areas, (int)header);
+-    offsetPtr(header->points, (int)header);
+-    offsetPtr(header->bsp, (int)header);
++    offsetPtr(header->areas, GAME_ADDR32(header));
++    offsetPtr(header->points, GAME_ADDR32(header));
++    offsetPtr(header->bsp, GAME_ADDR32(header));
+     g_pAreaVertices = header->points;
+     g_iNumAreaVertices = header->pointCount;
+-    g_pPathFindingAreas = (CAreaPathNode *)header->areas;
++    g_pPathFindingAreas = reinterpret_cast<CAreaPathNode *>(static_cast<BPDPathFindingArea *>(header->areas));
+     g_iNumPathFindingAreas = header->areaCount;
+     g_pPathFindingBSPs = header->bsp;
+     g_iNumPathFindingBSP = header->bspCount;
+@@ -51,8 +51,8 @@
+         CAreaPathNode &area = g_pPathFindingAreas[a];
+         ChangeEndian(area.links);
+         ChangeEndian(area.vertexIndices);
+-        offsetPtr(area.vertexIndices, (int)header);
+-        offsetPtr(area.links, (int)header);
++        offsetPtr(area.vertexIndices, GAME_ADDR32(header));
++        offsetPtr(area.links, GAME_ADDR32(header));
+         int count = area.linkCount + area.borderVertexCount;
+         for (int j = 0; j < count; j++)
+             ChangeEndian(area.vertexIndices[j]);
+@@ -62,7 +62,7 @@
+     for (int b = 0; b < g_iNumPathFindingBSP; b++) {
+         ChangeEndian(g_pPathFindingBSPs[b].branches);
+         ChangeEndian(g_pPathFindingBSPs[b].branchCount);
+-        offsetPtr(g_pPathFindingBSPs[b].branches, (int)header);
++        offsetPtr(g_pPathFindingBSPs[b].branches, GAME_ADDR32(header));
+         for (int j = 0; j < g_pPathFindingBSPs[b].branchCount; j++) {
+             BPDPathFindingBSPBranch &branch = g_pPathFindingBSPs[b].branches[j];
+             ChangeEndian(branch.back);

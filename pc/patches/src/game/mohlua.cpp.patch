@@ -1,0 +1,11 @@
+--- a/src/game/mohlua.cpp
++++ b/src/game/mohlua.cpp
+@@ -194,7 +194,7 @@
+         lua_error(L, "Parameter passed to 'GetStateVariable' should be string");
+     CAnimObject *object = LUAGetCurrentObject();
+     const char *name = lua_tostring(L, 1);
+-    lua_pushnumber(L, ((AnimObjectChoreographerClient *)((char *)object + 0x38))->GetValue(name));
++    lua_pushnumber(L, object->GetValue(name));
+     return 1;
+ }
+ 

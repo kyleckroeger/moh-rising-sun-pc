@@ -1,0 +1,13 @@
+--- a/src/ai/GrenadeResponseBehavior.cpp
++++ b/src/ai/GrenadeResponseBehavior.cpp
+@@ -20,8 +20,8 @@
+ }
+ 
+ struct GrenadeResponseArgs {
+-    BSObject *object;
+-    CThrownBullet *grenade;
++    pc::ScriptPtr<BSObject> object; // PC: the response script reads these as 4-byte slots
++    pc::ScriptPtr<CThrownBullet> grenade;
+     int nearby;
+ };
+ 

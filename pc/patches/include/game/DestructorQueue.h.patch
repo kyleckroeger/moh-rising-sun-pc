@@ -1,0 +1,11 @@
+--- a/include/game/DestructorQueue.h
++++ b/include/game/DestructorQueue.h
+@@ -3,7 +3,7 @@
+ #define MOH_DESTRUCTOR_QUEUE_H
+ #include "ObserverTypes.h"
+ #include "DebugMsg.h"
+-#include "../stlport-runtime/profile.h"
++#include "profile.h" // PC
+ #include <map>
+ #include <new>
+ extern "C" void *DWI_alloc(const char *, int, int);

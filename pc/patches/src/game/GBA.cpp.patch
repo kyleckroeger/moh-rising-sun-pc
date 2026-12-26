@@ -1,0 +1,68 @@
+--- a/src/game/GBA.cpp
++++ b/src/game/GBA.cpp
+@@ -4,34 +4,15 @@
+ #include <string.h>
+ #include <dolphin/pad.h>
+ 
+-// The SDK types these functions use; the SDK's os.h does not build with this compiler.
+-typedef void *OSMessage;
+-struct OSContext;
+-struct OSThread { u8 unknown_0[792]; } __attribute__((aligned(8)));
+-struct OSAlarm { u8 unknown_0[40]; };
+-struct OSMessageQueue { u8 unknown_0[32]; };
+-typedef void (*OSAlarmHandler)(OSAlarm *, OSContext *);
++#include <dolphin/os.h> // PC: the SDK's own types and functions, as their sizes differ here
+ extern "C" {
+ void GBAInit(void);
+ s32 GBAGetStatus(s32 chan, u8 *status);
+ s32 GBARead(s32 chan, u8 *dst, u8 *status);
+ s32 GBAWrite(s32 chan, u8 *src, u8 *status);
+-void OSCreateAlarm(OSAlarm *);
+-void OSSetAlarm(OSAlarm *, long long, OSAlarmHandler);
+-OSThread *OSGetCurrentThread(void);
+-int OSResumeThread(OSThread *);
+-int OSSuspendThread(OSThread *);
+-int OSDisableInterrupts(void);
+-int OSRestoreInterrupts(int);
+-void OSInitMessageQueue(OSMessageQueue *, OSMessage *, int);
+-int OSSendMessage(OSMessageQueue *, OSMessage, int);
+ int GBAReset(s32 chan, u8 *status);
+ int GBAJoyBoot(int, int, int, u8 *, int, u8 *);
+ unsigned int SIProbe(int);
+-int OSReceiveMessage(OSMessageQueue *, OSMessage *, int);
+-long long OSGetTime(void);
+-int OSCreateThread(OSThread *, void *(*)(void *), void *, void *, u32, int, unsigned short);
+-unsigned int OSGetTick(void);
+ }
+ // What each side knows about a link, compared whole by the open handshake. Name inferred.
+ struct SGbaContext {
+@@ -176,10 +157,8 @@
+     return 1;
+ }
+ 
+-// SDK bus clock word in the OS low-memory block.
+-unsigned int __OSBusClock __attribute__((address(0x800000f8)));
+ // Same arithmetic as the SDK's OSMillisecondsToTicks.
+-#define MILLISECONDS(ms) ((ms) * (__OSBusClock / 4 / 1000))
++#define MILLISECONDS(ms) ((ms) * (pcBusClock() / 4 / 1000)) // PC: not at 0x800000f8
+ void *GbaThreadMain(void *arg) {
+     GbaThreadParam *p = (GbaThreadParam *)arg;
+     OSMessage message;
+@@ -201,7 +180,7 @@
+         int offset = 0;
+         int step = 0;
+         long long timeout;
+-        switch ((unsigned int)message) {
++        switch ((GameAddr)message) {
+         case 3:
+             timeout = MILLISECONDS(500);
+             break;
+@@ -228,7 +207,7 @@
+                 result = 1;
+             goto fail;
+         }
+-        switch ((unsigned int)message) {
++        switch ((GameAddr)message) {
+         case 2:
+             p->linked = 0;
+             p->state = GBAReset(p->chan, &p->status);

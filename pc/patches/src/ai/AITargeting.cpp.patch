@@ -1,0 +1,36 @@
+--- a/src/ai/AITargeting.cpp
++++ b/src/ai/AITargeting.cpp
+@@ -475,13 +475,13 @@
+     info.team = team;
+     info.object = object;
+     if (id == -1)
+-        g_registered_targets[(int)object] = info;
++        g_registered_targets[pc::scriptSlot(object)] = info;
+     else
+         g_registered_targets[id] = info;
+ }
+ 
+ void CAITargeting::DeRegisterLocationTarget(int id) {
+-    TargetMap::iterator found(0);
++    TargetMap::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_registered_targets.find(id);
+     if (found != g_registered_targets.end()) {
+         g_registered_targets.erase(found);
+@@ -489,7 +489,7 @@
+             CAITargeting *targeting = &object->targeting;
+             if (targeting && targeting->IsNonAITarget()) {
+                 CAITarget target = targeting->GetTarget();
+-                if ((int)target.scriptObject == id) {
++                if (pc::scriptSlot(target.scriptObject) == id) {
+                     BSObjectTriggerEvent(object->scriptObject, 65, 0, 0, true);
+                     targeting->SetNonAITarget(0);
+                 }
+@@ -501,7 +501,7 @@
+ _LocationTargetInfo CAITargeting::GetLocationTarget(int id) {
+     _LocationTargetInfo missing;
+     missing.object = 0;
+-    TargetMap::iterator found(0);
++    TargetMap::iterator found; // PC: no constructor from 0; assigned before use
+     found = g_registered_targets.find(id);
+     if (found == g_registered_targets.end())
+         return missing;

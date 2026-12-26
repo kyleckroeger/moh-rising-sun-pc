@@ -1,0 +1,118 @@
+--- a/src/script/bsmachin.cpp
++++ b/src/script/bsmachin.cpp
+@@ -12,9 +12,9 @@
+ static int *g_piIP;
+ static int *g_piFrame;
+ static int g_iStopThread;
+-static int **g_piCodeBase;
++static GAME_PTR32(int) *g_piCodeBase; // PC: in the class files, 32-bit pointers
+ static int *g_piGlobals;
+-static BSCode_StateTableEntry_struct **g_ppsteStateEntries;
++static GAME_PTR32(BSCode_StateTableEntry_struct) *g_ppsteStateEntries;
+ BSMachineThread_struct *g_pbmtThread;
+ static void *g_pObj;
+ static BSMessageList *g_MessageList;
+@@ -173,13 +173,13 @@
+ int BSExecuteThread(BSObject *object, BSMachineThread_struct *thread) {
+     BSObject *savedObject = g_pBSObject;
+     BSMachineThread_struct *savedThread = g_pbmtThread;
+-    int **savedCodeBase;
++    GAME_PTR32(int) *savedCodeBase;
+     int *savedStackTop;
+     int *savedFrame;
+     int *savedIP;
+     int *savedGlobals;
+     int savedBIFIndex;
+-    BSCode_StateTableEntry_struct **savedStates;
++    GAME_PTR32(BSCode_StateTableEntry_struct) *savedStates;
+     void *savedObj;
+ 
+     g_pBSObject = object;
+@@ -572,13 +572,16 @@
+ }
+ 
+ void BSOpCodeFunc_SM() {
+-    reinterpret_cast<int *>(*g_piStackTop)[BSInstructionArgument()] = g_piStackTop[-1];
++    // PC: a null pointer stores nothing (LM: reads 0); on the GameCube address 0 is ordinary memory.
++    if (int *base = pc::scriptPointer<int>(*g_piStackTop))
++        base[BSInstructionArgument()] = g_piStackTop[-1];
+     g_piStackTop -= 2;
+     ++g_piIP;
+ }
+ 
+ void BSOpCodeFunc_LM() {
+-    *g_piStackTop = reinterpret_cast<int *>(*g_piStackTop)[BSInstructionArgument()];
++    const int *base = pc::scriptPointer<int>(*g_piStackTop);
++    *g_piStackTop = base ? base[BSInstructionArgument()] : 0;
+     ++g_piIP;
+ }
+ 
+@@ -593,7 +596,7 @@
+     int field = (instruction >> 16) & 0xff;
+     TriggerObject *object;
+     if (instruction >> 24)
+-        object = reinterpret_cast<TriggerObject *>(g_piFrame[3]);
++        object = pc::scriptPointer<TriggerObject>(g_piFrame[3]);
+     else
+         object = g_pBSObject->nativeObject;
+     ++g_piStackTop;
+@@ -603,10 +606,10 @@
+ 
+ void BSOpCodeFunc_FNCALL() {
+     int *previousTop = g_piStackTop;
+-    int argumentCount = reinterpret_cast<unsigned char *>(g_piIP)[1];
++    int argumentCount = (*g_piIP >> 16) & 0xff; // PC: the big-endian word's byte 1
+     g_piStackTop += 2;
+-    previousTop[1] = reinterpret_cast<int>(g_piFrame);
+-    previousTop[2] = reinterpret_cast<int>(g_piIP + 2);
++    previousTop[1] = pc::scriptSlot(g_piFrame);
++    previousTop[2] = pc::scriptSlot(g_piIP + 2);
+     g_piFrame = previousTop - argumentCount + 1;
+     unsigned int target = g_piIP[1];
+     g_piIP = g_piCodeBase[target >> 24] + (target & 0x00ffffff);
+@@ -614,22 +617,22 @@
+ 
+ void BSOpCodeFunc_BIFNCALL() {
+     g_iCurrentBIFIndex = BSInstructionArgument();
+-    g_pBuiltInFunctions[g_iCurrentBIFIndex].function(&g_piStackTop, g_pObj);
++    GAME_BIF_FUNCTION(g_pBuiltInFunctions[g_iCurrentBIFIndex])(&g_piStackTop, g_pObj);
+     ++g_piIP;
+ }
+ 
+ void BSOpCodeFunc_RETURN() {
+     int *previousFrame = g_piFrame;
+-    int *saved = previousFrame + reinterpret_cast<unsigned char *>(g_piIP)[0];
+-    g_piFrame = reinterpret_cast<int *>(saved[0]);
+-    if (reinterpret_cast<unsigned char *>(g_piIP)[1]) {
++    int *saved = previousFrame + (static_cast<unsigned int>(*g_piIP) >> 24); // PC: byte 0
++    g_piFrame = pc::scriptPointer<int>(saved[0]);
++    if ((*g_piIP >> 16) & 0xff) { // PC: byte 1
+         int *previousTop = g_piStackTop;
+         g_piStackTop = previousFrame;
+         *g_piStackTop = *previousTop;
+     } else {
+         g_piStackTop = previousFrame - 1;
+     }
+-    g_piIP = reinterpret_cast<int *>(saved[1]);
++    g_piIP = pc::scriptPointer<int>(saved[1]);
+ }
+ 
+ void BSOpCodeFunc_BREAK() {
+@@ -649,7 +652,7 @@
+     int foundExit = 0;
+     int leaveStates = depth <= g_ppsteStateEntries[thread->stateId]->depth;
+     BSCode_EventHandlerEntry_struct *event = 0;
+-    BSCode_StateTableEntry_struct **states = thread->level->states;
++    GAME_PTR32(BSCode_StateTableEntry_struct) *states = thread->level->states;
+     if (!(thread->flags & 1) && leaveStates) {
+         int state = thread->stateId;
+         BSCode_StateTableEntry_struct *stateEntry;
+@@ -722,7 +725,7 @@
+         g_piStackTop = g_piFrame + 1;
+         unsigned int code = event->code;
+         *reinterpret_cast<unsigned int *>(g_piStackTop - 1) = nextState;
+-        *reinterpret_cast<BSObject **>(g_piStackTop) = g_pBSObject;
++        *g_piStackTop = pc::scriptSlot(g_pBSObject);
+         g_piIP = g_piCodeBase[code >> 24] + (code & 0x00ffffff);
+     }
+ }

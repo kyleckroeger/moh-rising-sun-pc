@@ -1,0 +1,69 @@
+--- a/include/game/ScriptRuntime.h
++++ b/include/game/ScriptRuntime.h
+@@ -13,6 +13,9 @@
+ // TriggerObject is in TriggerObject.h.
+ #include "TriggerObject.h"
+ 
++// PC: the classes, their state machines, states and handler entries are the .sin files' bytes, used in place: little-endian
++// words and 32-bit pointers. The threads, registrations and objects are run-time memory, with native pointers.
++
+ // Twelve-byte runtime message entry; match fields retain descriptive names.
+ struct BSCode_MessageHandlerEntry_struct {
+     unsigned int code;
+@@ -43,8 +46,8 @@
+ 
+ struct BSCode_StateTableEntry_struct {
+     unsigned int code;
+-    BSCode_EventHandlerEntry_struct *events;
+-    BSCode_MessageHandlerEntry_struct *messages;
++    GAME_PTR32(BSCode_EventHandlerEntry_struct) events;
++    GAME_PTR32(BSCode_MessageHandlerEntry_struct) messages;
+     unsigned short parent;
+     unsigned char depth;
+     unsigned char messageCount;
+@@ -54,9 +57,9 @@
+ 
+ // The 28-byte stride is independently used by BSFindAnyEventHandler.
+ struct BSCode_struct {
+-    int **codeBases;
++    GAME_PTR32(GAME_PTR32(int)) codeBases;
+     unsigned int field04; // Byte-swapped by BSFileReadClass.
+-    BSCode_StateTableEntry_struct **states;
++    GAME_PTR32(GAME_PTR32(BSCode_StateTableEntry_struct)) states;
+     unsigned short stateCount;
+     unsigned char unknown0e[6];
+     unsigned short contextWordCount; // +0x14: instance context words for this level.
+@@ -67,24 +70,27 @@
+ 
+ 
+ struct BSClass_struct {
+-    BSCode_struct *levels;
+-    BSClass_struct *next; // +4: loaded-class list link.
++    GAME_PTR32(BSCode_struct) levels;
++    GAME_PTR32(BSClass_struct) next; // +4: loaded-class list link.
+     char name[0]; // +8: inline class-name string prefix; extent is unresolved.
+     unsigned char unknown08[64];
+     unsigned int field_48; // Compared by the multiplayer event-dispatch hook.
+-    char *informationFile; // +0x4c: backing .sin buffer.
+-    char *codeFile; // +0x50: backing .cbs buffer.
++    GAME_PTR32(char) informationFile; // +0x4c: backing .sin buffer.
++    GAME_PTR32(char) codeFile; // +0x50: backing .cbs buffer.
+     int instanceMemorySize; // +0x54: used by trigger sizing and the instance allocator.
+     unsigned short levelCount; // +0x58
+     unsigned char loaded; // +0x5a: nonzero skips another class-data read.
+     signed char debugMarker; // +0x5b: -1 omits the debug-version diagnostic.
+     int stringCount; // +0x5c
+     union {
+-        char **strings;
+-        int *sharedValues; // +0x60: script instructions read the relocated strings as words.
++        GAME_PTR32(GAME_PTR32(char)) strings;
++        GAME_PTR32(int) sharedValues; // +0x60: script instructions read the relocated strings as words.
++        // PC: a relocated string's 32-bit address is also its script slot (pc/script_ptr.h).
+     };
+     unsigned int eventMask[16]; // +0x64: 512 event bits rebuilt by BSFileReadClass.
+ };
++static_assert(sizeof(BSCode_MessageHandlerEntry_struct) == 12 && sizeof(BSCode_EventHandlerEntry_struct) == 8 &&
++              sizeof(BSCode_StateTableEntry_struct) == 20 && sizeof(BSCode_struct) == 28 && sizeof(BSClass_struct) == 164);
+ 
+ struct BSMachineThread_struct;
+ 

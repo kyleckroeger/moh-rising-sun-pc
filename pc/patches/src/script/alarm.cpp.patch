@@ -1,0 +1,20 @@
+--- a/src/script/alarm.cpp
++++ b/src/script/alarm.cpp
+@@ -37,7 +37,7 @@
+ 
+ void BIFunc_SetAlarmOccupy(int **stack, void *object) {
+     int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    BSObject *alarm = (BSObject *)*(*stack - (count - 1));
++    BSObject *alarm = pc::scriptPointer<BSObject>(*(*stack - (count - 1)));
+     int occupy = *(*stack - (count - 2));
+     ISceneNode *soldier = (ISceneNode *)((ISceneNode *)object)->AsSoldierObject();
+     BSObject *script = (BSObject *)soldier->GetScriptObject();
+@@ -76,7 +76,7 @@
+         }
+     }
+     if (best != g_alarms.end()) {
+-        int script = (int)(*best).alarm->GetScriptObject();
++        int script = pc::scriptSlot((*best).alarm->GetScriptObject());
+         *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+         **stack = script;
+     } else {

@@ -1,0 +1,250 @@
+--- a/src/bpd/propdat.cpp
++++ b/src/bpd/propdat.cpp
+@@ -798,9 +798,10 @@
+         g_pBPDHeader = (BPDHeader *)TLT_LoadFileFromLevelBigFile(filename, &size);
+         EndianSwap(*g_pBPDHeader);
+         g_pNumTriggers = g_pBPDHeader->animatedLightCount;
+-        g_pBPDHeader->animatedLights = (void *)((int)g_pBPDHeader + (int)g_pBPDHeader->animatedLights);
+-        g_pBPDHeader->paths = (BPDPolyPath *)((int)g_pBPDHeader + (int)g_pBPDHeader->paths);
+-        g_pBPDHeader->lightVolumes = (BPDLightVolume *)((int)g_pBPDHeader + (int)g_pBPDHeader->lightVolumes);
++        // PC: file words are 32-bit pointers (pc/game_types.h). Without the null test, as the original.
++        g_pBPDHeader->animatedLights.setRaw(GAME_ADDR32(g_pBPDHeader) + g_pBPDHeader->animatedLights.raw());
++        g_pBPDHeader->paths.setRaw(GAME_ADDR32(g_pBPDHeader) + g_pBPDHeader->paths.raw());
++        g_pBPDHeader->lightVolumes.setRaw(GAME_ADDR32(g_pBPDHeader) + g_pBPDHeader->lightVolumes.raw());
+         PatchUpAllPropertyData(g_pBPDHeader);
+         g_aigAIFilterGlobalObject.CreateSplinePathManager(g_pBPDHeader, g_pBPDHeader->paths, g_pBPDHeader->pathCount);
+         if (g_pBPDHeader->field00 == 13)
+@@ -826,21 +827,21 @@
+     char *cursor = begin;
+     TriggerObject *object = g_pTriggerObjects;
+     if (header->field24) {
+-        offsetPtr(header->pointerTable, (int)header);
++        offsetPtr(header->pointerTable, GAME_ADDR32(header));
+         for (int i = 0; i < header->field24; ++i) {
+-            void *&entry = header->pointerTable[i];
++            GAME_PTR32(void) &entry = header->pointerTable[i];
+             ChangeEndian(entry);
+-            offsetPtr(entry, (int)header);
++            offsetPtr(entry, GAME_ADDR32(header));
+         }
+     }
+     if (header->lightPatterns) {
+-        offsetPtr(header->lightPatterns, (int)header);
++        offsetPtr(header->lightPatterns, GAME_ADDR32(header));
+         MOH_animatedLight_Struct *pattern = (MOH_animatedLight_Struct *)header->lightPatterns;
+         for (int i = 0; i < header->lightPatternCount; ++i, ++pattern) {
+             EndianSwap(*(xyzProperty_Struct *)pattern);
+             EndianSwap(*pattern);
+-            offsetPtr(pattern->colours, (int)header);
+-            offsetPtr(pattern->times, (int)header);
++            offsetPtr(pattern->colours, GAME_ADDR32(header));
++            offsetPtr(pattern->times, GAME_ADDR32(header));
+             for (int j = 0; j < pattern->field72; ++j)
+                 ChangeEndian(pattern->times[j]);
+         }
+@@ -851,7 +852,7 @@
+             BPDLightVolume *volume = &header->lightVolumes[i];
+             EndianSwap(*volume);
+             if (volume->planeCount > 0) {
+-                offsetPtr(volume->planes, (int)header);
++                offsetPtr(volume->planes, GAME_ADDR32(header));
+                 for (int j = 0; j < header->lightVolumes[i].planeCount; ++j) {
+                     PropPlane4 *plane = &header->lightVolumes[i].planes[j];
+                     ChangeEndian(plane->x);
+@@ -861,7 +862,9 @@
+                 }
+             }
+             if (volume->lightCount > 0) {
+-                offsetPtr(volume->lights, (int)header);
++                // PC: a script slot, as the default volume's lights are a global; the file has an offset
++                if (unsigned int offset = *reinterpret_cast<unsigned int *>(&volume->lights))
++                    volume->lights = GAME_FROM_ADDR32(BPDLight, GAME_ADDR32(header) + offset);
+                 for (int j = 0; j < header->lightVolumes[i].lightCount; ++j) {
+                     BPDLight *light = &header->lightVolumes[i].lights[j];
+                     ChangeEndian(light->intensity);
+@@ -908,7 +911,7 @@
+         case 13:
+             EndianSwap(*(MOH_animatedLight_Struct *)object->properties.legacy);
+             PatchUpCore((MOH_core_Struct *)object->properties.legacy);
+-            PatchUpAnimLight((MOH_animatedLight_Struct *)object->properties.legacy, (int)cursor);
++            PatchUpAnimLight((MOH_animatedLight_Struct *)object->properties.legacy, GAME_ADDR32(cursor));
+             break;
+         // Keep the original case bodies separate; their calls share a suffix.
+         case 4:
+@@ -934,9 +937,9 @@
+         }
+         cursor += object->properties.legacy->field04;
+     }
+-    offsetPtr(header->objects, (int)header);
+-    offsetPtr(header->classLayouts, (int)header);
+-    offsetPtr(header->strings, (int)header);
++    offsetPtr(header->objects, GAME_ADDR32(header));
++    offsetPtr(header->classLayouts, GAME_ADDR32(header));
++    offsetPtr(header->strings, GAME_ADDR32(header));
+     g_pStringTable = StringTable::Create((char *)header->strings);
+     FlexPropDatabase::LoadClasses(header->classLayouts, header->classLayoutCount);
+     FlexPropDatabase::LoadProperties(header, header->objects, header->objectCount);
+@@ -945,37 +948,37 @@
+ 
+ void PatchUpCore(MOH_core_Struct *record) {
+     if (record->field58) {
+-        record->field58 = (unsigned int *)((int)record + (int)record->field58);
++        record->field58.setRaw(GAME_ADDR32(record) + record->field58.raw());
+         EndianSwapList(record->field58);
+     }
+     if (record->field5c) {
+-        record->field5c = (unsigned int *)((int)record + (int)record->field5c);
++        record->field5c.setRaw(GAME_ADDR32(record) + record->field5c.raw());
+         EndianSwapList(record->field5c);
+     }
+     if (record->field60) {
+-        record->field60 = (unsigned int *)((int)record + (int)record->field60);
++        record->field60.setRaw(GAME_ADDR32(record) + record->field60.raw());
+         EndianSwapList(record->field60);
+     }
+     if (record->field64) {
+-        record->field64 = (unsigned int *)((int)record + (int)record->field64);
++        record->field64.setRaw(GAME_ADDR32(record) + record->field64.raw());
+         EndianSwapList(record->field64);
+     }
+     if (record->field44) {
+-        record->field44 = (unsigned int *)((int)record + (int)record->field44);
++        record->field44.setRaw(GAME_ADDR32(record) + record->field44.raw());
+         EndianSwapList(record->field44);
+     }
+     if (record->field68) {
+-        record->field68 = (unsigned int *)((int)record + (int)record->field68);
++        record->field68.setRaw(GAME_ADDR32(record) + record->field68.raw());
+         EndianSwapList(record->field68);
+     }
+     if (record->field40)
+-        record->field40 = (char *)((int)record + (int)record->field40);
++        record->field40.setRaw(GAME_ADDR32(record) + record->field40.raw());
+     if (record->field4c)
+-        record->field4c = (char *)((int)record + (int)record->field4c);
++        record->field4c.setRaw(GAME_ADDR32(record) + record->field4c.raw());
+     if (record->field54)
+-        record->field54 = (char *)((int)record + (int)record->field54);
++        record->field54.setRaw(GAME_ADDR32(record) + record->field54.raw());
+     if (record->field6c) {
+-        record->field6c = (unsigned int *)((int)record + (int)record->field6c);
++        record->field6c.setRaw(GAME_ADDR32(record) + record->field6c.raw());
+         EndianSwapList(record->field6c);
+     }
+ }
+@@ -1014,7 +1017,7 @@
+     int total = 0;
+     for (unsigned int i = 0; i < g_pNumTriggers - first; ++i, ++object) {
+         const char *script = object->GetScript();
+-        if (script && *script) total += 48;
++        if (script && *script) total += sizeof(BSObject); // PC: 48 on the GameCube
+     }
+     return total;
+ }
+@@ -1027,7 +1030,8 @@
+         if (script && *script) {
+             BSClass_struct *scriptClass;
+             BSFileGetClass(script, &scriptClass);
+-            total += scriptClass->instanceMemorySize;
++            // PC: each allocation starts on 8 bytes (BSUtilGetObjectInstanceMemory)
++            total += (scriptClass->instanceMemorySize + 7) & ~7;
+         }
+     }
+     return total;
+@@ -1194,7 +1198,7 @@
+ // Descriptive header prefix: the root's offset is the word at +0x24.
+ struct PropertyBSPHeader {
+     unsigned char unknown00[0x24];
+-    unsigned int rootOffset;
++    pc::BE<unsigned int> rootOffset; // PC: the file is big-endian
+ };
+ void LoadPropBSPTree(char *filename, bool relocated) {
+     PropertyBSPHeader *header = (PropertyBSPHeader *)TLT_LoadFileFromLevelBigFile(filename, 0);
+@@ -1204,10 +1208,23 @@
+         PatchUpPropBSPTreeNode((char *)header, g_pPBSPHead);
+ }
+ 
++// PC: a big-endian file word or halfword to host order, in place. Each node, leaf and index list belongs to one place in
++// the tree, and this runs once, so each is swapped once.
++template <class T> static inline void FromFile(T &value) {
++    static_assert(sizeof(T) == 2 || sizeof(T) == 4);
++    if (sizeof(T) == 4)
++        *reinterpret_cast<unsigned int *>(&value) = pc::readBE<unsigned int>(&value);
++    else
++        *reinterpret_cast<unsigned short *>(&value) = pc::readBE<unsigned short>(&value);
++}
++
+ void PatchUpPropBSPTreeNode(char *base, _PropBSPNode *node) {
+-    unsigned int offset = (unsigned int)node->lower;
++    FromFile(node->split); // PC
++    FromFile(node->lower);
++    FromFile(node->upper);
++    unsigned int offset = node->lower.raw();
+     node->lower = base + offset;
+-    offset = (unsigned int)node->upper;
++    offset = node->upper.raw();
+     node->upper = base + offset;
+ 
+     if (node->lowerIsLeaf)
+@@ -1222,23 +1239,38 @@
+ 
+ // Each empty list points back to its own pointer slot.
+ void PatchUpPropBSPTreeLeaf(char *base, _PropBSPLeaf *leaf) {
+-    unsigned int offset = (unsigned int)leaf->indices;
++    FromFile(leaf->count); // PC
++    FromFile(leaf->count04);
++    FromFile(leaf->count06);
++    FromFile(leaf->count08);
++    FromFile(leaf->minX);
++    FromFile(leaf->maxX);
++    FromFile(leaf->minY);
++    FromFile(leaf->maxY);
++    FromFile(leaf->field1c);
++    FromFile(leaf->indices);
++    FromFile(leaf->field24);
++    FromFile(leaf->field28);
++    FromFile(leaf->field2c);
++    unsigned int offset = leaf->indices.raw();
+     unsigned int indexCount = leaf->count;
+     leaf->indices = indexCount ? (unsigned short *)(base + offset) : (unsigned short *)&leaf->indices;
++    for (unsigned int i = 0; i < indexCount; ++i) // PC: the other lists are never read
++        FromFile(leaf->indices[i]);
+ 
+     // This entry uses its own offset as the presence test.
+-    offset = (unsigned int)leaf->field2c;
++    offset = leaf->field2c.raw();
+     leaf->field2c = offset ? (void *)(base + offset) : (void *)&leaf->field2c;
+ 
+-    offset = (unsigned int)leaf->field28;
++    offset = leaf->field28.raw();
+     unsigned int count06 = leaf->count06;
+     leaf->field28 = count06 ? (void *)(base + offset) : (void *)&leaf->field28;
+ 
+-    offset = (unsigned int)leaf->field1c;
++    offset = leaf->field1c.raw();
+     unsigned int count08 = leaf->count08;
+     leaf->field1c = count08 ? (void *)(base + offset) : (void *)&leaf->field1c;
+ 
+-    offset = (unsigned int)leaf->field24;
++    offset = leaf->field24.raw();
+     unsigned int count04 = leaf->count04;
+     leaf->field24 = count04 ? (void *)(base + offset) : (void *)&leaf->field24;
+ }
+@@ -1488,7 +1520,7 @@
+         if (strcasecmp(name, fields[i].name) == 0) {
+             char *value = (char *)record + fields[i].offset;
+             switch (fields[i].type) {
+-            case 7: result = *(const char **)value; return true;
++            case 7: result = *(GAME_PTR32(const char) *)value; return true;
+             case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 8:
+             default: result = 0; DebugMsg("Invalid Field type."); return true;
+             }
+@@ -1505,7 +1537,7 @@
+             switch (fields[i].type) {
+             case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
+             default: break;
+-            case 8: result = *(FlexPropList **)value; return true;
++            case 8: result = *(GAME_PTR32(FlexPropList) *)value; return true;
+             }
+             result = 0;
+             DebugMsg("Invalid Field type.");

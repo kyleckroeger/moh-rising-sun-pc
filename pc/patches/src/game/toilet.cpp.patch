@@ -1,0 +1,65 @@
+--- a/src/game/toilet.cpp
++++ b/src/game/toilet.cpp
+@@ -351,7 +351,7 @@
+     if (!entry)
+         name[0] = 0;
+     else
+-        sprintf(name, "|%s", entry->data[0]->value);
++        sprintf(name, "|%s", (const char *)entry->data[0]->text);
+ }
+ 
+ void GetCompartmentCDBNameFromIndex(int index, char *name, int size) {
+@@ -780,13 +780,21 @@
+     int version;                        // +0x00
+     int checksum;                       // +0x04
+     int entryCount;                     // +0x08
+-    LevelFileContentsStruct_ *entries;  // +0x0c; a file offset until rebased here.
++    GAME_PTR32(LevelFileContentsStruct_) entries; // +0x0c; a file offset until rebased here.
+ };
++// PC: the file is big-endian. The loader below reaches every word of it once, so it swaps them to the host's order.
++static inline unsigned int SwapWord(void *word) {
++    unsigned int value = pc::readBE<unsigned int>(word);
++    memcpy(word, &value, 4);
++    return value;
++}
+ static int TLT_Load_InitContent() {
+     char name[256];
+     int size;
+     strcpy(name, szTLT_LevelContentsFileName);
+     LevelContentsHeader *header = (LevelContentsHeader *)TLT_LoadFileFromLevelBigFile(name, &size);
++    for (int i = 0; i < 4; i++) // PC
++        SwapWord((unsigned int *)header + i);
+     if (header->version != 2) {
+         DebugMsg("Error: version check failed on level contents file\n");
+         DebugMsg("       Engine is version %d.  File is version %d.\n", 2, header->version);
+@@ -796,20 +804,26 @@
+         DebugMsg("       Engine checksum = %d.  File checksum = %d.\n", 0xa5658, header->checksum);
+         DebugMsg("Use Toilet to generate a new tltheader.h for the engine or get a new definition.crd and reprocess your level\n");
+     }
+-    header->entries = (LevelFileContentsStruct_ *)((char *)header + (int)header->entries);
++    header->entries = (LevelFileContentsStruct_ *)((char *)header + header->entries.raw());
+     g_toilet.contents = header->entries;
+     g_toilet.contentCount = header->entryCount;
+     for (int i = 0; i < header->entryCount; i++) {
+         LevelFileContentsStruct_ *entry = &g_toilet.contents[i];
+-        entry->data = (TLTResourceEntry **)((char *)header + (int)entry->data);
++        for (int w = 0; w < 3; w++) // PC
++            SwapWord((unsigned int *)entry + w);
++        entry->data = (GAME_PTR32(TLTResourceEntry) *)((char *)header + entry->data.raw());
+         for (int j = 0; j < entry->count; j++) {
+-            entry->data[j] = (TLTResourceEntry *)((char *)header + (int)entry->data[j]);
++            entry->data[j] = (TLTResourceEntry *)((char *)header + SwapWord(&entry->data[j]));
++            SwapWord(&entry->data[j]->unknown00); // PC
++            SwapWord(&entry->data[j]->count);
++            for (int k = 0; k < entry->data[j]->count; k++)
++                SwapWord(&entry->data[j]->values[k]);
+             int type = entry->data[j]->unknown00;
+             if (type == 0 || type == 4) {
+                 for (int k = 0; k < entry->data[j]->count; k++) {
+                     int offset = entry->data[j]->values[k];
+                     if (offset)
+-                        entry->data[j]->values[k] = (int)header + offset;
++                        entry->data[j]->values[k] = GAME_ADDR32(header) + offset;
+                 }
+             }
+         }

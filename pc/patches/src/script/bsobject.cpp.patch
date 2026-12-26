@@ -1,0 +1,20 @@
+--- a/src/script/bsobject.cpp
++++ b/src/script/bsobject.cpp
+@@ -38,7 +38,7 @@
+ }
+ 
+ int CreateBSObject(const char *name, BSObject **object, BSGO_Basic *gameObject,
+-                   TriggerObject *nativeObject, void **context) {
++                   TriggerObject *nativeObject, pc::ScriptPtr<void> *context) {
+     *object = GetFreeBSObject();
+     if (context)
+         *context = *object;
+@@ -126,7 +126,7 @@
+ BSObject *GetFreeBSObject() {
+     BSObject *object;
+     if (BSUtilGetScriptingSystemState() == SCRIPT_SYSTEM_STARTUP)
+-        object = (BSObject *)g_pBSObjectMemStack->Alloc(sizeof(BSObject), 4);
++        object = (BSObject *)g_pBSObjectMemStack->Alloc(sizeof(BSObject), sizeof(void *)); // PC: 4 on the GameCube
+     else
+         object = (BSObject *)g_pBSObjectAllocator.GetFreeElement(true);
+     if (object) new (object) BSObject;

@@ -1,0 +1,193 @@
+--- a/src/game/Moh3.cpp
++++ b/src/game/Moh3.cpp
+@@ -28,7 +28,7 @@
+ #include <dolphin/dvd.h>
+ #include <dolphin/mtx.h>
+ #include "BootCardHandle.h"
+-#include "BootClock.h"
++#include <pc/restart.h> // PC
+ #include "Bullet.h"
+ #include "Camera.h"
+ #include "PlayerObject.h"
+@@ -48,7 +48,6 @@
+ #include "LoopScreen.h"
+ #include "MemoryCardPopup.h"
+ #include "MohLoader.h"
+-#include "MohModule.h"
+ #include "MotionBlur.h"
+ #include "MoviePlayer.h"
+ #include "CardScanTask.h"
+@@ -91,7 +90,7 @@
+ void THREAD_restore();
+ void THREAD_yieldticks(int);
+ void SYNCTASK_init();
+-void SYNCTASK_add(void (*)(int, int), int, int);
++void SYNCTASK_add(int (*)(int, int), int, int); // PC: as defined
+ void SYNCTASK_del(void (*)());
+ void SYNCTASK_run(int);
+ void PAD_init();
+@@ -107,10 +106,9 @@
+ void MEM_restore();
+ int MEM_totalunused(int);
+ int MEM_largestunused(int);
+-void VMQuit();
+ }
+ namespace GBALink { void Init(); void Update(); }
+-void CheckDiscDriveSyncTask(int, int);
++int CheckDiscDriveSyncTask(int, int); // PC: as defined
+ int DVDSafeRead(DVDFileInfo *, void *, int, int);
+ bool LevelExistsOnCurrentDisc(int, int);
+ void GetLoadImageFileName(char *, int, int, int, int);
+@@ -138,8 +136,7 @@
+ extern int g_bMPEndLevel;
+ 
+ // Alloc writes the result into the caller's handle and returns its address.
+-extern "C" CardHandle *AllocateCard(CardHandle *) __asm__("Alloc__11CMemoryCard");
+-inline CardHandle::CardHandle(Init) { AllocateCard(this); }
++inline CardHandle::CardHandle(Init) : card(0) { *this = CMemoryCard::Alloc(); } // PC: called by its C++ name
+ 
+ // Notes that a card scan reached a file. Its answer isn't read here.
+ class OnePassScanTask : public CMemoryCard::ScanTask {
+@@ -172,7 +169,10 @@
+ }
+ 
+ MohLoaderGc *MohLoaderGc::m_pLoaderGc = 0;
+-LoaderPersistent *g_pPersistent = (LoaderPersistent *)0x80003100;
++// PC: the host keeps this block across a restart; at 0x80003100 on the GameCube.
++LoaderPersistent *g_pPersistent = (LoaderPersistent *)pcRestartBlock();
++static_assert(sizeof(SCoreGameSettings) == 0x321ec && __builtin_offsetof(SCoreGameSettings, saveData) == 0x31664,
++              "the settings in the block keep the GameCube's layout");
+ MohLoader *MohLoader::Instance() {
+     return MohLoaderGc::InstanceGc();
+ }
+@@ -269,7 +269,7 @@
+         GCPADStatus pad = *PAD_getdataptr(i);
+         if (pad.error == 0) {
+             if ((pad.buttons & 0x1600) == 0x1600) {
+-                unsigned int now = OSGetTime() / (((BootClock *)0x80000000)->busClock / 4 / 1000);
++                unsigned int now = OSGetTime() / (pcBusClock() / 4 / 1000);
+                 if (!got_reset[i])
+                     reset_time[i] = now;
+                 if (now - reset_time[i] > 500) {
+@@ -304,83 +304,18 @@
+ CScreenEAGL g_screen((EScreenWidth)640, (EFrameFormat)2, (EDepthFormat)1);
+ GameFlow g_GameFlow;
+ 
+-static unsigned char headerMem[4160];
+-void MohLoaderGc::LoadModule(const char *name) {
+-    ModuleImage *module = (ModuleImage *)(((unsigned int)headerMem + 31) & ~31);
+-    bool ok;
+-    do {
+-        DVDFileInfo file;
+-        int entry = DVDConvertPathToEntrynum(name);
+-        ok = entry != -1;
+-        if (ok) {
+-            ok = DVDFastOpen(entry, &file) != 0;
+-            if (ok) {
+-                if (DVDSafeRead(&file, module, 4096, 0) == 4096) {
+-                    const ModuleSection *section = (const ModuleSection *)((const char *)module + module->sectionTable);
+-                    int count = module->sectionCount;
+-                    for (int i = 0; i < count; i++) {
+-                        void *address = section->address;
+-                        int memorySize = section->memorySize;
+-                        int fileSize = (section->fileSize + 31) & ~31;
+-                        memset(address, 0, memorySize);
+-                        if (fileSize > 0) {
+-                            while (DVDSafeRead(&file, address, fileSize, section->fileOffset) != fileSize) {}
+-                        }
+-                        memorySize = (memorySize + 31) & ~31;
+-                        section++;
+-                        DCFlushRangeNoSync(address, memorySize);
+-                        ICInvalidateRange(address, memorySize);
+-                    }
+-                    PPCSync();
+-                }
+-            }
+-        }
+-        // The original always closes here, including the lookup and open failure paths.
+-        ok = DVDClose(&file) != 0;
+-        if (IsResetConsoleRequested())
+-            ResetConsole();
+-    } while (!ok);
++// PC: loading a module over the program is starting the game again with the persistent block kept (pc/restart.h). There is
++// no ELF to read, and no heap or pad driver to take down for one.
++void MohLoaderGc::LoadModule(const char *) {
++    LoadModule(0, 0);
++}
++
++void MohLoaderGc::LoadModule(const void *, unsigned int) {
+     VISetBlack(1);
+     VIFlush();
+     VIWaitForRetrace();
+-    if (IsResetConsoleRequested())
+-        ResetConsole();
+-    PAD_restore();
+-    MEM_restore();
+-    GXAbortFrame();
+-    VIWaitForRetrace();
+-    OSResetSystem(2, 0x80000000, 0);
+     SetReturningFlag();
+-    module->entry();
+-}
+-
+-void MohLoaderGc::LoadModule(const void *image, unsigned int size) {
+-    const ModuleImage *module = (const ModuleImage *)image;
+-    if (module && size) {
+-        VISetBlack(1);
+-        VIFlush();
+-        VIWaitForRetrace();
+-        GXAbortFrame();
+-        VIWaitForRetrace();
+-        const ModuleSection *section = (const ModuleSection *)((const char *)module + module->sectionTable);
+-        int count = module->sectionCount;
+-        for (int i = 0; i < count; i++) {
+-            void *address = section->address;
+-            int memorySize = section->memorySize;
+-            int fileSize = (section->fileSize + 31) & ~31;
+-            memset(address, 0, memorySize);
+-            if (fileSize > 0)
+-                memcpy(address, (const char *)module + section->fileOffset, fileSize);
+-            memorySize = (memorySize + 31) & ~31;
+-            section++;
+-            DCFlushRangeNoSync(address, memorySize);
+-            ICInvalidateRange(address, memorySize);
+-        }
+-        PPCSync();
+-        OSResetSystem(2, 0x80000000, 0);
+-        SetReturningFlag();
+-        module->entry();
+-    }
++    pcRestartGame();
+ }
+ 
+ void GcDisplayLoadingScreen(const char *name) {
+@@ -500,19 +435,12 @@
+                               settings->language);
+     MohLoaderGc *loader = (MohLoaderGc *)MohLoader::Instance();
+     strncpy(loader->loadingScreen, filename, 79);
+-    VMQuit();
+     {
+         CardHandle empty;
+         g_hMemoryCard = empty;
+     }
+-    DVDFileInfo file;
+-    DVDFastOpen(DVDConvertPathToEntrynum(ELF_STUB_NAME), &file);
+-    int size = (file.length + 31) & ~31;
+-    void *image = DWI_allocalign("STUB", size, 64, 1280);
+-    DVDSafeRead(&file, image, size, 0);
+-    DVDClose(&file);
+     ShutdownCORE();
+-    loader->LoadModule(image, size);
++    loader->LoadModule(ELF_STUB_NAME); // PC: the stub isn't read
+ }
+ 
+ void TEMP_DisplayMessage(const char *first, const char *second, const char *third, const char *fourth) {
+@@ -808,7 +736,7 @@
+         DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
+         // Read the first 128 bytes into an aligned range in the stack buffer.
+         char buffer[160];
+-        DVDSafeRead(&file, (void *)(((unsigned int)buffer + 31) & ~31), 128, 0);
++        DVDSafeRead(&file, (void *)(((GameAddr)buffer + 31) & ~(GameAddr)31), 128, 0);
+         DVDClose(&file);
+     } while (false);
+     Gameloop_Shutdown();

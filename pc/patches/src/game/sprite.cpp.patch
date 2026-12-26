@@ -1,0 +1,12 @@
+--- a/src/game/sprite.cpp
++++ b/src/game/sprite.cpp
+@@ -115,8 +115,7 @@
+     pEaglDrawTex = 0;
+ }
+ void CSprite::Init(ShapeFile *input) {
+-    SHAPE *shape = (SHAPE *)input->entries[0].offset;
+-    offsetPtr(shape, (int)input);
++    SHAPE *shape = input->Shape(0); // PC: the same address, with the file's byte order
+     texture = new EAGL::TAR(shape);
+     texture->SetClampMode((EAGL::ClampMode)0);
+     ownsTexture = 1;

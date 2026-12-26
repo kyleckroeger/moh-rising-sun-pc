@@ -1,0 +1,11 @@
+--- a/include/game/CAIThreatEvaluation.h
++++ b/include/game/CAIThreatEvaluation.h
+@@ -18,7 +18,7 @@
+     CAIThreat(ThreatType, const CVector3 &, BSObject *, bool);
+     CVector3 position;
+     ThreatType type;   // +0x10
+-    BSObject *source;  // +0x14
++    pc::ScriptPtr<BSObject> source;  // +0x14; PC: scripts and bots read a threat as event data, in 4-byte slots
+     bool directed;     // +0x18; a directed threat's score is not capped when scored.
+ } __attribute__((aligned(16)));
+ 
