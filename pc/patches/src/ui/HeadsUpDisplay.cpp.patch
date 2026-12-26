@@ -1,0 +1,84 @@
+--- a/src/ui/HeadsUpDisplay.cpp
++++ b/src/ui/HeadsUpDisplay.cpp
+@@ -2,6 +2,7 @@
+ // stamps at a level's start. AI-assisted GR8E69 reconstruction with Medal of Honor: Frontline as a semantic reference.
+ // Frontline's UserInterface.cpp by kyleckroeger and contributors (CC0) informed the control flow and the stamps.
+ // The names of the file's variables come from the symbol table. See docs/research/hud-drawing.md and docs/Rendering.md.
++#include <pc/widescreen.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "DwiContainers.h"
+@@ -382,6 +383,30 @@
+     return profile->unknown_29;
+ }
+ 
++// PC: black beside a mask that covers the game's own screen (the scope's, the binoculars'), on a wider one.
++static void PCFillSides(CSprite *black) {
++    if (!pcWideFills() || !black)
++        return;
++    const float far = 8192.0f;
++    float right = CScreen::m_sWidth;
++    float bottom = CScreen::m_sHeight;
++    const float rects[4][4] = {{-far, -far, 0.0f, far}, {right, -far, right + far, far}, {0.0f, -far, right, 0.0f}, {0.0f, bottom, right, far}};
++    int horizontal = black->scaleHorizontal, vertical = black->scaleVertical;
++    black->scaleHorizontal = black->scaleVertical = 0;
++    for (int i = 0; i < 4; ++i) {
++        const float *r = rects[i];
++        _spritepolyvert v[4] = {
++            {0.0f, 0.0f, r[0], r[1], 0.0f, {0, 0, 0, 255}},
++            {1.0f, 0.0f, r[2], r[1], 0.0f, {0, 0, 0, 255}},
++            {1.0f, 1.0f, r[2], r[3], 0.0f, {0, 0, 0, 255}},
++            {0.0f, 1.0f, r[0], r[3], 0.0f, {0, 0, 0, 255}},
++        };
++        black->DrawPoly(v, 4, CSprite::Polygon);
++    }
++    black->scaleHorizontal = horizontal;
++    black->scaleVertical = vertical;
++}
++
+ void CHeadsUpDisplay::Draw(float elapsed) {
+     static int firstframe = 1;
+     Update(elapsed);
+@@ -479,11 +504,15 @@
+                         aiming = 0;
+                     }
+                     if ((!(player->pathFlags & 0x4000) && !aiming) || reloading) {
++                        pcWideAnchor(pcWideHud(PC_WIDE_RIGHT));  // PC: at a wider screen's edges
+                         DrawBulletStats();
++                        pcWideAnchor(pcWideHud(PC_WIDE_LEFT));  // PC
+                         DrawCompass();
+                         DrawHitStatus();
++                        pcWideAnchor(pcWideHud(PC_WIDE_RIGHT));  // PC
+                         if (weapon && (weapon->flags & 0x40000000))
+                             DrawWeaponName(weapon->weaponName);
++                        pcWideAnchor(PC_WIDE_CENTER);  // PC
+                     }
+                     if (weapon && ((player->pathFlags & 0x08000000) || CrosshairEnabled(player)) &&
+                             (!weapon->weapon->reloading || !ammo)) {
+@@ -497,6 +526,7 @@
+                                 {0.0f, 1.0f, 0.0f, bottom, 0.0f, {128, 128, 128, 255}},
+                             };
+                             weapon->aimOverlay->DrawPoly(v, 4, CSprite::Polygon);
++                            PCFillSides(blackSprite);  // PC
+                         } else if (weapon->crosshair) {
+                             CSprite *cursor = weapon->crosshair;
+                             float x = (int)CScreen::m_sWidth * 0.5f - cursor->width * 0.5f;
+@@ -515,6 +545,7 @@
+                     {0.0f, 1.0f, 0.0f, bottom, 0.0f, {128, 128, 128, 255}},
+                 };
+                 player->binocularOverlay->DrawPoly(v, 4, CSprite::Polygon);
++                PCFillSides(blackSprite);  // PC
+             }
+         } else {
+             memcpy(TempVerts, LetterBoxVerts, sizeof(LetterBoxVerts));
+@@ -557,8 +588,10 @@
+                 break;
+             }
+             }
++            s32 pcAnchor = pcWideAnchor(PC_WIDE_STRETCH);  // PC: the bars span a wider screen
+             blackSprite->DrawPoly(TempVerts, 4, CSprite::Polygon);
+             blackSprite->DrawPoly(TempVerts + 4, 4, CSprite::Polygon);
++            pcWideAnchor(pcAnchor);  // PC
+         }
+     }
+     firstframe = 0;

@@ -23,6 +23,9 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   --disc2 FILE       your image of disc 2. Without it, or MOH_RISING_SUN_DISC2, the game looks beside disc 1 for a
                      file of the same name with "Disc 2" in place of "Disc 1"
   --user DIR         keep saves and settings in DIR
+  --size WxH         the window's size, or with --headless the picture's
+  --aspect SHAPE     fill: the picture takes the window's shape, and shows more to the sides on a wide one; original:
+                     the game's 4:3 shape with black bars. Also aspect = SHAPE in settings.ini; fill by default
   --fullscreen       start in full screen
   --no-vsync         don't wait for the display
   --headless         draw without a window, and play no sound
@@ -91,6 +94,18 @@ Options parseOptions(int argc, char** argv) {
       o.presses = value();
     } else if (arg == "--restart-state") {  // internal: restart.cpp passes it
       o.restartState = value();
+    } else if (arg == "--aspect") {
+      o.aspect = value();
+      if (o.aspect != "fill" && o.aspect != "original") {
+        fail("--aspect: fill or original, not %s", o.aspect.c_str());
+      }
+    } else if (arg == "--size") {
+      const char* text = value();
+      char end = 0;
+      if (std::sscanf(text, "%dx%d%c", &o.width, &o.height, &end) != 2 || o.width < 320 || o.height < 240 ||
+          o.width > 16384 || o.height > 16384) {
+        fail("--size: not WxH: %s", text);
+      }
     } else if (arg == "--lockstep") {
       o.lockstep = true;
     } else if (arg == "--headless") {

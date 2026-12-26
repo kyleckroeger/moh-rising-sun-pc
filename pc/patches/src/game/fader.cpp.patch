@@ -1,6 +1,13 @@
 --- a/src/game/fader.cpp
 +++ b/src/game/fader.cpp
-@@ -39,6 +39,8 @@
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction from GR8E69 fader.cpp. Compiled with -ffast-math: the fade from black drops its additions
+ // and subtractions of the known zero red channel. See docs/Rendering.md.
++#include <pc/widescreen.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "EAGLGCBuffer.h"
+@@ -39,6 +40,8 @@
  CColor CFader::GREY(128, 128, 128, 255);
  static CFader *g_pFader = 0;
  
@@ -9,9 +16,11 @@
  static COORD4 Coord(float x, float y, float z) {
      COORD4 c;
      c.x = x;
-@@ -125,10 +127,10 @@
+@@ -124,13 +127,15 @@
+             colour.packed = (r << 24) | ((g & 0xff) << 16) | ((b & 0xff) << 8) | (a & 0xff);
              float width = (float)CScreen::m_sWidth;
              float height = (float)CScreen::m_sHeight;
++            s32 pcAnchor = pcWideAnchor(PC_WIDE_STRETCH);  // PC: a fade covers the whole of a wider screen
              p->Begin((EAGL::PrimitiveType)152);
 -            p->AddVertex((const COORD3 &)Coord(0.0f, 0.0f, 1.0f), colour);
 -            p->AddVertex((const COORD3 &)Coord(width, 0.0f, 1.0f), colour);
@@ -23,4 +32,7 @@
 +            p->AddVertex(AsCoord3(Coord(width, height, 1.0f)), colour);
              p->End();
              p->InternalFlush();
++            pcWideAnchor(pcAnchor);  // PC
          }
+     }
+ }

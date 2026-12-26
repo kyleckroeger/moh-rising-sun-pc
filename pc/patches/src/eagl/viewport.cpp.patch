@@ -1,6 +1,12 @@
 --- a/src/eagl/viewport.cpp
 +++ b/src/eagl/viewport.cpp
-@@ -235,16 +235,12 @@
+@@ -1,4 +1,5 @@
+ // EAGL's viewport on the GameCube: shapes, projections, clearing and the sphere test. See docs/Rendering.md.
++#include <pc/widescreen.h>  // PC
+ #include "EAGLGCBuffer.h"
+ #include "EAGLRenderContext.h"
+ #include <math.h>
+@@ -235,16 +236,12 @@
      privateData.EnactFogSettings();
  }
  
@@ -21,8 +27,11 @@
  }
  
  void ViewPort::ClearViewPort(ClearFlags flags) {
-@@ -283,13 +279,13 @@
+@@ -281,16 +278,18 @@
+     else
+         GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
  
++    s32 pcAnchor = pcWideAnchor(PC_WIDE_STRETCH);  // PC: the whole of a wider screen
      GXBegin(GX_QUADS, GX_VTXFMT5, 4);
      ClearPosition(privateData.x, privateData.y);
 -    clearFifo.colour = privateData.backgroundColour.packed;
@@ -37,9 +46,11 @@
 -    clearFifo.colour = privateData.backgroundColour.packed;
 +    pcWGPipe.u32 = privateData.backgroundColour.packed;
      GXEnd();
++    pcWideAnchor(pcAnchor);  // PC
  
      GXSetColorUpdate(GX_TRUE);
-@@ -309,7 +305,7 @@
+     if (!privateData.projectionType)
+@@ -309,7 +308,7 @@
      privateData.context->privateData->SetCurrentViewPort(0);
      ViewPort *view = previous;
      privateData.active = 0;

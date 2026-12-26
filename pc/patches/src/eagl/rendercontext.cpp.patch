@@ -1,6 +1,13 @@
 --- a/src/eagl/rendercontext.cpp
 +++ b/src/eagl/rendercontext.cpp
-@@ -31,21 +31,16 @@
+@@ -1,5 +1,6 @@
+ // EAGL's render context on the GameCube: the frame buffers, the end of a frame, GP break points, fog and copies of the
+ // embedded frame buffer. See docs/Rendering.md, docs/research/eagl-frame-setup.md and device-and-queue.md.
++#include <pc/widescreen.h>  // PC
+ #include "EAGLGCBuffer.h"
+ #include "EAGLMaterial.h"
+ #include "EAGLProfiler.h"
+@@ -31,21 +32,16 @@
  typedef RenderContextExtension Extension;
  
  // The write-gather pipe, seen through its float, double, word and byte ports.
@@ -30,7 +37,22 @@
  }
  
  int RenderContextPrivate::gBeginEndNestLevel = 0;
-@@ -202,13 +197,23 @@
+@@ -165,12 +161,14 @@
+     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_OR, GX_ALWAYS, 0);
+     GXSetZCompLoc(GX_FALSE);
+     GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
++    s32 pcAnchor = pcWideAnchor(PC_WIDE_STRETCH);  // PC: the whole of a wider screen
+     GXBegin(GX_QUADS, GX_VTXFMT5, 4);
+     BlurVertex(0.0f, 0.0f, colour, 0.0f, 0.0f);
+     BlurVertex(width, 0.0f, colour, 1.0f, 0.0f);
+     BlurVertex(width, height, colour, 1.0f, 1.0f);
+     BlurVertex(0.0f, height, colour, 0.0f, 1.0f);
+     GXEnd();
++    pcWideAnchor(pcAnchor);  // PC
+     GeoPrimStateExtension::gStateInitialized = false;
+ }
+ 
+@@ -202,13 +200,23 @@
      RenderContextPrivate::gEndFrameProcessed = 0;
      RenderContextPrivate::gWaitingForEndFrameToken = 1;
      GXSetDrawSync(0x8000);
@@ -55,7 +77,7 @@
      RenderContextExtension::gCurrentVolatileBuffer ^= 1;
      GCBuffer *buffer = (GCBuffer *)RenderContextExtension::GetCurrentVolatileBuffer();
      int size = buffer->current - buffer->start;
-@@ -344,7 +349,7 @@
+@@ -344,7 +352,7 @@
      token = t;
      callback = c;
      int level = OSDisableInterrupts();
@@ -64,7 +86,7 @@
      if (!gBreakSet) {
          gBreakSet = true;
          GXEnableBreakPt(writePointer);
-@@ -546,38 +551,16 @@
+@@ -546,38 +554,16 @@
      if (gDataStuffing)
          StopDataStuffing();
      gDataStuffing = true;

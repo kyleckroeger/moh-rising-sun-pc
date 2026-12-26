@@ -14,6 +14,7 @@
 #include "original_data.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
+#include "widescreen.hpp"
 #include "start_level.hpp"
 
 #include <aurora/aurora.h>
@@ -79,6 +80,17 @@ void initInput(const AuroraInfo& info) {
   if (!g_options.headless && !pc::scriptedInput()) {
     pc::initBindings();
   }
+}
+
+// The picture's shape, after initInput has read settings.ini. A headless run keeps the game's shape unless told, so
+// tests look the same whatever the settings.
+void initPicture() {
+  std::string aspect = g_options.aspect;
+  if (aspect.empty()) {
+    aspect = g_options.headless ? "original" : pc::settings().get("aspect");
+  }
+  pc::setAspect(aspect != "original");
+  pc::setHudEdges(pc::settings().get("hud") != "center");
 }
 
 // Other game threads may be parked anywhere, so nothing is unwound.
@@ -152,8 +164,8 @@ int main(int argc, char** argv) {
   config.startFullscreen = g_options.fullscreen;
   config.windowPosX = -1;
   config.windowPosY = -1;
-  config.windowWidth = 1280;
-  config.windowHeight = 960;
+  config.windowWidth = g_options.width != 0 ? g_options.width : 1280;
+  config.windowHeight = g_options.height != 0 ? g_options.height : 960;
   config.allowCpuAdapter = true;  // Windows' software renderer, where there is no GPU
   config.emulateXfb = true;       // the copy to the display clears the EFB
   config.logCallback = log;
@@ -162,14 +174,15 @@ int main(int argc, char** argv) {
   config.mem2Size = kAudioMemory;
   if (g_options.headless) {
     config.surface.type = AURORA_SURFACE_HEADLESS;
-    config.surface.width = 640;
-    config.surface.height = 448;
+    config.surface.width = g_options.width != 0 ? g_options.width : 640;
+    config.surface.height = g_options.height != 0 ? g_options.height : 448;
   }
   const AuroraInfo info = aurora_initialize(argc, argv, &config);
 
   pc::setRestartArguments(argc, argv, info.userPath);
   pc::loadRestartState(g_options);
   initInput(info);
+  initPicture();
   pc::initFrameDump(g_options.dumpDir, g_options.dumpEvery);
   if (g_options.lockstep) {
     pcOSSetLockstep();

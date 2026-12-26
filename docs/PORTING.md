@@ -99,3 +99,18 @@ From the Frontline port (bc840d8), with this game's action numbers: its play act
   4 grenades). They send the script's own switch event, and `BIFunc_PlayerSwitchWeapons` asks `PCTakeSwitchTarget`
   which weapon to go to, so the animations and the script's rules stay the game's.
 - `--press` also takes `key=NAME`, `mousex=N` and `mousey=N`: scripted runs ignore the real keyboard and mouse.
+
+## Widescreen
+
+`aspect = fill` (the default; `--aspect`, `settings.ini`) gives the picture the window's shape. Aurora widens every
+projection on its way to the GPU, so 3D shows more to the sides and 2D keeps its shape in the middle. The game isn't
+told, and its culling must stay its own: in Frontline, widening it changed what soldiers saw.
+
+- This game draws its 2D at once, not through a render list, so `pcWideAnchor` around a draw places it: fades, screen
+  clears, motion blur, letterbox and message bars stretch, the compass and ammunition go to the edges
+  (`hud = center` in `settings.ini` keeps them in), and the scope's and binoculars' masks get black beside them.
+- The menus are drawn by `ShellManager::RenderImage`, not `CFengInterface`'s copy. In a level, a see-through picture
+  over the whole screen is a shade and stretches. Packed colours are in the GameCube's byte order: opacity is `& 0xff`.
+- Not done yet: things outside the game's own 4:3 view are culled, so some are missing at the sides. Frontline draws a
+  second, wider pass and puts game memory back after it (`wide_pass.cpp`).
+- Headless runs keep the original shape unless given `--aspect fill`; `--size WxH` sets the picture's size.

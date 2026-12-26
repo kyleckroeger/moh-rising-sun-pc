@@ -1,6 +1,14 @@
 --- a/src/frontend/shellManager.cpp
 +++ b/src/frontend/shellManager.cpp
-@@ -205,7 +205,7 @@
+@@ -1,6 +1,7 @@
+ // shellManager.cpp: ShellManager, which owns the front end's engine, loader, factory and package handlers.
+ // AI-assisted GR8E69 reconstruction. See docs/Frontend.md, docs/research/frontend-shell-state.md,
+ // docs/research/frontend-popup-list.md, docs/research/frontend-mp-options.md and docs/research/frontend-screens.md.
++#include <pc/widescreen.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "GameObjects.h"
+@@ -205,7 +206,7 @@
      DrawUnplugged();
  }
  void ShellManager::DrawUnplugged() {}
@@ -9,7 +17,7 @@
  int ShellManager::LoadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->LoadResources(package, count, requests); }
  int ShellManager::UnloadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->UnloadResources(package, count, requests); }
  
-@@ -229,13 +229,13 @@
+@@ -229,13 +230,13 @@
      }
      return 1;
  }
@@ -25,3 +33,18 @@
      ShellHandlerMap::iterator it = handlers.find((FEPackage *)package);
      if (it != handlers.end()) {
          (*it).second->HandleSoundEvent(message, object);
+@@ -420,7 +421,14 @@
+     ((FengClearMemory)memset)(&corners[3], 0, sizeof(COORD2));
+     corners[3].x = data->u0; corners[3].y = data->v1;
+     memcpy(uv, corners, sizeof(uv));
++    // PC: in a level, a see-through picture over the whole screen is a shade (the pause screen's): it covers a wider
++    // screen. Artwork keeps its shape.
++    bool pcShade = !g_GameFlow.levelIsShell && (colors[0].packed & 0xff) < 0xf0 && points[0].x <= 1.0f &&
++                   points[2].x >= CScreen::m_sWidth - 1.0f && points[0].y <= 1.0f &&
++                   points[2].y >= CScreen::m_sHeight - 1.0f;
++    s32 pcAnchor = pcWideAnchor(pcShade ? PC_WIDE_STRETCH : PC_WIDE_CENTER);
+     sprite->DrawQuad(points, colors, uv);
++    pcWideAnchor(pcAnchor);  // PC
+ }
+ 
+ // Inferred inline helpers.

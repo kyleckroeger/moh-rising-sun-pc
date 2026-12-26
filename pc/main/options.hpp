@@ -15,6 +15,9 @@ struct Options {
   std::string level;         // start here (start_level.hpp)
   int winAfter = 0;          // win each level after this many updates (start_level.hpp)
   std::string presses;       // scripted input (keyboard.hpp)
+  std::string aspect;        // fill or original; empty: settings.ini's
+  int width = 0;             // the window, or the picture with --headless; 0 for the default
+  int height = 0;
   int dumpEvery = 60;
   int exitAfter = 0;  // frames; 0 runs until the window closes
   bool headless = false;

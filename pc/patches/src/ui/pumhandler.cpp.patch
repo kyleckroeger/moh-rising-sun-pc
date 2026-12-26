@@ -1,0 +1,30 @@
+--- a/src/ui/pumhandler.cpp
++++ b/src/ui/pumhandler.cpp
+@@ -1,6 +1,7 @@
+ // pumhandler.cpp: the pop-up messages and subtitles on the screen, their queue and the tables their texts come from.
+ // AI-assisted reconstruction from GR8E69, with Medal of Honor: Frontline as a semantic reference. See docs/Objectives.md,
+ // docs/research/frontend-popup-display.md and docs/research/popup-loop.md.
++#include <pc/widescreen.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "DwiContainers.h"
+@@ -190,7 +191,9 @@
+                 sprite->scaleVertical = 0;
+                 sprite->scaleHorizontal = 0;
+             }
++            s32 pcAnchor = pcWideAnchor(g_bInMultiplayerMode || g_bCoopMultiplayer ? PC_WIDE_CENTER : PC_WIDE_STRETCH);  // PC: across a wider screen
+             sprite64c->DrawPoly(vertices, 4, CSprite::Polygon);
++            pcWideAnchor(pcAnchor);  // PC
+         }
+ 
+         int subtitles = 0;
+@@ -216,7 +219,9 @@
+                 sprite->scaleVertical = 0;
+                 sprite->scaleHorizontal = 0;
+             }
++            s32 pcAnchor = pcWideAnchor(g_bInMultiplayerMode || g_bCoopMultiplayer ? PC_WIDE_CENTER : PC_WIDE_STRETCH);  // PC: across a wider screen
+             sprite650->DrawPoly(vertices, 4, CSprite::Polygon);
++            pcWideAnchor(pcAnchor);  // PC
+         }
+     }
+ 
