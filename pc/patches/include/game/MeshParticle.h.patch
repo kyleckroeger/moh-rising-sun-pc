@@ -1,0 +1,9 @@
+--- a/include/game/MeshParticle.h
++++ b/include/game/MeshParticle.h
+@@ -28,5 +28,5 @@
+ } __attribute__((aligned(16)));
+ typedef char MeshParticleSizeCheck[1]; /* GameCube layout check */
+ typedef _STL::list<MeshParticle, _STL::allocator<MeshParticle> > MeshParticleList;
+-typedef _STL::_List_iterator<MeshParticle, _STL::_Nonconst_traits<MeshParticle> > MeshParticleIterator;
++typedef MeshParticleList::iterator MeshParticleIterator;
+ #endif

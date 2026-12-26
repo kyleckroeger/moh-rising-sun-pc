@@ -1,0 +1,14 @@
+--- a/include/game/StaticMesh.h
++++ b/include/game/StaticMesh.h
+@@ -13,10 +13,7 @@
+ class CAnimObject;
+ struct MaterialAnimList; // See MaterialAnim.h.
+ namespace EAGL { class Model; }
+-namespace _STL {
+-template <class T> class allocator;
+-template <class T, class Allocator> class vector;
+-}
++#include <vector> // PC: the host's containers can't be declared by hand
+ 
+ 
+ // A mesh file's image, read in place.

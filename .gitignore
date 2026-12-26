@@ -1,0 +1,6 @@
+# Local plans and research
+reports/
+research_notes/
+# Builds and generated game source
+build/
+__pycache__/

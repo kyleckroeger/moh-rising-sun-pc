@@ -1,0 +1,20 @@
+--- a/include/game/Toilet.h
++++ b/include/game/Toilet.h
+@@ -104,7 +104,7 @@
+     Iterator Find(char *key) const {
+         if (used == 0)
+             return End();
+-        Entry *e = entries + (unsigned int)key % capacity;
++        Entry *e = entries + pc::stableAddr32(key) % capacity;
+         for (; e->key != (char *)-1; e = Next(e)) {
+             if (e->key == key)
+                 return e;
+@@ -113,7 +113,7 @@
+     }
+ 
+     Iterator Insert(char *key, char *value) {
+-        Entry *e = entries + (unsigned int)key % capacity;
++        Entry *e = entries + pc::stableAddr32(key) % capacity;
+         while (e->key != (char *)-1) {
+             e = Next(e);
+         }

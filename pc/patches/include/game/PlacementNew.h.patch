@@ -1,0 +1,13 @@
+--- a/include/game/PlacementNew.h
++++ b/include/game/PlacementNew.h
+@@ -3,9 +3,7 @@
+ #ifndef GAME_PLACEMENTNEW_H
+ #define GAME_PLACEMENTNEW_H
+ // The compiler's <new>, when a unit using containers has already included it, defines its own.
+-#ifndef __NEW__
+-inline void *operator new(__SIZE_TYPE__, void *p) { return p; }
+-#endif
++#include <new> // PC: the host's, which every container header includes
+ 
+ // Placement new for the values in list nodes. The original doesn't check the address there, as compilers do for the
+ // operator above. The type is inferred.

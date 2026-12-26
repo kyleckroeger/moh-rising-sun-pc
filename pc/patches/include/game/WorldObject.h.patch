@@ -1,0 +1,11 @@
+--- a/include/game/WorldObject.h
++++ b/include/game/WorldObject.h
+@@ -108,7 +108,7 @@
+     CompartmentList compartments; // +0x50
+     RequestList requests;         // +0x70
+     CWorldVolume volume;          // +0xd0; returned for every volume type.
+-    unsigned char unknown_124[0x60 - sizeof(CWorldVolume)];
++    unsigned char unknown_124[1] /* PC: padding on the GameCube; the class is larger here */;
+     unsigned int drawEnabled;     // +0x130
+     int field_134;
+     float progress;               // +0x138, numerator used by the foreground worker.

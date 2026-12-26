@@ -1,0 +1,7 @@
+[submodule "extern/decomp"]
+	path = extern/decomp
+	url = https://github.com/kyleckroeger/moh-rising-sun-decomp.git
+[submodule "extern/aurora"]
+	path = extern/aurora
+	url = https://github.com/encounter/aurora.git
+	ignore = dirty

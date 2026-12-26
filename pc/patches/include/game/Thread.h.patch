@@ -1,0 +1,27 @@
+--- a/include/game/Thread.h
++++ b/include/game/Thread.h
+@@ -1,23 +1,9 @@
+ #ifndef GAME_THREAD_H
+ #define GAME_THREAD_H
+ // AI-assisted GR8E69 reconstruction. See docs/GameLoop.md.
+-#include "profile.h"
+ #include <deque>
+ 
+-// The STL queue adapter, whose header this tree does not carry; the symbol table shows its template
+-// arguments and that its destructor is out of line.
+-namespace _STL {
+-template <class T, class Sequence = deque<T> > class queue {
+-  public:
+-    bool empty() const { return c.empty(); }
+-    T &front() { return c.front(); }
+-    void push(const T &x) { c.push_back(x); }
+-    void pop() { c.pop_front(); }
+-
+-  protected:
+-    Sequence c;
+-};
+-}
++#include <queue> // PC: the host's adapter
+ 
+ class Thread;
+ class ThreadJob {

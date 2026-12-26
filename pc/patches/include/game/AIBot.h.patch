@@ -1,0 +1,14 @@
+--- a/include/game/AIBot.h
++++ b/include/game/AIBot.h
+@@ -271,9 +271,9 @@
+     float soundTime; // +0x1700
+     unsigned char unknown1704[12];
+     CAnimatedVolume localVolume; // +0x1710
+-    unsigned char unknown1744[0x40 - sizeof(CAnimatedVolume)];
++    unsigned char unknown1744[1] /* PC: padding on the GameCube; the class is larger here */;
+     CAnimatedVolume worldVolume; // +0x1750
+-    unsigned char unknown1784[0x40 - sizeof(CAnimatedVolume)];
++    unsigned char unknown1784[1] /* PC: padding on the GameCube; the class is larger here */;
+     EnemyInfo enemyInfo[8]; // +0x1790, eight records visited by UpdateEnemyInfo.
+     EnemyInfo *enemyInView; // +0x1a10; null when no enemy is tracked
+     EnemyInfo *previousEnemy;

@@ -1,0 +1,20 @@
+--- a/include/game/EAGLMaterial.h
++++ b/include/game/EAGLMaterial.h
+@@ -152,12 +152,11 @@
+ // GX hardware FIFO aliases for its byte, halfword and word ports.
+ union FifoPort { unsigned char byte; unsigned short half; unsigned int word; };
+ // Native SN hardware-address declaration; allocates no executable RAM.
+-volatile FifoPort GXWGFifo __attribute__((address(0xcc008000)));
+-#define FIFO8 GXWGFifo.byte
+-#define FIFO16 GXWGFifo.half
+-#define FIFO32 GXWGFifo.word
++// PC: writes to the pipe go through the PC SDK (pc/game_prelude.h).
++#define FIFO8 pcWGPipe.u8
++#define FIFO16 pcWGPipe.u16
++#define FIFO32 pcWGPipe.u32
+ static inline void CallList(const void* list, unsigned int bytes, bool fast) {
+-    if (fast) {FIFO8=0x40;FIFO32=(unsigned int)list;FIFO32=bytes;}
+-    else GXCallDisplayList((void*)list,bytes);
++    GXCallDisplayList((void*)list,bytes); // PC: the fast form writes this same command with a 32-bit address
+ }
+ #endif

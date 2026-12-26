@@ -1,0 +1,14 @@
+--- a/include/game/Rcmp.h
++++ b/include/game/Rcmp.h
+@@ -24,9 +24,9 @@
+     void SetREALDefaults();
+     // Inferred. Each class's operator new calls it with an empty name; the files that allocate define those operators
+     // themselves, as the string is only in their pools.
+-    void *Allocate(const char *name, unsigned int size) { return allocate(name, size, 0, 0, (int)field8); }
++    void *Allocate(const char *name, unsigned int size) { return allocate(name, size, 0, 0, (GameAddr)field8); }
+ 
+-    void *(*allocate)(const char *, int, int, int, int);
++    void *(*allocate)(const char *, int, int, int, GameAddr);
+     int (*release)(void *);
+     void *field8;
+ };
