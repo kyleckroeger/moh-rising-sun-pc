@@ -10,6 +10,7 @@ unsigned int g_level = 0;
 int g_winAfter = 0;
 int g_updates = 0;
 int g_warpEvery = 0;
+int g_saveAfter = 0;
 int g_warpUpdates = 0;
 unsigned g_random = 1;
 }  // namespace
@@ -24,6 +25,21 @@ void pc::setWinAfter(int updates) { g_winAfter = updates; }
 void pc::setWarp(int updates) {
   g_warpEvery = updates;
   g_random = 2463534242u ^ static_cast<unsigned>(updates);
+}
+
+void pc::setSaveAfter(int updates) { g_saveAfter = updates; }
+
+extern "C" int pcSavePointNow(void) {
+  constexpr int kWait = 150;
+  if (g_saveAfter <= -kWait || g_saveAfter == 0) {
+    return 0;
+  }
+  --g_saveAfter;
+  if (g_saveAfter == 0) {
+    g_saveAfter = -1;
+    return 1;
+  }
+  return g_saveAfter == -kWait ? 2 : 0;
 }
 
 extern "C" unsigned int pcWarpNow(void) {

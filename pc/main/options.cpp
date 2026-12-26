@@ -75,6 +75,7 @@ Without either, the game asks once and remembers the image in settings.ini.
                      shell; mission 5 is the co-op campaign, which needs a second player and crashes without one
   --warp N           for tests: every N updates, move the player to a random place in the level
   --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
+  --save-after N     for tests: after N updates in a level, put the player beside its first save point
   --win-after N      for tests: win each level after N updates, as its script would
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
                      them from one frame through another: FROM-TO:BUTTON
@@ -155,6 +156,8 @@ Options parseOptions(int argc, char** argv) {
       o.exitAfter = number();
     } else if (arg == "--level") {
       o.level = value();
+    } else if (arg == "--save-after") {
+      o.saveAfter = number();
     } else if (arg == "--win-after") {
       o.winAfter = number();
     } else if (arg == "--press") {

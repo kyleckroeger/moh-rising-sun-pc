@@ -212,3 +212,6 @@ GameCube; the port's lookups return nothing instead. Warping gets there; ordinar
 - Quitting: Escape on the first menu (`Single_Multiplayer_selection`), where the game's own B does nothing, shows the
   settings' quit question alone (`askQuitGame`). On the main menu Escape is the game's: it asks about leaving the profile.
 - A disc read that fails stops the game with a message (`discReadFailed` in `main.cpp`).
+- `--save-after N` puts the player beside the level's first save point (the use key then saves), or saves anyway where
+  the level hasn't loaded that area. A save holds the set of loaded areas, which walking through a level's doorways
+  changes and moving the player there doesn't: a game saved so may resume without its scenery.

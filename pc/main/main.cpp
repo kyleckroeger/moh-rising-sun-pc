@@ -383,6 +383,7 @@ int main(int argc, char** argv) {
 
   pc::setWinAfter(g_options.winAfter);
   pc::setWarp(g_options.warp);
+  pc::setSaveAfter(g_options.saveAfter);
 
   // The user folder: saves, settings, bindings and logs. --user's, or %APPDATA%\\Medal of Honor Rising Sun.
   std::string userPath = g_options.userPath;

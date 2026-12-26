@@ -14,4 +14,7 @@ void setWinAfter(int updates);
 // --warp: move the player somewhere random every this many updates; 0 for never.
 void setWarp(int updates);
 
+// --save-after: put the player beside the level's first save point after this many updates.
+void setSaveAfter(int updates);
+
 }  // namespace pc

@@ -192,7 +192,7 @@
  }
  
  void TEMP_DisplayMessage(const char *first, const char *second, const char *third, const char *fourth) {
-@@ -609,6 +540,77 @@
+@@ -609,6 +540,102 @@
      }
  }
  
@@ -267,10 +267,35 @@
 +    ((IMovingSceneNode *)player)->SetTMLocalToWorld(matrix);
 +}
 +
++// PC: --save-after, a test option: puts the player where a game saved at the level's first save point starts, beside the
++// save point, to use it.
++static void PCSavePoint() {
++    CPlayerObject *player = g_scene.GetPlayer(0);
++    if (!player || g_GameFlow.levelIsShell) return;
++    const int now = pcSavePointNow();
++    if (now == 0 || (now == 2 && g_GameSettings.profile->saveData.savePointID)) return;
++    for (unsigned int i = 0; i < g_pNumTriggers; ++i) {
++        TriggerObject &start = g_pTriggerObjects[i];
++        if (!start.HasField("SavePointID") || !start.GetInt("SavePointID")) continue;
++        if (strcmp(start.GetClassName(), "Player") != 0) continue;
++        fprintf(stderr, "save-after: at save point %d\n", start.GetInt("SavePointID"));
++        if (now == 2) {
++            fprintf(stderr, "save-after: not used, saving all the same\n");
++            g_GameSettings.TriggerSavePointResponse(start.GetInt("SavePointID"), false);
++            return;
++        }
++        CMatrix matrix;
++        start.GetMatrix(matrix);
++        ((IMovingSceneNode *)player)->SetTMLocalToWorld(matrix);
++        return;
++    }
++    fprintf(stderr, "save-after: the level has no save point\n");
++}
++
  void OnePassScanTask::Execute(const char *, unsigned int) {
      done = 1;
  }
-@@ -645,6 +647,7 @@
+@@ -645,6 +672,7 @@
      InitRomFont();
      InitCORE();
      RestoreCheats();
@@ -278,7 +303,7 @@
      char image[80];
      GetLoadImageFileName(image, 0, -1, -1, -1);
      SetImage(*loader, image);
-@@ -692,7 +695,10 @@
+@@ -692,7 +720,10 @@
      if (loader->gameDataValid != true) {
          OnePassScanTask scan;
          g_pScreen->SetClear(false);
@@ -290,7 +315,7 @@
              g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
              g_StaticScreen.intro = intro;
          } else {
-@@ -706,8 +712,11 @@
+@@ -706,8 +737,11 @@
      g_GameSettings.PerformLevelReset();
      g_GameFlow.startingMP = false;
      g_GameFlow.levelEnding = 0;
@@ -304,12 +329,13 @@
      TLT_Init(g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level);
      if (loader->gameDataValid != true)
          GcDisplayLoadingScreen(image);
-@@ -754,8 +763,15 @@
+@@ -754,8 +788,16 @@
                          g_GameSettings.profile->profiles[player].volumeB);
          while (!g_GameFlow.levelEnding && !g_GameFlow.startingMP && !g_GameFlow.unknown_10) {
              Gameloop_Update(&g_StaticScreen);
 +            PCApplyCheats(); // PC
 +            PCWarp(); // PC
++            PCSavePoint(); // PC
              GBALink::Update();
              NightRunnerLoop();
 +            if (!g_GameFlow.levelIsShell && !g_GameFlow.levelEnding && // PC: --win-after, as BIFunc_EndLevel does it
@@ -320,7 +346,7 @@
          }
      } while (false);
      g_GameFlow.unknown_0 = 0;
-@@ -808,7 +824,7 @@
+@@ -808,7 +850,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

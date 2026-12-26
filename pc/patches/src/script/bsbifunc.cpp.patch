@@ -1771,7 +1771,7 @@
      int n = mesh->nodeCount;
      AttachMesh::Node *node = mesh->nodes;
      CMatrix world;
-@@ -5935,10 +5941,10 @@
+@@ -5935,15 +5941,19 @@
  
  void BIFunc_AttachToProp(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1784,8 +1784,18 @@
 +    BSObject *propObject = pc::scriptPointer<BSObject>(*(*stack - (count - 4)));
      ISceneNode *node;
      if (other)
-         node = other->gameObject->GetSceneNode();
-@@ -5958,9 +5964,9 @@
+-        node = other->gameObject->GetSceneNode();
++        node = other->gameObject ? other->gameObject->GetSceneNode() : 0; // PC: may not be loaded
+     else
+         node = (ISceneNode *)object;
++    if (!node || !propObject || !propObject->gameObject) { // PC: not loaded; the original reads address 0 (see HasAI)
++        *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
++        return;
++    }
+     CAttachableObject *prop = (CAttachableObject *)propObject->gameObject->GetSceneNode();
+     bool isAnim = node->AsAnimObject() != 0;
+     bool isPlayer = node->AsPlayerObject() != 0;
+@@ -5958,14 +5968,18 @@
  
  void BIFunc_AttachAndAlignToProp(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1796,8 +1806,18 @@
 +    BSObject *propObject = pc::scriptPointer<BSObject>(*(*stack - (count - 3)));
      ISceneNode *node;
      if (other)
-         node = other->gameObject->GetSceneNode();
-@@ -5975,8 +5981,8 @@
+-        node = other->gameObject->GetSceneNode();
++        node = other->gameObject ? other->gameObject->GetSceneNode() : 0; // PC: may not be loaded
+     else
+         node = (ISceneNode *)object;
++    if (!node || !propObject || !propObject->gameObject) { // PC: not loaded; the original reads address 0 (see HasAI)
++        *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
++        return;
++    }
+     CAttachableObject *prop = (CAttachableObject *)propObject->gameObject->GetSceneNode();
+     bool isAnim = node->AsAnimObject() != 0;
+     if (isAnim)
+@@ -5975,8 +5989,8 @@
  
  void BIFunc_AttachToWaypoint(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1808,7 +1828,7 @@
      int direction = *(*stack - (count - 3));
      ISceneNode *node = other ? other->gameObject->GetSceneNode() : (ISceneNode *)object;
      CAnimObject *anim = node->AsAnimObject();
-@@ -5996,7 +6002,7 @@
+@@ -5996,7 +6010,7 @@
  
  void BIFunc_DetachFromWaypoint(int **stack, void *object) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1817,7 +1837,7 @@
      ISceneNode *node;
      if (target)
          node = target->gameObject->GetSceneNode();
-@@ -6009,8 +6015,8 @@
+@@ -6009,8 +6023,8 @@
  void BIFunc_AttachPlayerToProp(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int slot = *(*stack - (count - 1));
@@ -1828,7 +1848,7 @@
      if (!prop)
          prop = g_pBSObject;
      CAttachableObject *attachable = (CAttachableObject *)prop->gameObject->GetSceneNode();
-@@ -6020,8 +6026,8 @@
+@@ -6020,11 +6034,11 @@
  
  void BIFunc_DetachFromProp(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1838,8 +1858,12 @@
 +    CAttachableObject *prop = (CAttachableObject *)(pc::scriptPointer<BSObject>(*(*stack - (count - 2))))->gameObject->GetSceneNode();
      ISceneNode *node;
      if (other)
-         node = other->gameObject->GetSceneNode();
-@@ -6033,7 +6039,7 @@
+-        node = other->gameObject->GetSceneNode();
++        node = other->gameObject ? other->gameObject->GetSceneNode() : 0; // PC: may not be loaded
+     else
+         node = (ISceneNode *)object;
+     prop->DetachObject(node);
+@@ -6033,7 +6047,7 @@
  
  void BIFunc_DetachAllFromProp(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1848,7 +1872,7 @@
      if (!prop)
          prop = g_pBSObject;
      ((CAttachableObject *)prop->gameObject->GetSceneNode())->DetachAllObjects();
-@@ -6042,7 +6048,7 @@
+@@ -6042,7 +6056,7 @@
  
  void BIFunc_DetachPlayerFromProp(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1857,7 +1881,7 @@
      if (!prop)
          prop = g_pBSObject;
      CAttachableObject *attachable = (CAttachableObject *)prop->gameObject->GetSceneNode();
-@@ -6055,7 +6061,7 @@
+@@ -6055,7 +6069,7 @@
  
  void BIFunc_AttachToSoldier(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1866,7 +1890,7 @@
      int hand = *(*stack - (count - 2));
      int flags = *(*stack - (count - 3));
      ISceneNode *node = item->gameObject->GetSceneNode();
-@@ -6075,7 +6081,7 @@
+@@ -6075,7 +6089,7 @@
  
  void BIFunc_AttachToSoldierEmptyHand(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1875,7 +1899,7 @@
      int flags = *(*stack - (count - 2));
      int result = -1;
      ISceneNode *node = item->gameObject->GetSceneNode();
-@@ -6136,22 +6142,22 @@
+@@ -6136,22 +6150,22 @@
  
  void BIFunc_DetachFromSoldier(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1902,7 +1926,7 @@
      int mode = *(*stack - (count - 2));
      int flags = *(*stack - (count - 3));
      ISceneNode *node = item->gameObject->GetSceneNode();
-@@ -6165,8 +6171,8 @@
+@@ -6165,8 +6179,8 @@
  void BIFunc_AttachToHierObject(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      CHierObject *hier = 0;
@@ -1913,7 +1937,7 @@
      int index = *(*stack - (count - 3));
      int slot = *(*stack - (count - 4));
      if (hierObject && hierObject->gameObject && hierObject->gameObject->GetSceneNode())
-@@ -6188,7 +6194,7 @@
+@@ -6188,7 +6202,7 @@
  
  void BIFunc_SendEventToAllAttached(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1922,7 +1946,7 @@
      int event = *(*stack - (count - 2));
      CStaticObject *parent = object->gameObject->GetSceneNode()->AsStaticObject();
      if (parent->GetObjectType() == 1) {
-@@ -6207,7 +6213,7 @@
+@@ -6207,7 +6221,7 @@
      CVector3 delta;
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int id = *(*stack - (count - 1));
@@ -1931,7 +1955,7 @@
      if (!self)
          self = g_pBSObject;
      if (self->gameObject)
-@@ -6250,7 +6256,7 @@
+@@ -6250,7 +6264,7 @@
          }
      }
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
@@ -1940,7 +1964,7 @@
  }
  
  void BIFunc_SetMood(int **stack, void *object) {
-@@ -6497,7 +6503,7 @@
+@@ -6497,7 +6511,7 @@
      float y = *(float *)(*stack - (count - 4));
      float z = *(float *)(*stack - (count - 5));
      float force = *(float *)(*stack - (count - 6));
@@ -1949,7 +1973,7 @@
      CVector3 position;
      CVector3 offset(x, y, z);
      if (object)
-@@ -6531,13 +6537,13 @@
+@@ -6531,13 +6545,13 @@
      float damage = *(float *)(*stack - (count - 3));
      float force = *(float *)(*stack - (count - 4));
      int attachment = *(*stack - (count - 5));
@@ -1965,7 +1989,7 @@
              AttachMesh::Node *node = FindExplosionAttachment(mesh, attachment);
              CMatrix matrix;
              source->gameObject->GetSceneNode()->GetTMLocalToWorld(matrix);
-@@ -6589,7 +6595,7 @@
+@@ -6589,7 +6603,7 @@
  
  void BIFunc_Soldier_GiveEnemyGrenadeWeapon(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1974,7 +1998,7 @@
      CSoldierObject *soldier = 0;
      if (target && target->gameObject && target->gameObject->GetSceneNode())
          soldier = (CSoldierObject *)target->gameObject->GetSceneNode();
-@@ -6614,9 +6620,9 @@
+@@ -6614,9 +6628,9 @@
  
  void BIFunc_FireProjectileAtPath(int **stack, void *owner) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1986,7 +2010,7 @@
      int path = *(*stack - (count - 4));
      float fraction = *(float *)(*stack - (count - 5));
      int attachment = *(*stack - (count - 6));
-@@ -6630,7 +6636,7 @@
+@@ -6630,7 +6644,7 @@
      if (source && source->gameObject && source->gameObject->GetSceneNode()) {
          if (attachment) {
              CStaticObject *object = source->gameObject->GetSceneNode()->AsStaticObject();
@@ -1995,7 +2019,7 @@
              AttachMesh::Node *node = FindAttachment(mesh, attachment);
              CMatrix matrix;
              source->gameObject->GetSceneNode()->GetTMLocalToWorld(matrix);
-@@ -6735,7 +6741,7 @@
+@@ -6735,7 +6749,7 @@
  
  void BIFunc_AISetTeam(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2004,7 +2028,7 @@
      int team = *(*stack - (count - 2));
      soldier->gameObject->GetSceneNode()->GetAIObject()->team = team;
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -6776,8 +6782,8 @@
+@@ -6776,8 +6790,8 @@
  
  void BIFunc_MoveFromObjToObj(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2015,7 +2039,7 @@
      EBSEventEnum event = (EBSEventEnum)*(*stack - (count - 3));
      CStaticObject *moving = object->gameObject->GetSceneNode()->AsStaticObject();
  
-@@ -6803,7 +6809,7 @@
+@@ -6803,7 +6817,7 @@
  void BIFunc_AttachPlayerToMountedMachineGun(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int linkCode = *(*stack - (count - 1));
@@ -2024,7 +2048,7 @@
      CStaticObject *gun = CMountedMachineGunBehavior::GetGunByLinkCode(linkCode);
      if (g_bInMultiplayerMode || g_bCoopMultiplayer) {
          CPlayerObject *player = ((ISceneNode *)object)->AsPlayerObject();
-@@ -6842,28 +6848,28 @@
+@@ -6842,28 +6856,28 @@
      ISceneNode *gun = (ISceneNode *)CMountedMachineGunBehavior::GetGunByLinkCode(args[1]);
      int result = 0;
      if (gun)
@@ -2057,7 +2081,7 @@
      ((CMountedMachineGunBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeMountedMachineGun))->HitFromBehind();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -6884,28 +6890,28 @@
+@@ -6884,28 +6898,28 @@
  void BIFunc_RegisterBuddyFollowObject(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      CBuddyFollowBehavior::RegisterBuddyFollowObject(
@@ -2090,7 +2114,7 @@
      float arg0 = *(float *)&*(*stack - (count - 2));
      float arg1 = *(float *)&*(*stack - (count - 3));
      float arg2 = *(float *)&*(*stack - (count - 4));
-@@ -6916,15 +6922,15 @@
+@@ -6916,15 +6930,15 @@
  
  void BIFunc_RegisterGagAction(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2109,7 +2133,7 @@
      CScriptedGag::StartGag(actor, gag, flags);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -6933,7 +6939,7 @@
+@@ -6933,7 +6947,7 @@
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      unsigned int gag = (unsigned int)*(*stack - (count - 1));
      int flags = *(*stack - (count - 2));
@@ -2118,7 +2142,7 @@
      CScriptedGag::StartGag(actor, gag, flags);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -6942,7 +6948,7 @@
+@@ -6942,7 +6956,7 @@
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int result = 0;
      if (!*(*stack - (count - 2)))
@@ -2127,7 +2151,7 @@
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
      **stack = result;
  }
-@@ -6971,9 +6977,9 @@
+@@ -6971,9 +6985,9 @@
  void BIFunc_ApplyForceToObject(int **stack, void *) {
      CVector3 direction;
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2139,7 +2163,7 @@
      float amount = *(float *)(*stack - (count - 4));
      if (source && source->gameObject && source->gameObject->GetSceneNode() && target)
          source->gameObject->GetSceneNode()->GetForward(direction);
-@@ -7001,7 +7007,7 @@
+@@ -7001,7 +7015,7 @@
  
  void BIFunc_EjectPlayerFromObject(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2148,7 +2172,7 @@
      float x = *(float *)(*stack - (count - 2));
      float y = *(float *)(*stack - (count - 3));
      float z = *(float *)(*stack - (count - 4));
-@@ -7022,13 +7028,13 @@
+@@ -7022,13 +7036,13 @@
  
  void BIFunc_RegisterSavePoint(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2164,7 +2188,7 @@
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
  
-@@ -7053,7 +7059,7 @@
+@@ -7053,7 +7067,7 @@
  void BIFunc_Serializable(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int result = 0;
@@ -2173,7 +2197,7 @@
      if (object && object->gameObject && object->gameObject->GetSceneNode())
          result = 1;
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7062,7 +7068,7 @@
+@@ -7062,7 +7076,7 @@
  
  void BIFunc_SerializeData(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2182,7 +2206,7 @@
      if (object->gameObject->GetSceneNode())
          object->gameObject->GetSceneNode()->SerializeSaveData();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7070,7 +7076,7 @@
+@@ -7070,7 +7084,7 @@
  
  void BIFunc_SaveGagState(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2191,7 +2215,7 @@
      ISceneNode *node = object->gameObject->GetSceneNode();
      if (node->AsSoldierObject())
          node->AsSoldierObject()->SaveGagState();
-@@ -7081,8 +7087,8 @@
+@@ -7081,8 +7095,8 @@
      CStaticObject *mech = ((ISceneNode *)object)->AsStaticObject();
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int path = *(*stack - (count - 1));
@@ -2202,7 +2226,7 @@
      int speed = *(*stack - (count - 4));
      bool reverse;
      if (speed > 1000) {
-@@ -7096,7 +7102,7 @@
+@@ -7096,7 +7110,7 @@
      float acceleration = ((accel + 1) * (accel + 1)) * 0.001f;
      float yaw = *(float *)(*stack - (count - 6));
      float pitch = *(float *)(*stack - (count - 7));
@@ -2211,7 +2235,7 @@
      int value = *(*stack - (count - 9));
      mech->SetMovementPath(path, flag1, flag2, velocity, acceleration,
                            yaw * 0.000291179429f, pitch * 0.000291179429f,
-@@ -7196,8 +7202,8 @@
+@@ -7196,8 +7210,8 @@
  void BIFunc_AttachMMGProp(int **stack, void *) {
      char *name = 0;
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2222,7 +2246,7 @@
      int hand = *(*stack - (count - 3));
      int flags = *(*stack - (count - 4));
      CAnimObject *owner = (CAnimObject *)object->gameObject->GetSceneNode()->AsSoldierObject();
-@@ -7216,7 +7222,7 @@
+@@ -7216,7 +7230,7 @@
  
  void BIFunc_DetachMMGProp(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2231,7 +2255,7 @@
      int hand = *(*stack - (count - 2));
      CAnimObject *owner = (CAnimObject *)object->gameObject->GetSceneNode()->AsSoldierObject();
      char *name = 0;
-@@ -7244,7 +7250,7 @@
+@@ -7244,7 +7258,7 @@
  
  void BIFunc_SetDetonationTime(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2240,7 +2264,7 @@
      float seconds = *(float *)(*stack - (count - 2));
      grenade->SetDetonationTime(seconds * 60.0f);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7385,7 +7391,7 @@
+@@ -7385,7 +7399,7 @@
  
  void BIFunc_StopCorpseSearch(int **stack, void *object) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2249,7 +2273,7 @@
      if (record)
          g_CorpseSearchSchedule.Unregister(record);
      else
-@@ -7411,8 +7417,8 @@
+@@ -7411,8 +7425,8 @@
  void BIFunc_HierObjectGetAimAngle(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int index = *(*stack - (count - 1));
@@ -2260,7 +2284,7 @@
      float height = *(float *)(*stack - (count - 4));
      CTankObject *tank = ((ISceneNode *)object)->AsHierObject()->AsHierTankObject();
      CVector3 position;
-@@ -7466,14 +7472,14 @@
+@@ -7466,14 +7480,14 @@
      int result = 0;
      CAITankObject *tank = CAITankObject::FindTank();
      if (tank)
@@ -2277,7 +2301,7 @@
      int result = 0;
      if (target && target->gameObject && target->gameObject->GetSceneNode() &&
          target->gameObject->GetSceneNode()->GetAIObject() &&
-@@ -7529,7 +7535,7 @@
+@@ -7529,7 +7543,7 @@
  
  void BIFunc_DoDamageIfLocationMatches(int **stack, void *object) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2286,7 +2310,7 @@
      int location = *(*stack - (count - 2));
      float remaining = *(float *)(*stack - (count - 3));
      if (hit->location == location) {
-@@ -7567,22 +7573,22 @@
+@@ -7567,22 +7581,22 @@
  
  void BIFunc_Soldier_ActivateAiming(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2313,7 +2337,7 @@
      soldier->gameObject->GetSceneNode()->AsSoldierObject()->ResumeAimModifier();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -7606,22 +7612,22 @@
+@@ -7606,22 +7620,22 @@
  
  void BIFunc_Soldier_ActivatePropAiming(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2340,7 +2364,7 @@
      soldier->gameObject->GetSceneNode()->AsSoldierObject()->ResumePropAimModifier();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -7651,9 +7657,11 @@
+@@ -7651,9 +7665,11 @@
  void BIFunc_ResetMMG(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      IMovingSceneNode *gun = (IMovingSceneNode *)CMountedMachineGunBehavior::GetGunByLinkCode(args[1]);
@@ -2355,7 +2379,7 @@
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
  
-@@ -7666,7 +7674,7 @@
+@@ -7666,7 +7682,7 @@
      case 8:
      case 9:
      case 10: {
@@ -2364,7 +2388,7 @@
          *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
          **stack = value;
          break;
-@@ -7697,7 +7705,7 @@
+@@ -7697,7 +7713,7 @@
          break;
      }
      case 6: {
@@ -2373,7 +2397,7 @@
          *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
          **stack = value;
          break;
-@@ -7739,7 +7747,7 @@
+@@ -7739,7 +7755,7 @@
  
  void BIFunc_SoldierSetScriptHighLevelState(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2382,7 +2406,7 @@
      EAIHighLevelState arg0 = (EAIHighLevelState)*(*stack - (count - 2));
      ((CScriptedBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeScripted))->SetAllowedHighLevelState(arg0);
  }
-@@ -7798,7 +7806,7 @@
+@@ -7798,7 +7814,7 @@
  
  void BIFunc_Soldier_AIDisableBehavior(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2391,7 +2415,7 @@
      EBehaviorType arg0 = (EBehaviorType)*(*stack - (count - 2));
      soldier->gameObject->GetSceneNode()->GetAIObject()->DisableBehavior(arg0);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7806,7 +7814,7 @@
+@@ -7806,7 +7822,7 @@
  
  void BIFunc_Soldier_AIEnableBehavior(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2400,7 +2424,7 @@
      EBehaviorType arg0 = (EBehaviorType)*(*stack - (count - 2));
      soldier->gameObject->GetSceneNode()->GetAIObject()->EnableBehavior(arg0);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7888,8 +7896,8 @@
+@@ -7888,8 +7904,8 @@
  }
  void BIFunc_TeleportToPlayerByNavPoint(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2411,7 +2435,7 @@
      CSoldierObject *soldier = target->gameObject->GetSceneNode()->AsSoldierObject();
      CVector3 position;
      marker->nativeObject->GetPosition(position);
-@@ -7904,7 +7912,7 @@
+@@ -7904,7 +7920,7 @@
  
  void BIFunc_EnterBuddyTeleportArea(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2420,7 +2444,7 @@
      int area = *(*stack - (count - 2));
      ISceneNode *node = (ISceneNode *)soldier->gameObject->GetSceneNode()->AsSoldierObject();
      if (node) {
-@@ -7917,7 +7925,7 @@
+@@ -7917,7 +7933,7 @@
  
  void BIFunc_ExitBuddyTeleportArea(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2429,7 +2453,7 @@
      int area = *(*stack - (count - 2));
      ISceneNode *node = (ISceneNode *)soldier->gameObject->GetSceneNode()->AsSoldierObject();
      if (node) {
-@@ -7930,7 +7938,7 @@
+@@ -7930,7 +7946,7 @@
  
  void BIFunc_IsBuddyInArea(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2438,7 +2462,7 @@
      int arg0 = (int)*(*stack - (count - 2));
      int result = ((CBuddyFollowBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeBuddyFollow))->IsBuddyInArea(arg0);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7939,7 +7947,7 @@
+@@ -7939,7 +7955,7 @@
  
  void BIFunc_StartScriptedBehavior(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2447,7 +2471,7 @@
      int result = 0;
      if (soldier && soldier->gameObject && soldier->gameObject->GetSceneNode() &&
          soldier->gameObject->GetSceneNode()->GetAIObject()) {
-@@ -7955,7 +7963,7 @@
+@@ -7955,7 +7971,7 @@
  
  void BIFunc_StopScriptedBehavior(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2456,7 +2480,7 @@
      if (soldier)
          ((CScriptedBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeScripted))->StopScript();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7963,9 +7971,9 @@
+@@ -7963,9 +7979,9 @@
  
  void BIFunc_SetScriptedBehaviorCapability(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2468,7 +2492,7 @@
      if (soldier)
          ((CScriptedBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeScripted))->SetCapability(capability, enable);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -7973,7 +7981,7 @@
+@@ -7973,7 +7989,7 @@
  
  void BIFunc_GetScriptedBehaviorType(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2477,7 +2501,7 @@
      int type = 0;
      if (soldier)
          type = ((CScriptedBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeScripted))->scriptedType;
-@@ -7983,7 +7991,7 @@
+@@ -7983,7 +7999,7 @@
  
  void BIFunc_SetScriptedBehaviorType(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2486,7 +2510,7 @@
      int type = *(*stack - (count - 2));
      if (soldier)
          ((CScriptedBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeScripted))->scriptedType = type;
-@@ -8031,7 +8039,7 @@
+@@ -8031,7 +8047,7 @@
  
  void BIFunc_MPGetPlayerBody(int **stack, void *) {
      CPlayerObject *player = g_pBSObject->gameObject->GetSceneNode()->AsPlayerObject();
@@ -2495,7 +2519,7 @@
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
      **stack = body;
  }
-@@ -8047,7 +8055,7 @@
+@@ -8047,7 +8063,7 @@
  
  void BIFunc_SetMMGLocation(int **stack, void *object) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2504,7 +2528,7 @@
      CPlayerObject *player = ((ISceneNode *)object)->AsPlayerObject();
      CVector3 position;
      location->nativeObject->GetPosition(position);
-@@ -8057,11 +8065,18 @@
+@@ -8057,11 +8073,18 @@
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
  
@@ -2525,7 +2549,7 @@
          result = soldier->gameObject->GetSceneNode()->GetAIObject()->GetPreviousBehaviorType();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
      **stack = result;
-@@ -8069,28 +8084,28 @@
+@@ -8069,28 +8092,28 @@
  
  void BIFunc_AIGetPreviousBehaviorScript(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2562,7 +2586,7 @@
          result = soldier->gameObject->GetSceneNode()->GetAIObject()->GetNextBehaviorType();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
      **stack = result;
-@@ -8098,17 +8113,17 @@
+@@ -8098,17 +8121,17 @@
  
  void BIFunc_AIGetNextBehaviorScript(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2584,7 +2608,7 @@
      int weapon = *(*stack - (count - 2));
      if (soldier)
          soldier->gameObject->GetSceneNode()->AsSoldierObject()->SetCurrentWeapon(weapon, 0, true);
-@@ -8118,7 +8133,7 @@
+@@ -8118,7 +8141,7 @@
  void BIFunc_Soldier_GetCurrentWeapon(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int type = -1;
@@ -2593,7 +2617,7 @@
      if (target) {
          CSoldierObject *soldier = target->gameObject->GetSceneNode()->AsSoldierObject();
          CWeapon *weapon = soldier->weapons[soldier->currentWeaponSlot];
-@@ -8141,7 +8156,7 @@
+@@ -8141,7 +8164,7 @@
  void BIFunc_Soldier_GetWeaponType(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int type = -1;
@@ -2602,7 +2626,7 @@
      int slot = *(*stack - (count - 2));
      CWeapon *weapon = target->gameObject->GetSceneNode()->AsSoldierObject()->weapons[slot];
      if (weapon)
-@@ -8152,15 +8167,15 @@
+@@ -8152,15 +8175,15 @@
  
  void BIFunc_Soldier_GetLocomotionInfo(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2621,7 +2645,7 @@
      int which = *(*stack - (count - 2));
      CSoldierObject *object = soldier->gameObject->GetSceneNode()->AsSoldierObject();
      CSoldierObject::Partition partition = CSoldierObject::PartitionNone;
-@@ -8177,7 +8192,7 @@
+@@ -8177,7 +8200,7 @@
  
  void BIFunc_Soldier_DisableSkeletalPartition(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2630,7 +2654,7 @@
      int which = *(*stack - (count - 2));
      CSoldierObject *object = soldier->gameObject->GetSceneNode()->AsSoldierObject();
      CSoldierObject::Partition partition = CSoldierObject::PartitionNone;
-@@ -8194,7 +8209,7 @@
+@@ -8194,7 +8217,7 @@
  
  void BIFunc_Soldier_CreateImpact(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2639,7 +2663,7 @@
      float radius = *(float *)(*stack - (count - 2));
      float damage = *(float *)(*stack - (count - 3));
      float x = *(float *)(*stack - (count - 4));
-@@ -8214,7 +8229,7 @@
+@@ -8214,7 +8237,7 @@
  
  void BIFunc_Soldier_CreateExplosion(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2648,7 +2672,7 @@
      float radius = *(float *)(*stack - (count - 2));
      float damage = *(float *)(*stack - (count - 3));
      float x = *(float *)(*stack - (count - 4));
-@@ -8240,7 +8255,7 @@
+@@ -8240,7 +8263,7 @@
  
  void BIFunc_AnimObject_SetAnimCallback(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2657,7 +2681,7 @@
      EAnimCallback callback = (EAnimCallback)*(*stack - (count - 2));
      ((CAnimObject *)other->gameObject->GetSceneNode()->AsAnimObject())->SetAnimCallback(callback);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
-@@ -8249,7 +8264,7 @@
+@@ -8249,7 +8272,7 @@
  void BIFunc_SignalBuddyLeadCheckpointReached(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      int checkpoint = *(*stack - (count - 1));
@@ -2666,7 +2690,7 @@
      if (buddy && buddy->gameObject) {
          ISceneNode *node = buddy->gameObject->GetSceneNode();
          if (node) {
-@@ -8275,7 +8290,7 @@
+@@ -8275,7 +8298,7 @@
      TriggerObject *checkpoint = CBuddyLeadBehavior::GetBuddyLeadCheckpointFromID(args[1]);
      if (checkpoint) {
          *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
@@ -2675,7 +2699,7 @@
      } else {
          *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
          **stack = 0;
-@@ -8284,7 +8299,7 @@
+@@ -8284,7 +8307,7 @@
  
  void BIFunc_GetDistanceToPlayer(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2684,7 +2708,7 @@
      float distance = ((CBuddyFollowBehavior *)buddy->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeBuddyFollow))->UpdateDistanceToPlayer();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
      volatile float result = distance;
-@@ -8324,7 +8339,7 @@
+@@ -8324,7 +8347,7 @@
  void BIFunc_GetAnimatedTextureCRC(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
      char buffer[1024];
@@ -2693,7 +2717,7 @@
      strlwr(buffer);
      CCRC *crc = CCRC::New32();
      crc->Add(buffer);
-@@ -8503,8 +8518,8 @@
+@@ -8503,8 +8526,8 @@
  
  void BIFunc_GrenadeResponseFinished(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2704,7 +2728,7 @@
      ((CGrenadeResponseBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeGrenadeResponse))->FinishedResponse(arg0);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -8516,7 +8531,7 @@
+@@ -8516,7 +8539,7 @@
  
  void BIFunc_SwordDrawn(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2713,7 +2737,7 @@
      int result = ((CSwordBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeSword))->IsSwordDrawn();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
      **stack = result;
-@@ -8524,7 +8539,7 @@
+@@ -8524,7 +8547,7 @@
  
  void BIFunc_HasPistol(int **stack, void *) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2722,7 +2746,7 @@
      CPistolBehavior *pistol = (CPistolBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypePistol);
      BSObject *script = pistol->GetScriptObject();
      int result = 0;
-@@ -8536,7 +8551,7 @@
+@@ -8536,7 +8559,7 @@
  
  void BIFunc_AIAddCorpseThreat(int **stack, void *object) {
      int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2731,7 +2755,7 @@
      ((ISceneNode *)object)->GetAIObject()->AsAISoldierObject()->threatEvaluation.AddCorpseThreat(corpse);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -8572,7 +8587,7 @@
+@@ -8572,7 +8595,7 @@
      if (found) {
          BSObject *script = target.GetScriptObject();
          *delay = MathFunRandomI64(1, 9) * object->nativeObject->GetInt("ReactionDelay");
@@ -2740,7 +2764,7 @@
          return 1;
      }
      return 0;
-@@ -8587,7 +8602,7 @@
+@@ -8587,7 +8610,7 @@
      bool result = true;
      switch (mode) {
      case 1: {
@@ -2749,7 +2773,7 @@
          if (other) {
              other->GetPosition(position);
              copy = position;
-@@ -8625,7 +8640,7 @@
+@@ -8625,7 +8648,7 @@
      if (ai->CheckFieldOfViewCorpse(target)) {
          BSObject *script = target.GetScriptObject();
          *delay = 0;
@@ -2758,7 +2782,7 @@
          return 1;
      }
      return 0;
-@@ -8641,8 +8656,8 @@
+@@ -8641,8 +8664,8 @@
  bool DoCheckObjectsInsideRange(BSObject *, int first, int second, int inner, int outer, int,
                                int *value, int *delay) {
      CVector3 a, b;
@@ -2769,7 +2793,7 @@
      if (!left || !right)
          return 0;
      if (left->gameObject && left->gameObject->GetSceneNode())
-@@ -8671,8 +8686,8 @@
+@@ -8671,8 +8694,8 @@
  bool DoCheckObjectsOutsideRange(BSObject *, int first, int second, int inner, int outer, int,
                                int *value, int *delay) {
      CVector3 a, b;
@@ -2780,7 +2804,7 @@
      if (!left || !right)
          return 0;
      if (left->gameObject && left->gameObject->GetSceneNode())
-@@ -8702,8 +8717,8 @@
+@@ -8702,8 +8725,8 @@
  
  bool DoCheckObjectsInsideAngularRange(BSObject *, int first, int second, int degrees, int useZ, int,
                                       int *, int *) {
@@ -2791,7 +2815,7 @@
      ISceneNode *a = left->gameObject->GetSceneNode();
      ISceneNode *b = right->gameObject->GetSceneNode();
      float angle = degrees;
-@@ -8733,8 +8748,8 @@
+@@ -8733,8 +8756,8 @@
  
  bool DoCheckObjectsOutsideAngularRange(BSObject *, int first, int second, int degrees, int useZ, int,
                                       int *, int *) {
@@ -2802,7 +2826,7 @@
      if (!left || !right || !left->gameObject.Get() || !right->gameObject.Get())
          return 0;
      ISceneNode *a = left->gameObject->GetSceneNode();
-@@ -9024,7 +9039,7 @@
+@@ -9024,7 +9047,7 @@
  
  void BIFunc_UpdateFragCount(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2811,7 +2835,7 @@
      EScriptBulletType bullet = (EScriptBulletType)*(*stack - (count - 2));
      if (g_bInMultiplayerMode) {
          if (!attackerObject)
-@@ -9274,7 +9289,7 @@
+@@ -9274,7 +9297,7 @@
  
  void BIFunc_RegisterMovie(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;

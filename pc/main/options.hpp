@@ -32,6 +32,7 @@ struct Options {
   bool verifyDisc = false;
   unsigned cheats = 0;  // for tests
   int warp = 0;         // for tests
+  int saveAfter = 0;    // for tests
   int crashTest = 0;             // for tests: crash at this frame
   bool crashTestAbort = false;  // by abort() rather than an access violation
   int exitAfter = 0;  // frames; 0 runs until the window closes
