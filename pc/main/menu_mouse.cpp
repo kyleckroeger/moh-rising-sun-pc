@@ -303,12 +303,18 @@ std::optional<float> sliderAt(std::optional<float> x, float y) {
   return std::nullopt;
 }
 
+// Whether a button is a keyboard's key: the one at a mission's end has other names for four of them.
+bool isKey(const std::string& button, std::string_view key) {
+  return button == key || (key == "SEND" && button == "done") || (key == "BACKSPACE" && button == "del") ||
+         (key == "__" && button == "space") || (key == "." && button == "dot");
+}
+
 // The package with a keyboard to type a name on, or null.
 const Package* keyboard() {
   for (const Package& package : g_packages) {
     int keys = 0;
     for (const Button& button : package.buttons) {
-      keys += button.name == "SEND" || button.name == "BACKSPACE" || button.name == "Q" ? 1 : 0;
+      keys += isKey(button.name, "SEND") || isKey(button.name, "BACKSPACE") || button.name == "Q" ? 1 : 0;
     }
     if (keys == 3) {
       return &package;
@@ -570,7 +576,7 @@ extern "C" const void* pcMenuPointed(void) {
     const std::string name = g_typed.front();
     g_typed.pop_front();
     for (const Button& button : package.buttons) {
-      if (button.name == name) {
+      if (isKey(button.name, name)) {
         g_typeAccept = true;
         g_typeWait = 0;
         return button.current ? nullptr : button.object;

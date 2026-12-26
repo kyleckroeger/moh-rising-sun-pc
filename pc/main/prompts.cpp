@@ -32,7 +32,7 @@ constexpr struct {
   int kind;
 } kPictures[] = {{"X_button", kA},        {"Tri_button", kB},         {"Cir_button", kX},
                  {"Squ_button", kY},      {"L1_button", kL},          {"R1_button", kR},
-                 {"Start_button", kStart}, {"DPad_blank", kPad},      {"DPad_up", kPadUp},
+                 {"Start_button", kStart}, {"DPad_blank", kPad},      {"DPad pulse", kPad},      {"DPad_up", kPadUp},
                  {"DPad_left", kPadLeft}, {"DPad_down", kPadDown},    {"DPad_right", kPadRight},
                  {"DPad_updown", kPadUpDown}, {"DPad_leftright", kPadLeftRight}, {"F1", kF1}};
 constexpr const char* kActions[] = {"accept", "back", "x", "y", "l", "r", "start"};  // [menu], by kind
