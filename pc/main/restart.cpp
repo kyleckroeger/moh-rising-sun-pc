@@ -92,6 +92,8 @@ void pcRestartGame(void) {
   PROCESS_INFORMATION process{};
   if (GetModuleFileNameA(nullptr, self, sizeof self) != 0 &&
       CreateProcessA(self, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process)) {
+    std::fprintf(stderr, "restarted as process %lu\n", process.dwProcessId);
+    std::fflush(nullptr);
     std::_Exit(0);
   }
   std::fprintf(stderr, "CreateProcess failed: error %lu\n", GetLastError());

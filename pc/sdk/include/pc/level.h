@@ -1,7 +1,7 @@
 #ifndef PC_LEVEL_H
 #define PC_LEVEL_H
 
-/* PC-only: --level, which starts a level without the shell (pc/main/start_level.cpp). */
+/* PC-only: --level and --win-after, for tests (pc/main/start_level.cpp). */
 
 #include <dolphin/types.h>
 
@@ -12,6 +12,9 @@ extern "C" {
 /* Whether --level asked for a level, and which: data/M/M_S on the disc is mission M, level S. False in a process
  * the game restarted itself (a level ended). */
 BOOL pcStartLevel(unsigned int* mission, unsigned int* level);
+
+/* Called after each update of a level that isn't the shell: whether --win-after says to win it now. */
+BOOL pcWinLevelNow(unsigned int mission, unsigned int level);
 
 #ifdef __cplusplus
 }

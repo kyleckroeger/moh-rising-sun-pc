@@ -202,7 +202,19 @@
              g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
              g_StaticScreen.intro = intro;
          } else {
-@@ -808,7 +740,7 @@
+@@ -756,6 +688,11 @@
+             Gameloop_Update(&g_StaticScreen);
+             GBALink::Update();
+             NightRunnerLoop();
++            if (!g_GameFlow.levelIsShell && !g_GameFlow.levelEnding && // PC: --win-after, as BIFunc_EndLevel does it
++                pcWinLevelNow(g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level)) {
++                g_GameSettings.profile->saveData.levelWon = 1;
++                g_GameFlow.levelEnding = 1;
++            }
+         }
+     } while (false);
+     g_GameFlow.unknown_0 = 0;
+@@ -808,7 +745,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

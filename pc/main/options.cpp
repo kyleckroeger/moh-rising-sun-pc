@@ -30,6 +30,7 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   --exit-after N     stop after N frames
   --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 1_11 on the first disc) without the
                      shell; mission 5 is the co-op campaign, which needs a second player and crashes without one
+  --win-after N      for tests: win each level after N updates, as its script would
   --press LIST       press controller buttons at given frames, for tests: FRAME:BUTTON,..., or hold
                      them from one frame through another: FROM-TO:BUTTON
                      (start a b x y z l r up down left right; forward back strafeleft straferight on the main
@@ -79,6 +80,8 @@ Options parseOptions(int argc, char** argv) {
       o.exitAfter = number();
     } else if (arg == "--level") {
       o.level = value();
+    } else if (arg == "--win-after") {
+      o.winAfter = number();
     } else if (arg == "--press") {
       o.presses = value();
     } else if (arg == "--restart-state") {  // internal: restart.cpp passes it

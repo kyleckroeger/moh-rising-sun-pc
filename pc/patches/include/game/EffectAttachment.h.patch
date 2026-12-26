@@ -1,0 +1,13 @@
+--- a/include/game/EffectAttachment.h
++++ b/include/game/EffectAttachment.h
+@@ -42,8 +42,8 @@
+     effect.attachMatrix = fallback;
+     if (parent.AsStaticObject() && parent.AsStaticObject()->model) {
+         // The parent is queried again after the search, even on a miss.
+-        int index = FindNode((Mesh **)parent.AsStaticObject()->model, id);
+-        effect.attachMatrix = NodeMatrix((Mesh **)parent.AsStaticObject()->model, index, fallback);
++        int index = FindNode((Mesh **)&parent.AsStaticObject()->model->mesh /* PC: the vtable comes first here */, id);
++        effect.attachMatrix = NodeMatrix((Mesh **)&parent.AsStaticObject()->model->mesh /* PC: the vtable comes first here */, index, fallback);
+     } else if (parent.AsAnimObject()) {
+         EALA::Character::Skeleton *skeleton = (EALA::Character::Skeleton *)&parent.AsAnimObject()->skeleton;
+         int index = skeleton->FindJoint(id);

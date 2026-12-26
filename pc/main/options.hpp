@@ -12,6 +12,7 @@ struct Options {
   std::string dumpAudio;     // write the sound here as a .wav
   std::string restartState;  // the block the last run left (restart.cpp)
   std::string level;         // start here (start_level.hpp)
+  int winAfter = 0;          // win each level after this many updates (start_level.hpp)
   std::string presses;       // scripted input (keyboard.hpp)
   int dumpEvery = 60;
   int exitAfter = 0;  // frames; 0 runs until the window closes

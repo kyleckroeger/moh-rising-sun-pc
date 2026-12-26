@@ -121,6 +121,8 @@ int main(int argc, char** argv) {
     return 2;
   }
 
+  pc::setWinAfter(g_options.winAfter);
+
   AuroraConfig config{};
   config.appName = "Medal of Honor Rising Sun";
   config.userPath = g_options.userPath.empty() ? nullptr : g_options.userPath.c_str();
