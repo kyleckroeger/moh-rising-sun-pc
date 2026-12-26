@@ -1,0 +1,11 @@
+--- a/src/frontend/FERefList.cpp
++++ b/src/frontend/FERefList.cpp
+@@ -11,7 +11,7 @@
+     } else {
+         head = (FEMinNode *)list;
+         tail = (FEMinNode *)list;
+-        isReference = (int)list;
++        isReference = 0; // PC: list is null
+     }
+ }
+ void FERefList::AddNode(FEMinNode *after, FEMinNode *node) {

@@ -1,0 +1,21 @@
+--- a/src/frontend/FEScript.cpp
++++ b/src/frontend/FEScript.cpp
+@@ -5,6 +5,7 @@
+ #include "FEHash.h"
+ #include <string.h>
+ #include "FEMinList.h"
++#include <new>
+ 
+ // The first word of each FETrackType in an object's data.
+ extern const int FETrackOffsets[11] = {0, 4, 7, 10, 14, 17, 19, 21, 25, 29, 33};
+@@ -67,7 +68,9 @@
+     return object;
+ }
+ void FEScript::operator delete(void *p) {
+-    ((FEScript *)p)->~FEScript();
++    // PC: the original destroys the object again here, and once more with its node, relying on the zeros the first time
++    // left. The compiler may drop stores to an object that is ending, so make it a new empty one, as in a new node.
++    ::new (p) FEScript;
+     FEMinList &pool = NodePool;
+     for (FEScriptPoolNode *node = (FEScriptPoolNode *)pool.head; node; node = (FEScriptPoolNode *)node->next) {
+         if (node->Contains(p)) {

@@ -1,0 +1,20 @@
+--- a/src/frontend/handlerLoadGame.cpp
++++ b/src/frontend/handlerLoadGame.cpp
+@@ -11,7 +11,7 @@
+ #include "Shell.h"
+ #include "SwapDiscs.h"
+ 
+-int LevelExistsOnCurrentDisc(int, int);
++bool LevelExistsOnCurrentDisc(int, int); // PC: it returns a bool, not an int
+ HandlerLoadGame::HandlerLoadGame() {}
+ HandlerLoadGame::~HandlerLoadGame() {}
+ int HandlerLoadGame::HandleEvent(unsigned int event, FEObject *object, unsigned int param) {
+@@ -24,7 +24,7 @@
+     return 0;
+ }
+ 
+-int LevelExistsOnCurrentDisc(int, int);
++bool LevelExistsOnCurrentDisc(int, int); // PC: it returns a bool, not an int
+ void HandlerLoadGame::OnAccept() {
+     unsigned int player = (g_bCoopMultiplayer || g_Shell.inCoop) ? g_Shell.coopPausePlayer : 0;
+     SSaveData *save = g_GameSettings.GetSaveData(GetSelection(), player);

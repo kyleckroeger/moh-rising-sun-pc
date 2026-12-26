@@ -1,0 +1,23 @@
+--- a/include/game/FEngMath.h
++++ b/include/game/FEngMath.h
+@@ -3,6 +3,7 @@
+ #ifndef GAME_FENG_MATH_H
+ #define GAME_FENG_MATH_H
+ #include "FEScript.h"
++#include <stddef.h>
+ #include <string.h>
+ 
+ class FEMatrix4 {
+@@ -52,7 +53,12 @@
+     int j;
+     for (int pass = 3; pass >= 0; --pass) {
+         Clear(frequency);
++#if GAME_LITTLE_ENDIAN
++        // PC: the least significant byte is the first, and a pointer comes before the bits.
++        unsigned char *key = (unsigned char *)in + (offsetof(FEObjectListEntry, depthBits) + (3 - pass));
++#else
+         unsigned char *key = (unsigned char *)in + (pass + 4);
++#endif
+         for (j = 0; j < bytes; j += sizeof(FEObjectListEntry))
+             ++frequency[key[j]];
+         offset[0] = 0;

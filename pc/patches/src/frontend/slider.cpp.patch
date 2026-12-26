@@ -1,0 +1,11 @@
+--- a/src/frontend/slider.cpp
++++ b/src/frontend/slider.cpp
+@@ -12,7 +12,7 @@
+     Copy(vectorA, *(CSliderVector *)&track->baseKey.value);
+     FEKeyNode *key = track->GetKeyAt(20);
+     Copy(vectorB, *(CSliderVector *)&key->value);
+-    *(FEObject **)unknown00 = object;
++    this->object = object; // PC: a pointer doesn't fit unknown00
+ }
+ 
+ // Inferred helpers: vector arithmetic returning by value.

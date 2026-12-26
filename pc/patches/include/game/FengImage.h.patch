@@ -1,0 +1,11 @@
+--- a/include/game/FengImage.h
++++ b/include/game/FengImage.h
+@@ -7,7 +7,7 @@
+ 
+ // The calls that zero coordinates clear CR1 in these units, as for
+ // a variadic callee. The STLport includes already declare memset.
+-typedef void *(*FengClearMemory)(void *, int, ...);
++typedef void *(*FengClearMemory)(void *, int, __SIZE_TYPE__); // PC: memset's own type; it isn't variadic
+ 
+ // Only the four floats following the common FEObjData prefix are used here.
+ struct ImageData : FEObjData {

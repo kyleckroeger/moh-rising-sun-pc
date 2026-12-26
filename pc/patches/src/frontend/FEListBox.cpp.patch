@@ -1,0 +1,10 @@
+--- a/src/frontend/FEListBox.cpp
++++ b/src/frontend/FEListBox.cpp
+@@ -278,6 +278,7 @@
+         rect.top = 0.0f;
+         rect.right = 1.0f;
+         rect.bottom = 1.0f;
++        cell.text = 0; // PC: rect.left cleared it
+         cell.unknown_1c = 0;
+     }
+ }

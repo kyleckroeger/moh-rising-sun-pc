@@ -1,0 +1,16 @@
+--- a/src/frontend/shellLoader.cpp
++++ b/src/frontend/shellLoader.cpp
+@@ -70,11 +70,11 @@
+ 
+ int ShellLoader::UnloadResources(FEPackage *, int, FEResourceRequest *) { return 1; }
+ 
+-int ShellLoader::LoadPackage(const char *name, unsigned char **data, bool &owned) {
++GameAddr ShellLoader::LoadPackage(const char *name, unsigned char **data, bool &owned) {
+     *data = (unsigned char *)TLT_LoadFileFromBigFile(bigFile, name, 0);
+     owned = false;
+     // GetPackageData passes the pointer bits back through its integer result.
+-    return (int)*data;
++    return (GameAddr)*data;
+ }
+ 
+ void ShellLoader::ReplaceFilenameExtension(char *name, char *extension) {

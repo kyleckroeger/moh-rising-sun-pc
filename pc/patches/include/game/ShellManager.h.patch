@@ -1,0 +1,93 @@
+--- a/include/game/ShellManager.h
++++ b/include/game/ShellManager.h
+@@ -6,6 +6,18 @@
+ #include "FEPackage.h"
+ #include "FEngine.h"
+ #include "FEngRender.h"
++// PC: always declared, so that every unit sees the same ShellLoader and ShellManager; the byte arrays that stood in for
++// the maps have only the original library's sizes.
++#include "profile.h"
++#include <map>
++#include <string>
++class CFont;
++class CSprite;
++class FEPackage;
++class PackageHandler;
++typedef _STL::map<_STL::string, CFont *> ShellFontMap;
++typedef _STL::map<_STL::string, CSprite *> ShellSpriteMap;
++typedef _STL::map<FEPackage *, PackageHandler *> ShellHandlerMap;
+ 
+ class FEMatrix4;
+ struct FEObjData;
+@@ -19,19 +31,15 @@
+     int Startup();
+     int Shutdown();
+     void Process();
+-    int LoadPackage(const char *, unsigned char **, bool &);
++    GameAddr LoadPackage(const char *, unsigned char **, bool &); // PC: the address of the data
+     int LoadResources(FEPackage *, int, FEResourceRequest *);
+     int UnloadResources(FEPackage *, int, FEResourceRequest *);
+     int LoadTexture(FEResourceRequest *, char *);
+     int LoadFont(FEResourceRequest *, char *);
+     void ReplaceFilenameExtension(char *, char *);
+     char *bigFile; // +0x00, from TLT_GetPauseBigFile.
+-#ifdef GAME_SHELL_LOADER_MAPS_H
+     ShellFontMap fonts;    // +0x04
+     ShellSpriteMap sprites; // +0x14
+-#else
+-    unsigned char caches[0x20];
+-#endif
+ };
+ enum EShellSoundType { EShellSoundType0 = 0 };
+ enum EMovieType { EMovieTypeUnknown0 = 0 };
+@@ -69,15 +77,15 @@
+ // they are taken to be pure.
+ class FEGameInterface {
+   public:
+-    virtual int GetPackageData(const char *, unsigned char **, bool &) = 0;
++    virtual GameAddr GetPackageData(const char *, unsigned char **, bool &) = 0;
+     virtual int LocalizePackage(FEPackage *) = 0;
+     virtual int LoadResources(FEPackage *, int, FEResourceRequest *) = 0;
+     virtual int UnloadResources(FEPackage *, int, FEResourceRequest *) = 0;
+     virtual void PackageWasLoaded(FEPackage *) = 0;
+     virtual int PackageWillUnload(FEPackage *) = 0;
+     virtual int UnloadUnreferencedLibrary(FEPackage *) { return 0; }
+-    virtual void NotificationMessage(unsigned int, FEObject *, unsigned int, unsigned int) = 0;
+-    virtual void NotifySoundMessage(unsigned int, FEObject *, unsigned int, unsigned int) = 0;
++    virtual void NotificationMessage(unsigned int, FEObject *, unsigned int, GameAddr) = 0;
++    virtual void NotifySoundMessage(unsigned int, FEObject *, unsigned int, GameAddr) = 0;
+     virtual void BeginPackageRendering(FEPackage *) = 0;
+     virtual void EndPackageRendering(FEPackage *) = 0;
+     virtual void GenerateRenderContext(unsigned short, FEObject *) = 0;
+@@ -110,7 +118,7 @@
+     int Startup(char *);
+     void Draw();
+     void DrawUnplugged();
+-    int GetPackageData(const char *, unsigned char **, bool &);
++    GameAddr GetPackageData(const char *, unsigned char **, bool &);
+     int LoadResources(FEPackage *, int, FEResourceRequest *);
+     int UnloadResources(FEPackage *, int, FEResourceRequest *);
+     void BeginPackageRendering(FEPackage *);
+@@ -162,8 +170,8 @@
+     void DoCoopPackageControlMaskUpdating();
+     void DoPackageControlMaskUpdating();
+     void PerformPostDrawUpdates();
+-    void NotificationMessage(unsigned int, FEObject *, unsigned int, unsigned int);
+-    void NotifySoundMessage(unsigned int, FEObject *, unsigned int, unsigned int);
++    void NotificationMessage(unsigned int, FEObject *, unsigned int, GameAddr);
++    void NotifySoundMessage(unsigned int, FEObject *, unsigned int, GameAddr);
+     void PackageWasLoaded(FEPackage *);
+     int PackageWillUnload(FEPackage *);
+     void ResetCoopJoinInfoFromPortNum(unsigned char);
+@@ -181,11 +189,7 @@
+     int unknown_1c; // +0x1c, set to one by Startup.
+     int profilesFound;                // +0x20, set by QuickMemcardScan::Execute.
+     int selectedLevel;                // +0x24; CGameSettings reads per-level stats at this - 1.
+-#ifdef GAME_SHELL_HANDLER_MAP_H
+     ShellHandlerMap handlers;         // +0x28
+-#else
+-    unsigned char handlers[0x10];     // +0x28; the map, for units without the container headers. See ShellHandlerMap.h.
+-#endif
+     class ShellFactory *factory;      // +0x38
+     ShellLoader *loader;              // +0x3c
+     FEngine *engine;                  // +0x40

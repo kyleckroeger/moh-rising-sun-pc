@@ -1,0 +1,20 @@
+--- a/src/frontend/FEPackage.cpp
++++ b/src/frontend/FEPackage.cpp
+@@ -293,7 +293,7 @@
+ }
+ 
+ // Inferred inline helpers.
+-static inline void SetResource(FECellResource &resource, int handle, int index, int data) {
++static inline void SetResource(FECellResource &resource, GameAddr handle, int index, GameAddr data) {
+     resource.handle = handle;
+     resource.data = data;
+     resource.index = index;
+@@ -323,7 +323,7 @@
+                 void *handle, *data;
+                 GetResource((*requests)[index], handle, data);
+                 SetResource(list->GetPCellData(list->currentColumn, list->currentRow)->resource,
+-                            (int)handle, index, (int)data);
++                            (GameAddr)handle, index, (GameAddr)data);
+             } else SetResource(list->GetPCellData(list->currentColumn, list->currentRow)->resource, 0, -1, 0);
+             list->IncrementCellByColumn();
+         }

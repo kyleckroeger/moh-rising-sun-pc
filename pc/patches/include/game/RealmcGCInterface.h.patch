@@ -1,0 +1,90 @@
+--- a/include/game/RealmcGCInterface.h
++++ b/include/game/RealmcGCInterface.h
+@@ -57,40 +57,40 @@
+     void AskSlot(int message, int slot, int options, int task) {
+         Prompt(message);
+         args[0] = 1;
+-        args[1] = (int)LcGetSlotString(slot);
++        args[1] = (GameAddr)LcGetSlotString(slot);
+         LC_SetOptions(options, task, "s");
+     }
+     void AskLabel(int message, int slot, int options, int task, const unsigned short *name) {
+         Prompt(message);
+         args[0] = 2;
+-        args[1] = (int)LcGetSlotString(slot);
+-        args[2] = (int)name;
++        args[1] = (GameAddr)LcGetSlotString(slot);
++        args[2] = (GameAddr)name;
+         LC_SetOptions(options, task, "ss");
+     }
+     void AskNamed(int message, int slot, int options, int task, const unsigned short *name,
+             const unsigned short *detail) {
+         Prompt(message);
+         args[0] = 3;
+-        args[1] = (int)name;
+-        args[2] = (int)detail;
+-        args[3] = (int)LcGetSlotString(slot);
++        args[1] = (GameAddr)name;
++        args[2] = (GameAddr)detail;
++        args[3] = (GameAddr)LcGetSlotString(slot);
+         LC_SetOptions(options, task, "sss");
+     }
+     void AskReplace(int message, int slot, int options, int task, const unsigned short *name,
+             const unsigned short *detail, const unsigned short *time) {
+         Prompt(message);
+         args[0] = 4;
+-        args[1] = (int)name;
+-        args[2] = (int)detail;
+-        args[3] = (int)time;
+-        args[4] = (int)LcGetSlotString(slot);
++        args[1] = (GameAddr)name;
++        args[2] = (GameAddr)detail;
++        args[3] = (GameAddr)time;
++        args[4] = (GameAddr)LcGetSlotString(slot);
+         LC_SetOptions(options, task, "ssss");
+     }
+     void AskSpace(int message, int slot, int options, const unsigned short *name, int files, int blocks, int task) {
+         Prompt(message);
+         args[0] = 4;
+-        args[1] = (int)LcGetSlotString(slot);
+-        args[2] = (int)name;
++        args[1] = (GameAddr)LcGetSlotString(slot);
++        args[2] = (GameAddr)name;
+         args[3] = files;
+         args[4] = blocks;
+         LC_SetOptions(options, task, "ssdd");
+@@ -99,11 +99,11 @@
+             const unsigned short *temporaryName, int temporaryFiles, int temporaryBlocks, int task) {
+         Prompt(message);
+         args[0] = 7;
+-        args[1] = (int)LcGetSlotString(slot);
+-        args[2] = (int)name;
++        args[1] = (GameAddr)LcGetSlotString(slot);
++        args[2] = (GameAddr)name;
+         args[3] = files;
+         args[4] = blocks;
+-        args[5] = (int)temporaryName;
++        args[5] = (GameAddr)temporaryName;
+         args[6] = temporaryFiles;
+         args[7] = temporaryBlocks;
+         LC_SetOptions(options, task, "ssddsdd");
+@@ -481,7 +481,7 @@
+     static int CheckCard(const CardID &);
+     static GCMessage *Find(const CardID &, const char *, bool);
+     static int ConvertUmsgToOption(UserMessage, int, TaskID);
+-    static void GCMCThread();
++    static void *GCMCThread(void *); // PC: a thread function's type
+     static void UpdateTaskTrcStartGame();
+     static void UpdateTaskTrcCardExists();
+     static void UpdateTaskTrcGetCardInfo();
+@@ -516,8 +516,8 @@
+     static int mStackSize;
+     static int mExitThread;
+     static GCMessage *mpNewTaskMsg;
+-    static unsigned char mMCardThread[792];
+-    static unsigned char mMutex[28];
++    static OSThread mMCardThread; // PC: these two were bytes, of the GameCube's sizes
++    static MUTEX mMutex;
+     static char mCardName[192];
+     static BlockCalculatorImp mBlockCalculator;
+     static MessageTimer mMsgTimer;

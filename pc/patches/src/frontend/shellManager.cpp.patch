@@ -1,0 +1,27 @@
+--- a/src/frontend/shellManager.cpp
++++ b/src/frontend/shellManager.cpp
+@@ -205,7 +205,7 @@
+     DrawUnplugged();
+ }
+ void ShellManager::DrawUnplugged() {}
+-int ShellManager::GetPackageData(const char *name, unsigned char **data, bool &owned) { return loader->LoadPackage(name, data, owned); }
++GameAddr ShellManager::GetPackageData(const char *name, unsigned char **data, bool &owned) { return loader->LoadPackage(name, data, owned); }
+ int ShellManager::LoadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->LoadResources(package, count, requests); }
+ int ShellManager::UnloadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->UnloadResources(package, count, requests); }
+ 
+@@ -229,13 +229,13 @@
+     }
+     return 1;
+ }
+-void ShellManager::NotificationMessage(unsigned int message, FEObject *object, unsigned int param, unsigned int package) {
++void ShellManager::NotificationMessage(unsigned int message, FEObject *object, unsigned int param, GameAddr package) {
+     ShellHandlerMap::iterator it = handlers.find((FEPackage *)package);
+     if (it != handlers.end()) {
+         (*it).second->HandleEvent(message, object, param);
+     }
+ }
+-void ShellManager::NotifySoundMessage(unsigned int message, FEObject *object, unsigned int param, unsigned int package) {
++void ShellManager::NotifySoundMessage(unsigned int message, FEObject *object, unsigned int param, GameAddr package) {
+     ShellHandlerMap::iterator it = handlers.find((FEPackage *)package);
+     if (it != handlers.end()) {
+         (*it).second->HandleSoundEvent(message, object);

@@ -1,0 +1,11 @@
+--- a/src/frontend/FEObject.cpp
++++ b/src/frontend/FEObject.cpp
+@@ -54,7 +54,7 @@
+     SetCurrentScript(FindScript(other.currentScript->hash));
+     copy = (FEScript *)Head(scriptList);
+     for (FEScript *node = (FEScript *)Head(other.scriptList); node; node = (FEScript *)node->next) {
+-        if (node->unknown_18) copy->unknown_18 = (unsigned int)FindScript(((FEScript *)node->unknown_18)->hash);
++        if (node->unknown_18) copy->unknown_18 = (GameAddr)FindScript(((FEScript *)node->unknown_18)->hash);
+         copy = (FEScript *)copy->next;
+     }
+ }

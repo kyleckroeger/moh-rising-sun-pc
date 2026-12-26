@@ -1,0 +1,11 @@
+--- a/src/frontend/FEButtonMap.cpp
++++ b/src/frontend/FEButtonMap.cpp
+@@ -29,7 +29,7 @@
+ void FEButtonMap::SetCount(unsigned int newCount) {
+     if (buttons) delete[] buttons;
+     buttons = 0;
+-    if (newCount) buttons = (FEObject **)DWI_alloc("source/FEngine/FEButtonMap.cpp:40", newCount * 4, 256);
++    if (newCount) buttons = (FEObject **)DWI_alloc("source/FEngine/FEButtonMap.cpp:40", newCount * sizeof(FEObject *), 256);
+     count = newCount;
+ }
+ 

@@ -1,0 +1,59 @@
+--- a/src/memorycard/locale.cpp
++++ b/src/memorycard/locale.cpp
+@@ -1,10 +1,7 @@
+ // AI-assisted reconstruction from GR8E69 locale.cpp of the memory-card library: looking up and filling in message texts; see docs/research/card-support.md.
+ #include "RealmcInterfaceImp.h"
+ #include <stdarg.h>
+-// Inferred: va_start written as a copy of the record __builtin_saveregs builds, so the copy is inline.
+-#define VA_START(ap) (*(ap) = *(__va_list_tag *)__builtin_saveregs())
+-extern "C" unsigned int strlen(const char *);
+-extern "C" int atoi(const char *);
++#include <stdlib.h> // PC: for atoi
+ extern "C" unsigned short *LOCALE_getstr(const void *, int);
+ namespace Realmc {
+ static unsigned short gTrcMsgBuffer[5][2048];
+@@ -18,17 +15,16 @@
+ unsigned short *Locale::GetString(int id, char *signature, ...) {
+     int count = signature ? strlen(signature) : 0;
+     va_list values;
+-    VA_START(values);
+-    int arguments[7];
++    va_start(values, signature);
++    GameAddr arguments[7]; // PC: some are pointers
+     const char *type = signature;
+     for (int i = 0; i < count; i++, type++) {
+         switch (*type) {
+-        // The original legacy va-ppc.h reads char directly despite default
+-        // argument promotion; retain that target ABI behavior.
+-        case 'c': arguments[i] = va_arg(values, char); break;
+-        case 'd': arguments[i] = va_arg(values, int); break;
+-        case 'p': arguments[i] = (int)va_arg(values, void *); break;
+-        case 's': arguments[i] = (int)va_arg(values, unsigned short *); break;
++        // PC: LC_SetOptions passes every argument as a GameAddr.
++        case 'c': arguments[i] = (char)va_arg(values, GameAddr); break;
++        case 'd': arguments[i] = (int)va_arg(values, GameAddr); break;
++        case 'p': arguments[i] = (GameAddr)va_arg(values, void *); break;
++        case 's': arguments[i] = (GameAddr)va_arg(values, unsigned short *); break;
+         }
+     }
+     va_end(values);
+@@ -39,8 +35,8 @@
+     unsigned short *out = gTrcMsgBuffer[slot];
+     bool substitution = false;
+     do {
+-        if (substitution) {
+-            int index = atoi((const char *)source + 1) - 1;
++        if (substitution) { // PC: the digit is the low byte of its 16 bits
++            int index = atoi((const char *)source + (GAME_LITTLE_ENDIAN ? 0 : 1)) - 1;
+             switch (signature[index]) {
+             case 's': {
+                 const unsigned short *text = (const unsigned short *)arguments[index];
+@@ -48,7 +44,7 @@
+                 break;
+             }
+             case 'd': {
+-                int number = arguments[index];
++                int number = (int)arguments[index];
+                 if (number < 0) {
+                     number = -number;
+                     *out++ = '-';

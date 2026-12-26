@@ -1,0 +1,19 @@
+--- a/include/game/FEPackageReader.h
++++ b/include/game/FEPackageReader.h
+@@ -7,10 +7,16 @@
+ 
+ class FEngine;
+ 
++#if GAME_LITTLE_ENDIAN
++// PC: the file's order is this machine's.
++static inline unsigned int FESwap(unsigned int v) { return v; }
++static inline unsigned short FESwapShort(unsigned short v) { return v; }
++#else
+ static inline unsigned int FESwap(unsigned int v) {
+     return (v >> 24) | (v << 24) | ((v << 8) & 0xff0000) | ((v >> 8) & 0xff00);
+ }
+ static inline unsigned short FESwapShort(unsigned short v) { return (v << 8) | (v >> 8); }
++#endif
+ struct FEChunk {
+     unsigned int id;   // +0x0
+     unsigned int size; // +0x4

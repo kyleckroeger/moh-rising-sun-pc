@@ -1,0 +1,11 @@
+--- a/src/frontend/handlerMPGameOptions.cpp
++++ b/src/frontend/handlerMPGameOptions.cpp
+@@ -196,7 +196,7 @@
+     return 0;
+ }
+ 
+-int LevelExistsOnCurrentDisc(int, int);
++bool LevelExistsOnCurrentDisc(int, int); // PC: it returns a bool, not an int
+ 
+ int HandlerMPGameOptions::HandleEvent(unsigned int event, FEObject *, unsigned int value) {
+     int direction = 0;

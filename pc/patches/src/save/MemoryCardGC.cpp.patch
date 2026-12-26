@@ -1,0 +1,50 @@
+--- a/src/save/MemoryCardGC.cpp
++++ b/src/save/MemoryCardGC.cpp
+@@ -7,22 +7,22 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <wchar.h> // PC: for wcsncpy and wcslen
+ #include "EACore.h"
+ #include "DebugMsg.h"
+ extern "C" {
+ const unsigned short *LOCALE_getstr(void *, int);
+ void OSResetSystem(int, unsigned int, int);
+-wchar_t *wcsncpy(wchar_t *, const wchar_t *, unsigned int);
+-unsigned int wcslen(const wchar_t *);
+ }
+ 
+ const char *COMPANY_CODE = "69";
+ // The card's icon and banner pictures come from the game's own data and are not in the repository, so they and the three
+ // variables that follow them in the original are only declared here. All three start as 0.
+ extern char g_sIconData[2048], g_sBannerData[6144];
+-extern CMemoryCardGC *g_pMCInstance;
+-extern char comment2[1] __asm__("comment2.3246"); // A static of CMemoryCardGC::Init.
+-extern int g_bVerbose;
++// PC: these three are defined here, as nothing else does.
++static CMemoryCardGC *g_pMCInstance = 0;
++static char comment2[1] = {0}; // A static of CMemoryCardGC::Init.
++static int g_bVerbose = 0;
+ static Realmc::IconInfo g_sIconDataInfo;
+ static Realmc::BannerInfo g_sBannerDataInfo;
+ const char *GAME_CODE;
+@@ -73,7 +73,7 @@
+     char format[32];
+     wcstombs(format, (const wchar_t *)LOCALE_getstr(GetMiscTextDatabase(), 12), 32);
+     sprintf(comment1, format, -103);
+-    MEM_clear(&fileInfo, 48);
++    MEM_clear(&fileInfo, sizeof(fileInfo)); // PC: was 48
+     fileInfo.size = GetScratchpadSize();
+     fileInfo.name = Realmc::FILENAME_ALL_FILES;
+     fileInfo.title = comment1; fileInfo.comment = comment2;
+@@ -272,9 +272,7 @@
+ 
+ void CMemoryCardGC::DisplayTRCMessage(const Realmc::Message *m) {
+     const unsigned short *choices[4];
+-    // The original clears CR1 before memset, as for other variadic calls in this build.
+-    typedef void *(*ClearChoices)(void *, int, ...);
+-    ((ClearChoices)memset)(choices, 0, sizeof(choices));
++    memset(choices, 0, sizeof(choices));
+     if (m->details.optionCount > 0) choices[0] = m->details.optionText[0];
+     if (m->details.optionCount > 1) choices[1] = m->details.optionText[1];
+     if (m->details.optionCount > 2) choices[2] = m->details.optionText[2];

@@ -1,0 +1,81 @@
+--- a/include/game/RealmcGCDriver.h
++++ b/include/game/RealmcGCDriver.h
+@@ -3,75 +3,10 @@
+ #ifndef GAME_REALMC_GC_DRIVER_H
+ #define GAME_REALMC_GC_DRIVER_H
+ #include "RealmcInterfaceImp.h"
+-// Declarations and result codes as in the Dolphin SDK's card.h, whose headers do not build under ProDG here.
+-extern "C" {
+-typedef void (*CARDCallback)(int chan, int result);
+-int CARDProbeEx(int chan, int *memSize, int *sectorSize);
+-int CARDMount(int chan, void *workArea, CARDCallback detachCallback);
+-int CARDUnmount(int chan);
+-int CARDCheck(int chan);
+-int CARDGetSectorSize(int chan, unsigned int *size);
+-int CARDOpen(int chan, const char *name, void *file);
+-int CARDFastOpen(int chan, int fileNo, void *file);
+-int CARDWrite(void *file, const void *buffer, int length, int offset);
+-int CARDRead(void *file, void *buffer, int length, int offset);
+-int CARDClose(void *file);
+-int CARDFreeBlocks(int chan, int *bytes, int *files);
+-int CARDCreate(int chan, const char *name, unsigned int size, void *file);
+-int CARDSetStatus(int chan, int fileNo, void *stat);
+-int CARDFastDelete(int chan, int fileNo);
+-int CARDDelete(int chan, const char *name);
+-int CARDRename(int chan, const char *oldName, const char *newName);
+-int CARDFormat(int chan);
+-int CARDGetStatus(int chan, int fileNo, void *stat);
+-int CARDSetAttributes(int chan, int fileNo, unsigned char attributes);
+-void CARDInit();
+-}
+-enum {
+-    CARD_RESULT_READY = 0,
+-    CARD_RESULT_BUSY = -1,
+-    CARD_RESULT_WRONGDEVICE = -2,
+-    CARD_RESULT_NOCARD = -3,
+-    CARD_RESULT_NOFILE = -4,
+-    CARD_RESULT_IOERROR = -5,
+-    CARD_RESULT_BROKEN = -6,
+-    CARD_RESULT_EXIST = -7,
+-    CARD_RESULT_NOENT = -8,
+-    CARD_RESULT_INSSPACE = -9,
+-    CARD_RESULT_NOPERM = -10,
+-    CARD_RESULT_LIMIT = -11,
+-    CARD_RESULT_NAMETOOLONG = -12,
+-    CARD_RESULT_ENCODING = -13,
+-    CARD_RESULT_CANCELED = -14,
+-    CARD_RESULT_FATAL_ERROR = -128
+-};
+-#define CARDSetBannerFormat(stat, f) ((stat)->bannerFormat = (unsigned char)(((stat)->bannerFormat & ~3) | (f)))
+-#define CARDSetIconAnim(stat, f) ((stat)->bannerFormat = (unsigned char)(((stat)->bannerFormat & ~4) | (f)))
+-#define CARDSetIconFormat(stat, n, f) \
+-    ((stat)->iconFormat = (unsigned short)(((stat)->iconFormat & ~(3 << (2 * (n)))) | ((f) << (2 * (n)))))
+-#define CARDSetIconSpeed(stat, n, f) \
+-    ((stat)->iconSpeed = (unsigned short)(((stat)->iconSpeed & ~(3 << (2 * (n)))) | ((f) << (2 * (n)))))
++#include <dolphin/card.h> // PC: in place of declarations and records written out here
+ namespace Realmc {
+-// Layouts as in the Dolphin SDK's card.h: the open file record and the directory status.
+-struct CARDFileInfo {
+-    int chan;
+-    int fileNo; // +0x04
+-    unsigned char unknown_08[20 - 8];
+-};
+-struct CARDStat {
+-    char fileName[32];
+-    unsigned int length; // +0x20
+-    unsigned int time;   // +0x24
+-    unsigned char gameName[4];
+-    unsigned char company[2];
+-    unsigned char bannerFormat; // +0x2e
+-    unsigned char unknown_2f;
+-    unsigned int iconAddr;      // +0x30
+-    unsigned short iconFormat;  // +0x34
+-    unsigned short iconSpeed;   // +0x36
+-    unsigned int commentAddr;   // +0x38
+-    unsigned char unknown_3c[0x6c - 0x3c];
+-};
++using ::CARDFileInfo;
++using ::CARDStat;
+ 
+ class CmnFileDescriptor : public OpenFileDescriptor {
+   public:

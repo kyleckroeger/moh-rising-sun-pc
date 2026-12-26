@@ -1,0 +1,12 @@
+--- a/include/game/FECodeListBox.h
++++ b/include/game/FECodeListBox.h
+@@ -55,7 +55,7 @@
+     float blinkRate;             // +0xa4
+     FEColor selectColor;         // +0xa8
+     SelectCallback selectCallback; // +0xb8
+-    unsigned int unknown_bc;    // +0xbc
+-    unsigned int unknown_c0;    // +0xc0
++    GameAddr unknown_bc;        // +0xbc; PC: a function's address and its argument
++    GameAddr unknown_c0;        // +0xc0
+ };
+ #endif

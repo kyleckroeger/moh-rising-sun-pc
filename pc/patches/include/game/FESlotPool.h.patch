@@ -1,0 +1,11 @@
+--- a/include/game/FESlotPool.h
++++ b/include/game/FESlotPool.h
+@@ -3,7 +3,7 @@
+ #ifndef GAME_FE_SLOT_POOL_H
+ #define GAME_FE_SLOT_POOL_H
+ #include "FEList.h"
+-extern "C" void *memset(void *, int, unsigned int);
++#include <string.h> // PC: for memset
+ 
+ #include "FESlotNode.h"
+ 

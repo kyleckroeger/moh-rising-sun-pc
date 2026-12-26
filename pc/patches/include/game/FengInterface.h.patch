@@ -1,0 +1,22 @@
+--- a/include/game/FengInterface.h
++++ b/include/game/FengInterface.h
+@@ -23,7 +23,7 @@
+     CFengInterface(FEngine *);
+     virtual ~CFengInterface() {}
+     void SetBigFilePtr(char *);
+-    int GetPackageData(const char *, unsigned char **, bool &);
++    GameAddr GetPackageData(const char *, unsigned char **, bool &);
+     int LocalizePackage(FEPackage *) { return 1; }
+     int LoadResources(FEPackage *, int, FEResourceRequest *);
+     int UnloadResources(FEPackage *, int, FEResourceRequest *);
+@@ -43,8 +43,8 @@
+     void RenderImage(FEImage *);
+     void Render(FESimpleImage *);
+     void RenderString(FEString *);
+-    void NotificationMessage(unsigned int, FEObject *, unsigned int, unsigned int);
+-    void NotifySoundMessage(unsigned int, FEObject *, unsigned int, unsigned int);
++    void NotificationMessage(unsigned int, FEObject *, unsigned int, GameAddr);
++    void NotifySoundMessage(unsigned int, FEObject *, unsigned int, GameAddr);
+     void RegisterUIObject(CUIObject *);
+     void DebugMessageQueued(unsigned int, FEObject *, FEPackage *, FEObject *, unsigned int);
+     void DebugMessageProcessed(unsigned int, FEObject *, FEObject *, FEPackage *, unsigned int);

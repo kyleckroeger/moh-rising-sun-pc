@@ -1,0 +1,144 @@
+--- a/src/frontend/FEngine.cpp
++++ b/src/frontend/FEngine.cpp
+@@ -66,7 +66,7 @@
+     debugMessages = 0;
+     unknown_10 = 1;
+     unknown_14 = 1;
+-    memset(unknown_98, 0, 76);
++    memset(pressedObjects, 0, sizeof(pressedObjects)); // PC: was 76
+     markerCount = 0;
+     memset(markers, 0, 4096);
+     lastButtonIndex = 0;
+@@ -207,7 +207,7 @@
+     } else {
+         unsigned char *allocation;
+         bool release;
+-        int data = game->GetPackageData(name, &allocation, release);
++        GameAddr data = game->GetPackageData(name, &allocation, release);
+         if (!data) return 0;
+         package = LoadPackage((const void *)data, false);
+         if (game->LocalizePackage(package) < 0) return 0;
+@@ -713,7 +713,7 @@
+     messageQueue.AddTail(node);
+ }
+ void FEngine::SendMessageToGame(unsigned int message, FEObject *object, FEPackage *package, unsigned int mask) {
+-    game->NotificationMessage(message, object, mask, (unsigned int)package);
++    game->NotificationMessage(message, object, mask, (GameAddr)package);
+ }
+ void FEngine::QueuePackageSwitch(const char *name, FEPackage *package) {
+     FEPackageCommand *command = new ("source/FEngine/FEngine.cpp:1767") FEPackageCommand;
+@@ -753,7 +753,7 @@
+     FEMessageNode *node;
+     for (node = (FEMessageNode *)messageQueue.RemHead(); node; node = (FEMessageNode *)messageQueue.RemHead()) {
+         if (debugMessages) game->DebugMessageProcessed(node->message, node->to, node->from, node->package, node->mask);
+-        switch ((unsigned int)node->to) {
++        switch ((GameAddr)node->to) { // PC: the negative values are sign-extended pointers
+         case 0: {
+             FEList *list = &packages;
+             for (FEPackage *package = (FEPackage *)list->head; package; package = (FEPackage *)package->next) {
+@@ -767,20 +767,20 @@
+             }
+             break;
+         }
+-        case (unsigned int)-1:
+-            game->NotificationMessage(node->message, node->from, node->mask, (unsigned int)node->package);
++        case (GameAddr)-1:
++            game->NotificationMessage(node->message, node->from, node->mask, (GameAddr)node->package);
+             break;
+-        case (unsigned int)-2: {
++        case (GameAddr)-2: {
+             FEList *list = &packages;
+             for (FEPackage *package = (FEPackage *)list->head; package; package = (FEPackage *)package->next) {
+                 ProcessGlobalMessage(package, node->message, node->mask);
+             }
+             break;
+         }
+-        case (unsigned int)-3:
++        case (GameAddr)-3:
+             ProcessGlobalMessage(node->package, node->message, node->mask);
+             break;
+-        case (unsigned int)-4: {
++        case (GameAddr)-4: {
+             FEList *list = &packages;
+             FEPackage *package = (FEPackage *)list->head;
+             while (package && package != node->package) package = (FEPackage *)package->next;
+@@ -795,10 +795,10 @@
+             }
+             break;
+         }
+-        case (unsigned int)-5:
+-            game->NotifySoundMessage(node->message, node->from, node->mask, (unsigned int)node->package);
++        case (GameAddr)-5:
++            game->NotifySoundMessage(node->message, node->from, node->mask, (GameAddr)node->package);
+             break;
+-        case (unsigned int)-6:
++        case (GameAddr)-6:
+             switch (node->message) {
+             case 0x5d4ce32d:
+                 resetRequested = 0;
+@@ -861,32 +861,35 @@
+     if (response) ProcessResponses(response, 0, package, mask);
+ }
+ 
++// PC: a parameter that isn't a string is a number in the pointer.
++static inline unsigned int NumericParam(const FEResponse &response) { return (unsigned int)(GameAddr)response.param; }
++
+ void FEngine::ProcessResponses(FEMessageResponse *list, FEObject *object, FEPackage *package, unsigned int mask) {
+     unsigned int count = list->count;
+     for (unsigned int i = 0; i < count; ++i) {
+         FEResponse &response = list->responses[i];
+         switch (response.id) {
+         case 0: {
+-            FEScript *script = object->FindScript((unsigned int)response.param);
++            FEScript *script = object->FindScript(NumericParam(response));
+             if (script) { object->SetCurrentScript(script); script->time = 0; }
+             break;
+         }
+         case 1:
+             if (response.value == -4 || response.value == -1)
+-                QueueMessage((unsigned int)response.param, object, package, (FEObject *)response.value, mask);
++                QueueMessage(NumericParam(response), object, package, (FEObject *)response.value, mask);
+             else {
+                 FEObject *target = package->FindObjectByGUID(response.value);
+-                QueueMessage((unsigned int)response.param, object, package, target, mask);
++                QueueMessage(NumericParam(response), object, package, target, mask);
+             }
+             break;
+-        case 2: QueueMessage((unsigned int)response.param, object, package, (FEObject *)-1, mask); break;
+-        case 3: QueueMessage((unsigned int)response.param, object, package, (FEObject *)-5, mask); break;
++        case 2: QueueMessage(NumericParam(response), object, package, (FEObject *)-1, mask); break;
++        case 3: QueueMessage(NumericParam(response), object, package, (FEObject *)-5, mask); break;
+         case 0x100: {
+-            FEObject *target = (unsigned int)response.param ? package->FindObjectByGUID((unsigned int)response.param) : 0;
+-            if (target || !(unsigned int)response.param) package->SetCurrentButton(this, target, target != 0);
++            FEObject *target = NumericParam(response) ? package->FindObjectByGUID(NumericParam(response)) : 0;
++            if (target || !NumericParam(response)) package->SetCurrentButton(this, target, target != 0);
+             break;
+         }
+-        case 0x101: resetRequested = (unsigned int)response.param == 1; break;
++        case 0x101: resetRequested = NumericParam(response) == 1; break;
+         case 0x102:
+             if (package->currentButton) RecordLastPackageButton(package->hash, package->currentButton->guid);
+             else RecordLastPackageButton(package->hash, 0);
+@@ -895,8 +898,8 @@
+             FEObject *target = 0;
+             unsigned int guid = RecallLastPackageButton(package->hash);
+             if (guid) target = package->FindObjectByGUID(guid);
+-            if (!target && (unsigned int)response.param) target = package->FindObjectByGUID((unsigned int)response.param);
+-            if (target || !(unsigned int)response.param) package->SetCurrentButton(this, target, target != 0);
++            if (!target && NumericParam(response)) target = package->FindObjectByGUID(NumericParam(response));
++            if (target || !NumericParam(response)) package->SetCurrentButton(this, target, target != 0);
+             break;
+         }
+         case 0x104: break;
+@@ -919,8 +922,8 @@
+             break;
+         }
+         case 0x2c2: ClearPackageMarkers(); break;
+-        case 0x300: if (object->currentScript->hash != (unsigned int)response.param) i = list->FindConditionBranchTarget(i); break;
+-        case 0x301: if (object->currentScript->hash == (unsigned int)response.param) i = list->FindConditionBranchTarget(i); break;
++        case 0x300: if (object->currentScript->hash != NumericParam(response)) i = list->FindConditionBranchTarget(i); break;
++        case 0x301: if (object->currentScript->hash == NumericParam(response)) i = list->FindConditionBranchTarget(i); break;
+         case 0x500: i = list->FindConditionBranchTarget(i); break;
+         case 0x501: break;
+         }

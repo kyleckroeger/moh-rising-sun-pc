@@ -1,0 +1,22 @@
+--- a/src/memorycard/gc_driver.cpp
++++ b/src/memorycard/gc_driver.cpp
+@@ -632,16 +632,16 @@
+     *fileNo = -1;
+     int i = 0;
+     do {
+-        char stat[108];
++        CARDStat stat; // PC: was 108 bytes
+         int result;
+         do {
+-            result = CARDGetStatus(0, i, stat);
++            result = CARDGetStatus(0, i, &stat);
+             THREAD_yield(1);
+         } while (result == CARD_RESULT_BUSY);
+         int status = ConvertCardResult(result);
+         switch (status) {
+         case 0:
+-            if (strcmp(stat, name) == 0) {
++            if (strcmp(stat.fileName, name) == 0) {
+                 *fileNo = i;
+                 return 0;
+             }

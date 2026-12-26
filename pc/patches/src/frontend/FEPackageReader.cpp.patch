@@ -1,0 +1,80 @@
+--- a/src/frontend/FEPackageReader.cpp
++++ b/src/frontend/FEPackageReader.cpp
+@@ -109,7 +109,7 @@
+         if (!library) {
+             unsigned char *allocation;
+             bool release;
+-            int data = game->GetPackageData(name->name, &allocation, release);
++            GameAddr data = game->GetPackageData(name->name, &allocation, release);
+             if (!data) return 0;
+             library = engine->LoadPackage((const void *)data, true);
+             if (release && allocation) delete[] allocation;
+@@ -156,7 +156,7 @@
+         void *nameData = names + 1;
+         for (unsigned int i = 0; i < count; i++) {
+             package->resourceRequests[i].id = FESwap(in[0]);
+-            package->resourceRequests[i].name = (char *)FESwap(in[1]);
++            package->resourceRequests[i].name = package->resourceNames + FESwap(in[1]); // PC: the file has its offset
+             package->resourceRequests[i].type = FESwap(in[2]);
+             package->resourceRequests[i].unknown_c = FESwap(in[3]);
+             package->resourceRequests[i].handle = (void *)FESwap(in[4]);
+@@ -165,9 +165,6 @@
+         }
+         void *nameCopy = package->resourceNames;
+         memcpy(nameCopy, nameData, FESwap(names->size));
+-        for (unsigned int j = 0; j < count; j++) {
+-            package->resourceRequests[j].name += (unsigned int)package->resourceNames;
+-        }
+     }
+     return 1;
+ }
+@@ -213,7 +210,7 @@
+             else if (object->type == 6) ((FECodeListBox *)object)->FillAllCells();
+             FEScript *script;
+             for (script = (FEScript *)object->scriptList.head; script; script = (FEScript *)script->next) {
+-                if (script->unknown_18) script->unknown_18 = (unsigned int)object->FindScript(script->unknown_18);
++                if (script->unknown_18) script->unknown_18 = (GameAddr)object->FindScript(script->unknown_18);
+             }
+             script = object->FindScript(0x1744b3);
+             object->SetCurrentScript(script);
+@@ -365,12 +362,14 @@
+         break;
+     case 0x7453: {
+         string->text = (const short *)(tag + 1);
++#if !GAME_LITTLE_ENDIAN // PC: already in this machine's order
+         short *c = string->text.text;
+         while (*c) {
+             short value = *c;
+             *c = ((value >> 8) & 0xff) | (value << 8);
+             c++;
+         }
++#endif
+         break;
+     }
+     case 0x6a53:
+@@ -649,7 +648,7 @@
+     FEMessageResponse *message = 0;
+     FEResponse *response = 0;
+     if (tag >= end) return 1;
+-    int offset = -12;
++    int offset = -(int)sizeof(FEResponse); // PC: was 12
+     do {
+         switch (FESwapShort(tag->id)) {
+         case 0x694d:
+@@ -665,14 +664,14 @@
+             } else {
+                 message->PurgeResponses();
+             }
+-            offset = -12;
++            offset = -(int)sizeof(FEResponse);
+             break;
+         }
+         case 0x434d:
+             message->SetCount(FETagLong(tag, 0));
+             break;
+         case 0x6952:
+-            offset += 12;
++            offset += sizeof(FEResponse);
+             response = (FEResponse *)((char *)message->responses + offset);
+             response->id = FETagLong(tag, 0);
+             break;

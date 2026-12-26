@@ -1,0 +1,11 @@
+--- a/src/frontend/handlerCoopGameOptions.cpp
++++ b/src/frontend/handlerCoopGameOptions.cpp
+@@ -25,7 +25,7 @@
+     return 0;
+ }
+ 
+-int LevelExistsOnCurrentDisc(int, int);
++bool LevelExistsOnCurrentDisc(int, int); // PC: it returns a bool, not an int
+ 
+ static inline int SplitMode() {
+     const SMPSetup *setup = MPSetup();

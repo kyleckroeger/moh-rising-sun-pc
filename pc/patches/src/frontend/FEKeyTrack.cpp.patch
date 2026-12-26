@@ -1,0 +1,21 @@
+--- a/src/frontend/FEKeyTrack.cpp
++++ b/src/frontend/FEKeyTrack.cpp
+@@ -4,6 +4,7 @@
+ #include "FEScript.h"
+ #include "FEColor.h"
+ #include "FEMinList.h"
++#include <new>
+ 
+ FEMinList FEKeyNode::NodePool;
+ 
+@@ -54,7 +55,9 @@
+     return object;
+ }
+ void FEKeyNode::operator delete(void *p) {
+-    ((FEKeyNode *)p)->~FEKeyNode();
++    // PC: the original destroys the object again here, and once more with its node, relying on the zeros the first time
++    // left. The compiler may drop stores to an object that is ending, so make it a new empty one, as in a new node.
++    ::new (p) FEKeyNode;
+     FEMinList &pool = NodePool;
+     for (FEKeyNodePoolNode *node = (FEKeyNodePoolNode *)pool.head; node; node = (FEKeyNodePoolNode *)node->next) {
+         if (node->Contains(p)) {

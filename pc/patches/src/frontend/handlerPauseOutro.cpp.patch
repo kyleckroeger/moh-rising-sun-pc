@@ -1,0 +1,20 @@
+--- a/src/frontend/handlerPauseOutro.cpp
++++ b/src/frontend/handlerPauseOutro.cpp
+@@ -239,7 +239,7 @@
+                 SetScript(package, bar, "Show");
+             }
+             int current = leader;
+-            for (Player *player = rows.begin(); player != rows.end(); ++player) {
++            for (Player *player = rows.data(); player != rows.data() + rows.size(); ++player) {
+                 if (current != player->side) {
+                     current = player->side;
+                     ++line;
+@@ -251,7 +251,7 @@
+         } else {
+             SortByTeamAndScore order = {-1};
+             _STL::sort(rows.begin(), rows.end(), order);
+-            for (Player *player = rows.begin(); player != rows.end(); ++player)
++            for (Player *player = rows.data(); player != rows.data() + rows.size(); ++player)
+                 drawPlayerData(line++, player);
+             sprintf(bar, "Bar %d", line);
+             SetScript(package, bar, "Last");

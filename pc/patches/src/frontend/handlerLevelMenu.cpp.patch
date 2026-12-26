@@ -1,0 +1,11 @@
+--- a/src/frontend/handlerLevelMenu.cpp
++++ b/src/frontend/handlerLevelMenu.cpp
+@@ -9,7 +9,7 @@
+ #include "SwapDiscs.h"
+ #include <string.h>
+ 
+-int LevelExistsOnCurrentDisc(int, int);
++bool LevelExistsOnCurrentDisc(int, int); // PC: it returns a bool, not an int
+ 
+ HandlerLevelMenu::HandlerLevelMenu() { selection = -1; }
+ 

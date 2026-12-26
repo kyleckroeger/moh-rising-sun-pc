@@ -1,0 +1,39 @@
+--- a/src/frontend/FengInterface.cpp
++++ b/src/frontend/FengInterface.cpp
+@@ -1,5 +1,6 @@
+ // FengInterface.cpp: CFengInterface, an FEng game interface drawing with EAGL.
+ // See docs/Frontend.md, docs/research/frontend-shell-state.md and docs/research/frontend-popup-list.md.
++#include <stdio.h> // PC: for printf and sprintf
+ #include "FEString.h"
+ #include "FESimpleImage.h"
+ #include "profile.h"
+@@ -95,11 +96,11 @@
+     }
+     return 1;
+ }
+-int CFengInterface::GetPackageData(const char *name, unsigned char **data, bool &owned) {
++GameAddr CFengInterface::GetPackageData(const char *name, unsigned char **data, bool &owned) {
+     char *file = (char *)TLT_LoadFileFromBigFile(bigFile, name, 0);
+     *data = (unsigned char *)file;
+     owned = false;
+-    return (int)file;
++    return (GameAddr)file;
+ }
+ static inline void SetVector(FEVector3 &v, float x, float y, float z) {
+     v.x = x;
+@@ -218,13 +219,13 @@
+     return mask;
+ }
+ 
+-void CFengInterface::NotificationMessage(unsigned int message, FEObject *object, unsigned int param, unsigned int package) {
++void CFengInterface::NotificationMessage(unsigned int message, FEObject *object, unsigned int param, GameAddr package) {
+     _STL::set<CUIObject *>::iterator it = uiObjects.begin();
+     _STL::set<CUIObject *>::const_iterator end = uiObjects.end();
+     for (; it != end; ++it)
+         (*it)->ProcessUIEvent(message, param, object, (FEPackage *)package);
+ }
+-void CFengInterface::NotifySoundMessage(unsigned int message, FEObject *object, unsigned int param, unsigned int package) {
++void CFengInterface::NotifySoundMessage(unsigned int message, FEObject *object, unsigned int param, GameAddr package) {
+     _STL::set<CUIObject *>::iterator it = uiObjects.begin();
+     _STL::set<CUIObject *>::const_iterator end = uiObjects.end();
+     for (; it != end; ++it)

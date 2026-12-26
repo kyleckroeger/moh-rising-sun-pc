@@ -1,0 +1,11 @@
+--- a/src/frontend/handlerVirtualKeyboard.cpp
++++ b/src/frontend/handlerVirtualKeyboard.cpp
+@@ -21,7 +21,7 @@
+     if (event == FEHashUpper("Clear String Field")) ClearStringField();
+     else if (event == sKeyPressed) {
+         // The concrete keyboard handlers share this observed +0x50 cursor field.
+-        int &cursor = *(int *)((char *)this + 0x50);
++        int &cursor = ((HandlerNameEntry *)this)->cursor; // PC: was *(int *)((char *)this + 0x50)
+         if (!cursor) { ClearStringField(); cursor = 1; }
+         if (object->hash == sBack) RemovePreviousLetter(text);
+         else AddLetterToString(text, object->name[0]);

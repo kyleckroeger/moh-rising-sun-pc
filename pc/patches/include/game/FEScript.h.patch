@@ -1,0 +1,11 @@
+--- a/include/game/FEScript.h
++++ b/include/game/FEScript.h
+@@ -87,7 +87,7 @@
+     unsigned int unknown_c;  // +0xc
+     int time;                 // +0x10; SetScript restarts it.
+     unsigned int unknown_14; // +0x14
+-    unsigned int unknown_18; // +0x18
++    GameAddr unknown_18;     // +0x18; PC: the next script's hash, then its address
+     int trackCount;          // +0x1c
+     FEKeyTrack *tracks;       // +0x20
+     FEEventList events; // +0x24

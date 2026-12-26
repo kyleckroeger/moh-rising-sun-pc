@@ -1,0 +1,21 @@
+--- a/src/frontend/FEMessageResponse.cpp
++++ b/src/frontend/FEMessageResponse.cpp
+@@ -4,6 +4,7 @@
+ #include "FEMessageResponse.h"
+ #include <string.h>
+ #include "FEMinList.h"
++#include <new>
+ 
+ FEMinList FEMessageResponse::NodePool;
+ 
+@@ -49,7 +50,9 @@
+     return object;
+ }
+ void FEMessageResponse::operator delete(void *p) {
+-    ((FEMessageResponse *)p)->~FEMessageResponse();
++    // PC: the original destroys the object again here, and once more with its node, relying on the zeros the first time
++    // left. The compiler may drop stores to an object that is ending, so make it a new empty one, as in a new node.
++    ::new (p) FEMessageResponse;
+     FEMinList &pool = NodePool;
+     for (FEMessageResponsePoolNode *node = (FEMessageResponsePoolNode *)pool.head; node; node = (FEMessageResponsePoolNode *)node->next) {
+         if (node->Contains(p)) {

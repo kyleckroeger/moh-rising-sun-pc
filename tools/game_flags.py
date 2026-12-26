@@ -11,6 +11,11 @@ Flags, and why each is needed:
   -fno-strict-aliasing     decomp code reinterprets memory through other types freely
   -fdeclspec               __declspec in decomp headers (DwiHashMap.h); not -fms-extensions,
                            which would quietly allow pointer-to-int truncating casts
+  -mno-ms-bitfields        GCC's bit-field packing, as the original's compiler has: mingw's default gives each
+                           change of type a new unit, which makes the saved player profile too big
+  -Werror=unknown-attributes
+                           clang ignores the original's __attribute__((address(...))): writes to a hardware
+                           register would compile and go nowhere
   -Wno-c++11-narrowing     constant tables that put values over 127 in char arrays
   -fwrapv, -fno-delete-null-pointer-checks, -fno-strict-return
                            the code was written for a 2001 compiler: it overflows signed ints,
@@ -59,6 +64,8 @@ COMMON = [
     "-fno-sized-deallocation",
     "-fno-aligned-allocation",
     "-fdeclspec",
+    "-mno-ms-bitfields",
+    "-Werror=unknown-attributes",
     "-Wno-c++11-narrowing",
     "-Wno-register",
     "-D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION",
