@@ -1,6 +1,14 @@
 --- a/src/frontend/FEngine.cpp
 +++ b/src/frontend/FEngine.cpp
-@@ -66,7 +66,7 @@
+@@ -2,6 +2,7 @@
+ // dispatches those, and renders. See docs/Frontend.md, docs/research/feng-packages.md and
+ // docs/research/feng-lifecycle.md.
+ #include "FEListBox.h"
++#include <pc/menu_mouse.h> // PC
+ #include "FEGroup.h"
+ #include "FECodeListBox.h"
+ #include "FEPackageReader.h"
+@@ -66,7 +67,7 @@
      debugMessages = 0;
      unknown_10 = 1;
      unknown_14 = 1;
@@ -9,7 +17,7 @@
      markerCount = 0;
      memset(markers, 0, 4096);
      lastButtonIndex = 0;
-@@ -207,7 +207,7 @@
+@@ -207,7 +208,7 @@
      } else {
          unsigned char *allocation;
          bool release;
@@ -18,7 +26,74 @@
          if (!data) return 0;
          package = LoadPackage((const void *)data, false);
          if (game->LocalizePackage(package) < 0) return 0;
-@@ -713,7 +713,7 @@
+@@ -254,8 +255,42 @@
+ 
+ // Inferred inline helper.
+ static inline FEMinNode *Head(const FEMinList &list) { return list.head; }
++// PC: where a picture outside any group, or in one at x, y, would be drawn: part of the button.
++static void PCMenuBox(FEngine *engine, FEObject *button, FEObject *image, float x, float y) {
++    FEObjData *data = (FEObjData *)image->data;
++    float width = data->scale.x * 0.5f, height = data->scale.y * 0.5f, x0, y0, x1, y1;
++    x += data->position.x;
++    y += data->position.y;
++    engine->game->MenuPoint(x - width, y - height, x0, y0);
++    engine->game->MenuPoint(x + width, y + height, x1, y1);
++    pcMenuButtonBox(button, x0, y0, x1, y1);
++}
++// PC: the pointer makes the button under it the current one, as the pad's directions do (pc/menu_mouse.h).
++static void PCMenuMouse(FEngine *engine, FEPackage *package) {
++    if (!(package->controlMask & 1) || !engine->resetRequested) return;
++    pcMenuButtonsBegin(package, package->name);
++    for (unsigned int i = 0; i < package->buttonMap.count; ++i) {
++        FEObject *button = package->buttonMap.buttons[i];
++        if (button->flags & 0x4000000) continue;
++        pcMenuButton(button, button->name, button == package->currentButton, button->FindResponse(0xc407210) != 0);
++        // Highlights (the name keyboard's keys, an option's two arrows) show only while theirs is the current button.
++        FEObject *current = package->currentButton;
++        FEObjData *data = (FEObjData *)button->data;
++        if (!current || button->type != current->type || data->visible || !((FEObjData *)current->data)->visible) continue;
++        if (button->type == 1) PCMenuBox(engine, button, button, 0.0f, 0.0f);
++        else if (button->type == 5)
++            for (FEObject *child = (FEObject *)((FEGroup *)button)->childList.head; child; child = (FEObject *)child->next)
++                if (child->type == 1) PCMenuBox(engine, button, child, data->position.x, data->position.y);
++    }
++    FEObject *next = (FEObject *)pcMenuPointed();
++    if (next) {
++        package->SetCurrentButton(engine, next, true);
++        engine->ProcessMessageQueue();
++    }
++}
+ void FEngine::Update(int elapsed) {
+     if (debugMessages) game->DebugMessageBeginUpdate();
++    pcMenuUpdate(this);  // PC
+     FEList &list = packages;
+     if (executing && resetRequested) {
+         consumedDirections = 0;
+@@ -270,6 +305,7 @@
+         StartCheckMovieDemoScreen();
+         for (FEPackage *package = (FEPackage *)list.head; package; package = (FEPackage *)package->next) {
+             CheckMovieDemoScreen(package->name);
++            PCMenuMouse(this, package);
+             ProcessPadsForPackage(package);
+             if (unknown_c) ProcessMouseForPackage(package);
+         }
+@@ -620,6 +656,7 @@
+ }
+ 
+ void FEngine::Render() {
++    pcMenuDrawBegin(this);  // PC
+     FEMatrix4 view, world;
+     world.Identify();
+     game->GetViewTransformation(&view);
+@@ -638,6 +675,7 @@
+         game->EndPackageRendering(package);
+     }
+     unknown_5264 = executing;
++    pcMenuDrawEnd();  // PC
+ }
+ 
+ void FEngine::RenderGroup(FEGroup *group, FEMatrix4 &parent, FEMatrix4 &viewMatrix, unsigned short parentContext) {
+@@ -713,7 +751,7 @@
      messageQueue.AddTail(node);
  }
  void FEngine::SendMessageToGame(unsigned int message, FEObject *object, FEPackage *package, unsigned int mask) {
@@ -27,7 +102,7 @@
  }
  void FEngine::QueuePackageSwitch(const char *name, FEPackage *package) {
      FEPackageCommand *command = new ("source/FEngine/FEngine.cpp:1767") FEPackageCommand;
-@@ -753,7 +753,7 @@
+@@ -753,7 +791,7 @@
      FEMessageNode *node;
      for (node = (FEMessageNode *)messageQueue.RemHead(); node; node = (FEMessageNode *)messageQueue.RemHead()) {
          if (debugMessages) game->DebugMessageProcessed(node->message, node->to, node->from, node->package, node->mask);
@@ -36,7 +111,7 @@
          case 0: {
              FEList *list = &packages;
              for (FEPackage *package = (FEPackage *)list->head; package; package = (FEPackage *)package->next) {
-@@ -767,20 +767,20 @@
+@@ -767,20 +805,20 @@
              }
              break;
          }
@@ -62,7 +137,7 @@
              FEList *list = &packages;
              FEPackage *package = (FEPackage *)list->head;
              while (package && package != node->package) package = (FEPackage *)package->next;
-@@ -795,10 +795,10 @@
+@@ -795,10 +833,10 @@
              }
              break;
          }
@@ -76,7 +151,7 @@
              switch (node->message) {
              case 0x5d4ce32d:
                  resetRequested = 0;
-@@ -861,32 +861,35 @@
+@@ -861,32 +899,35 @@
      if (response) ProcessResponses(response, 0, package, mask);
  }
  
@@ -120,7 +195,7 @@
          case 0x102:
              if (package->currentButton) RecordLastPackageButton(package->hash, package->currentButton->guid);
              else RecordLastPackageButton(package->hash, 0);
-@@ -895,8 +898,8 @@
+@@ -895,8 +936,8 @@
              FEObject *target = 0;
              unsigned int guid = RecallLastPackageButton(package->hash);
              if (guid) target = package->FindObjectByGUID(guid);
@@ -131,7 +206,7 @@
              break;
          }
          case 0x104: break;
-@@ -919,8 +922,8 @@
+@@ -919,8 +960,8 @@
              break;
          }
          case 0x2c2: ClearPackageMarkers(); break;

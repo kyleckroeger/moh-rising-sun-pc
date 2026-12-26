@@ -8,6 +8,7 @@
 #include "game_constructors.hpp"
 #include "game_memory.hpp"
 #include "keyboard.hpp"
+#include "menu_mouse.hpp"
 #include "mouse.hpp"
 #include "disc.hpp"
 #include "first_start.hpp"
@@ -367,6 +368,7 @@ int main(int argc, char** argv) {
   g_window = g_options.headless ? nullptr : info.window;
   pc::initWindow(g_window);
   pc::initMouse(g_window, model.number("mouse_sensitivity"), model.on("invert_mouse"), pc::scriptedInput());
+  pc::initMenuMouse(pc::scriptedInput() ? nullptr : g_window);
   pc::loadBindings(userPath);
   if (!g_options.headless && !pc::scriptedInput()) {
     pc::initBindings();

@@ -7,7 +7,15 @@
  #include "FEString.h"
  #include "FESimpleImage.h"
  #include "profile.h"
-@@ -95,11 +96,11 @@
+@@ -14,6 +15,7 @@
+ #include "FengImage.h"
+ #include "Color.h"
+ #include "SpriteDraw.h"
++#include <pc/menu_mouse.h> // PC
+ #include "Toilet.h"
+ 
+ extern unsigned int g_ScreenWidth, g_ScreenHeight;
+@@ -95,11 +97,11 @@
      }
      return 1;
  }
@@ -21,7 +29,28 @@
  }
  static inline void SetVector(FEVector3 &v, float x, float y, float z) {
      v.x = x;
-@@ -218,13 +219,13 @@
+@@ -142,12 +144,20 @@
+     GenerateXformMatrix(&contexts[index].transform, (FEObjData *)object->data, object->renderContext);
+     contexts[index].color = *(FEColor *)object->data;
+     contexts[index].color *= contexts[object->renderContext].color;
++    pcMenuGroup(index, object, object->renderContext);  // PC
+ }
+ int CFengInterface::GetContextTransform(unsigned short index, FEMatrix4 &matrix) {
+     EAGL::Transform *transform = &contexts[index].transform;
+     matrix = *(FEMatrix4 *)transform;
+     return 1;
+ }
++// PC: a place in the packages' coordinates, outside any group, on the screen.
++void CFengInterface::MenuPoint(float x, float y, float &outX, float &outY) {
++    COORD4 point = {x, y, 0.0f, 1.0f};
++    viewTransform.TransformPoint(point, point);
++    outX = point.x;
++    outY = point.y;
++}
+ void CFengInterface::GetViewTransformation(FEMatrix4 *matrix) { matrix->Identify(); }
+ void CFengInterface::RenderObject(FEObject *object) {
+     switch ((FEObjectKind)object->type) {
+@@ -218,13 +228,13 @@
      return mask;
  }
  
@@ -37,3 +66,23 @@
      _STL::set<CUIObject *>::iterator it = uiObjects.begin();
      _STL::set<CUIObject *>::const_iterator end = uiObjects.end();
      for (; it != end; ++it)
+@@ -347,6 +357,7 @@
+     corners[3].x = data->u0; corners[3].y = data->v1;
+     memcpy(uv, corners, sizeof(uv));
+     sprite->DrawQuad(points, colors, uv);
++    pcMenuDrawn(image, image->name, image->renderContext, points[0].x, points[0].y, points[2].x, points[2].y, (colors[0].packed & 0xff) / 255.0f, 0);  // PC
+ }
+ 
+ void CFengInterface::RenderString(FEString *label) {
+@@ -384,6 +395,11 @@
+     if (flags & 8) justify |= 4;
+     font->SetJustification(justify);
+     font->DrawText(point.x, point.y, buffer);
++    // PC
++    float pcX = point.x, pcY = point.y, pcWidth = 0.0f, pcHeight = 0.0f;
++    font->ComputeJustification(pcX, pcY, buffer);
++    font->GetRenderedSize(buffer, pcWidth, pcHeight);
++    pcMenuDrawn(label, label->name, label->renderContext, pcX, pcY, pcX + pcWidth, pcY + pcHeight, color->a / 255.0f, buffer);
+ }
+ 
+ void CFengInterface::DebugMessageQueued(unsigned int message, FEObject *from, FEPackage *, FEObject *to, unsigned int mask) {

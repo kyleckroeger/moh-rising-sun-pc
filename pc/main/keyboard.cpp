@@ -1,5 +1,7 @@
 #include "keyboard.hpp"
 
+#include "menu_mouse.hpp"
+
 #include "bindings.hpp"
 #include "mouse.hpp"
 #include "settings_overlay.hpp"
@@ -66,6 +68,38 @@ bool parseMouseMove(const std::string& what, int frame) {
   return true;
 }
 
+struct AfterMenu {
+  std::string menu, item;
+};
+std::vector<AfterMenu> g_afterMenu;
+
+// The presses that wait for a menu get their frames once it is there.
+void startAfterMenu(int frame) {
+  for (size_t i = 0; i < g_afterMenu.size();) {
+    if (!menuSeen(g_afterMenu[i].menu)) {
+      ++i;
+      continue;
+    }
+    const std::string item = g_afterMenu[i].item;
+    g_afterMenu.erase(g_afterMenu.begin() + static_cast<std::ptrdiff_t>(i));
+    char* rest = nullptr;
+    long at = std::strtol(item.c_str(), &rest, 10) + frame;
+    std::string placed = std::to_string(at);
+    if (*rest == '-') {
+      placed += "-" + std::to_string(std::strtol(rest + 1, &rest, 10) + frame);
+    }
+    if (!setScriptedPresses(placed + rest)) {
+      std::fprintf(stderr, "--press: %s: not understood\n", item.c_str());
+    }
+  }
+}
+
+struct Point {
+  int frame;
+  float x, y;
+};
+std::vector<Point> g_points;
+
 }  // namespace
 
 bool setScriptedPresses(const std::string& list) {
@@ -77,6 +111,15 @@ bool setScriptedPresses(const std::string& list) {
     }
     const std::string item = list.substr(at, end - at);
     at = end + 1;
+    if (item.rfind('@', 0) == 0) {  // @MENU+N:... : N frames after the menu first has the pad
+      const size_t plus = item.find('+');
+      if (plus == std::string::npos) {
+        return false;
+      }
+      g_scripted = true;
+      g_afterMenu.push_back({item.substr(1, plus - 1), item.substr(plus + 1)});
+      continue;
+    }
     char* rest = nullptr;
     const long frame = std::strtol(item.c_str(), &rest, 10);
     if (rest == item.c_str() || frame < 0) {
@@ -98,6 +141,14 @@ bool setScriptedPresses(const std::string& list) {
       if (!addOverlayScript(static_cast<int>(frame), what.substr(3))) {
         return false;
       }
+      continue;
+    }
+    if (what.rfind("point=", 0) == 0) {  // the menus' pointer, in the game's 640x448
+      float x = 0.0f, y = 0.0f;
+      if (std::sscanf(what.c_str() + 6, "%f/%f", &x, &y) != 2) {
+        return false;
+      }
+      g_points.push_back({static_cast<int>(frame), x, y});
       continue;
     }
     if (what.rfind("key=", 0) == 0) {
@@ -125,9 +176,15 @@ bool scriptedInput() { return g_scripted; }
 
 void updateKeyboardPad(int frame) {
   setBindingsFrame(frame);
+  startAfterMenu(frame);
   for (const MouseMove& move : g_mouseMoves) {
     if (move.frame > g_mouseDone && move.frame <= frame) {
       addScriptedMouseMotion(move.x, move.y);
+    }
+  }
+  for (const Point& point : g_points) {
+    if (point.frame > g_mouseDone && point.frame <= frame) {
+      pointMenuMouse(point.x, point.y);
     }
   }
   g_mouseDone = std::max(g_mouseDone, frame);

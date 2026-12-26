@@ -3,13 +3,10 @@
 
 /* PC-only: the mouse in the game's menus (pc/main/menu_mouse.cpp).
  *
- * The menus are UI Studio screens (UIStudio.c): controls whose scripts move a
- * highlight when the control pad is pressed and act on A. The port learns
- * where each control of the screen being used is drawn, and how bright, from
- * the studio's draw pass, and turns the mouse into the same control pad, A
- * and B presses the keyboard gives (pc/input.h): pointing at an item moves
- * the highlight to it, a click accepts. These calls only report what is
- * drawn: nothing in game memory changes. */
+ * The menus are FEng packages (FEngine.cpp): trees of groups, pictures and texts, some of them buttons, one of which
+ * has the pad. The engine could take a mouse, but the game never says where the pointer is or what it touches. The
+ * port learns where each object is from what it draws, and the pointer makes the button under it the current one with
+ * the engine's own SetCurrentButton. These calls only report what is drawn. The game thread only. */
 
 #include <dolphin/types.h>
 
@@ -17,64 +14,28 @@
 extern "C" {
 #endif
 
-/* UISDrawObjects: a studio (its UISInfo_t) starts drawing its screens. */
-void pcMenuDrawBegin(const void* studio);
+/* FEngine::Render, first and last. The memory card's messages have an engine of their own, over the menus' or the
+ * pause screen's: the one that updated last has the mouse. */
+void pcMenuDrawBegin(const void* engine);
+void pcMenuDrawEnd(void);
 
-/* _ParseObjects: an active control starts drawing (what it and the controls
- * below it draw follows, up to pcMenuControlEnd). `screen` is the screen's
- * index in the studio and `control` the control's in the screen. */
-#define PC_MENU_CURRENT 1u /* on the screen that gets the control pad (the top modal, else the current) */
-#define PC_MENU_ENABLED 2u /* the control takes events */
-#define PC_MENU_ACCEPTS 4u /* it has a handler of its own for A */
-#define PC_MENU_ANIMATED 8u /* a rate function (an animation) runs for it */
-void pcMenuControlBegin(const void* studio, u32 screen, u32 control, u32 flags);
-void pcMenuControlEnd(void);
+/* GenerateRenderContext: what is drawn with context `index` belongs to `group`, itself in context `parent` (0: none). */
+void pcMenuGroup(u32 index, const void* group, u32 parent);
 
-/* TibTextDraw and TibPolyDraw: a text or polygon drawn, its bounds in the
- * game's 640x448, its colour (red, green, blue, alpha) as it will be once its
- * controls' colour animations end, and its text or texture name. */
-#define PC_MENU_TEXT 0u
-#define PC_MENU_POLY 1u
-void pcMenuDrawn(u32 kind, f32 x0, f32 y0, f32 x1, f32 y1, const f32 color[4], const char* text);
-/* After pcMenuDrawn for a textured polygon: its sprite's shape file (SHPG) in
- * game memory, read only while it is drawn (a backdrop the desks' objects are
- * compared with). */
-void pcMenuDrawnFile(const void* file);
+/* A picture or text drawn in context `context`: its box in the game's 640x448 and its opacity, 0 to 1. `text` is null
+ * for a picture. */
+void pcMenuDrawn(const void* object, const char* name, u32 context, f32 x0, f32 y0, f32 x1, f32 y1, f32 alpha, const char* text);
 
-/* _ParseObjects, after pcMenuControlBegin: the controls below the one just
- * begun that take A are measured, drawn or not (the main menu's desk draws
- * only the object in use), if pcMenuMeasureWanted: each polygon they would
- * draw, its bounds and texture name, and `control`, the index of the control
- * below the begun one that it belongs to; `corners`, x and y where the
- * texture's corners (0,0), (1,0), (1,1) and (0,1) land, and `file`, its
- * sprite's shape file (SHPG) in game memory, or null. */
-BOOL pcMenuMeasureWanted(void);
-void pcMenuMeasured(f32 x0, f32 y0, f32 x1, f32 y1, u32 control, const char* name, const f32 corners[8],
-                    const void* file);
-
-/* ResLoadScreen: a screen file `name` was loaded at `data` (the screen's data, UISScreen_t::data). */
-void pcMenuScreenFile(const char* name, const void* data);
-
-/* IStudio's event pass, first: the studio (its UISInfo_t) and the data of its screen that gets the pad (the top
- * modal screen, else the current), or null. pcMenuStudioControl gives that screen's control `index`'s variables
- * (UISControlInfo_t, its script's variables after it, big-endian), or null: the game thread only. */
-void pcMenuStudioTop(const void* studio, const void* data);
-const void* pcMenuStudioControl(const void* studio, unsigned int index);
-
-/* Then, before the pad's events: an item pointed at to make the selected one in this update, if `studio` is the
- * one to do it. Step `step` (0, 1, ...) while TRUE: send pad event `event` (2 to 5) until the big-endian word at `offset` in control `control`'s variables
- * is `value` (at most `most` presses; it stops early if a press changes nothing or the word comes back to where it
- * was). The steps stop at the first that doesn't get there. The sounds of every press are held back
- * (pcMenuHoldSounds, pcMenuSoundHeld); if all got there, or the last step's word moved, the last press's play
- * (pcMenuHeldSound). Then pcMenuJumped: `moved` if the last step's word isn't where it started (a list that takes
- * one press an update, as the memory card's files do while they read the file, gets there over several). */
-BOOL pcMenuJumpWanted(const void* studio, unsigned int step, unsigned int* event, unsigned int* control, unsigned int* offset, int* value,
-                      unsigned int* most);
-void pcMenuHoldSounds(BOOL on);
-/* GameMessage's sound message (530) from screen `group`/`id`: TRUE if held back. */
-BOOL pcMenuSoundHeld(unsigned short group, unsigned short id, int sound);
-BOOL pcMenuHeldSound(unsigned int index, unsigned short* group, unsigned short* id, int* sound);
-void pcMenuJumped(unsigned int presses, BOOL reached, BOOL moved);
+/* FEngine::Update: a new update, then for each package that has the pad: its buttons that can be chosen, then what the
+ * pointer asks. `accepts` is whether the button answers A. pcMenuButtonBox
+ * is for the pictures of a button drawn only while it is the current one (the name keyboard's keys, the arrows either
+ * side of an option's value): the box of each.
+ * pcMenuPointed gives the button the pointer has just come onto, or null. */
+void pcMenuUpdate(const void* engine);
+void pcMenuButtonsBegin(const void* package, const char* name);
+void pcMenuButton(const void* object, const char* name, BOOL current, BOOL accepts);
+void pcMenuButtonBox(const void* object, f32 x0, f32 y0, f32 x1, f32 y1);
+const void* pcMenuPointed(void);
 
 #ifdef __cplusplus
 }

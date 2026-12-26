@@ -11,6 +11,8 @@
 
 #include "bindings.hpp"
 
+#include "menu_mouse.hpp"
+
 #include "focus_pause.hpp"
 #include "settings.hpp"
 
@@ -428,6 +430,70 @@ bool held(int action, const bool now[kInputs]) {
   return false;
 }
 
+// On the screen for typing a name, the keyboard types: its keys aren't the menus' then. Enter is done, unless the arrows
+// moved the highlight last: then it presses the highlighted key, as A does.
+void typeName(bool now[kInputs]) {
+  static bool last[SDL_SCANCODE_COUNT]{};
+  static bool arrows = false, shown = false;
+  const bool show = menuKeyboard();
+  const bool shift = now[SDL_SCANCODE_LSHIFT] || now[SDL_SCANCODE_RSHIFT];
+  for (int i = 0; i < SDL_SCANCODE_COUNT; ++i) {
+    const bool pressed = now[i] && !last[i] && shown && !g_suppressed[i];
+    last[i] = now[i];
+    if (!show || !now[i]) {
+      continue;
+    }
+    const auto scancode = static_cast<SDL_Scancode>(i);
+    const SDL_Keycode key = SDL_GetKeyFromScancode(scancode, shift ? SDL_KMOD_SHIFT : SDL_KMOD_NONE, false);
+    std::string name;
+    if (key >= 'a' && key <= 'z') {
+      name = static_cast<char>(key - 'a' + 'A');
+    } else if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == '.' || key == '@') {
+      name = static_cast<char>(key);
+    } else if (key == SDLK_SPACE) {
+      name = "__";
+    } else if (key == SDLK_BACKSPACE) {
+      name = "BACKSPACE";
+    } else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && !arrows) {
+      name = "SEND";
+    } else {
+      arrows |= key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT;
+      continue;
+    }
+    now[i] = false;
+    if (pressed) {
+      arrows = false;
+      typeMenuKey(name);
+    }
+  }
+  if (!show) {
+    arrows = false;
+  }
+  shown = show;
+}
+
+// A mouse button or the wheel held, that the player hasn't bound in the menus.
+bool freeMouse(int input, const bool now[kInputs]) {
+  if (!now[input] || g_suppressed[input]) {
+    return false;
+  }
+  for (int i = 0; i < kActionCount; ++i) {
+    if (!kActions[i].play && std::find(g_bound[i].begin(), g_bound[i].end(), input) != g_bound[i].end()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The mouse in the menus: a click presses what it is on (menuMouseKey: `clicked`), the right button and the fourth go
+// back, the wheel goes up and down.
+bool menuMouse(const Action& action, int clicked, const bool now[kInputs]) {
+  const std::string_view name = action.name;
+  return (clicked != 0 && clicked == action.target) ||
+         (name == "back" && (freeMouse(kMouse + 1, now) || freeMouse(kMouse + 3, now))) ||
+         (name == "up" && freeMouse(kWheelUp, now)) || (name == "down" && freeMouse(kWheelDown, now));
+}
+
 }  // namespace
 
 void loadBindings(const std::string& userDir) {
@@ -771,6 +837,10 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
         pauseKeys[input] = true;
       }
     }
+    if (context != PC_INPUT_PLAY) {
+      typeName(now);
+    }
+    const int clicked = context != PC_INPUT_PLAY ? menuMouseKey(freeMouse(kMouse, now)) : 0;
     for (int i = 0; i < kActionCount; ++i) {
       const Action& action = kActions[i];
       bool active = false;
@@ -782,6 +852,7 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
         for (int input : g_bound[i]) {
           active |= now[input] && !g_suppressed[input] && !pauseKeys[input];
         }
+        active |= menuMouse(action, clicked, now);
       }
       if (!active) {
         continue;

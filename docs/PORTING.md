@@ -152,3 +152,16 @@ Modern or Classic, which set several.
 - Opening the settings or switching away owes the game a pause (`focus_pause.cpp`): the pause key is pressed for the
   player while he is in play, so the game's own pause screen opens.
 - To check it without a window: `--ui-dump DIR` with `--press FRAME:ui=ACTION`. `--window-test N` tries full screen.
+
+## The mouse in the menus
+
+The menus are FEng packages (`FEngine.cpp`), whose buttons and current button the engine knows; the port only adds
+where they are (`pc/menu_mouse.h`, `menu_mouse.cpp`). `ShellManager` and `CFengInterface` report each picture and text
+they draw, with its group, and a button's place is the box round what it drew. The pointer coming onto a button calls the
+engine's own `SetCurrentButton`; a click is one of the menus' own presses.
+
+- A button drawn only while it is the current one (the name keyboard's keys, an option's arrows) reports where it would be.
+- The mission map's "Proxy Button NN" is numbered by level, its markers by place in the story.
+- On the name and password keyboards the real keyboard types. The memory card's messages have an engine of their own.
+- To check: `PC_MENU_MOUSE_LOG=1` (or `2`) lists buttons and choices. `--press` takes `FRAME:point=X/Y`, and
+  `@MENU+N:...` for N frames after a menu appears (the memory card takes real time, so frame numbers drift).

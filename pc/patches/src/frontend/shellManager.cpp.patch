@@ -1,14 +1,15 @@
 --- a/src/frontend/shellManager.cpp
 +++ b/src/frontend/shellManager.cpp
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  // shellManager.cpp: ShellManager, which owns the front end's engine, loader, factory and package handlers.
  // AI-assisted GR8E69 reconstruction. See docs/Frontend.md, docs/research/frontend-shell-state.md,
  // docs/research/frontend-popup-list.md, docs/research/frontend-mp-options.md and docs/research/frontend-screens.md.
 +#include <pc/widescreen.h>  // PC
++#include <pc/menu_mouse.h> // PC
  #include "profile.h"
  #include <map>
  #include "GameObjects.h"
-@@ -205,7 +206,7 @@
+@@ -205,7 +207,7 @@
      DrawUnplugged();
  }
  void ShellManager::DrawUnplugged() {}
@@ -17,7 +18,7 @@
  int ShellManager::LoadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->LoadResources(package, count, requests); }
  int ShellManager::UnloadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->UnloadResources(package, count, requests); }
  
-@@ -229,13 +230,13 @@
+@@ -229,13 +231,13 @@
      }
      return 1;
  }
@@ -33,7 +34,15 @@
      ShellHandlerMap::iterator it = handlers.find((FEPackage *)package);
      if (it != handlers.end()) {
          (*it).second->HandleSoundEvent(message, object);
-@@ -420,7 +421,14 @@
+@@ -319,6 +321,7 @@
+     GenerateXformMatrix(&contexts[index].transform, (FEObjData *)object->data, object->renderContext);
+     contexts[index].color = *(FEColor *)object->data;
+     contexts[index].color *= contexts[object->renderContext].color;
++    pcMenuGroup(index, object, object->renderContext);  // PC
+ }
+ 
+ int ShellManager::GetContextTransform(unsigned short index, FEMatrix4 &matrix) {
+@@ -420,7 +423,15 @@
      ((FengClearMemory)memset)(&corners[3], 0, sizeof(COORD2));
      corners[3].x = data->u0; corners[3].y = data->v1;
      memcpy(uv, corners, sizeof(uv));
@@ -44,7 +53,42 @@
 +                   points[2].y >= CScreen::m_sHeight - 1.0f;
 +    s32 pcAnchor = pcWideAnchor(pcShade ? PC_WIDE_STRETCH : PC_WIDE_CENTER);
      sprite->DrawQuad(points, colors, uv);
++    pcMenuDrawn(image, image->name, image->renderContext, points[0].x, points[0].y, points[2].x, points[2].y, (colors[0].packed & 0xff) / 255.0f, 0);  // PC
 +    pcWideAnchor(pcAnchor);  // PC
  }
  
  // Inferred inline helpers.
+@@ -464,6 +475,11 @@
+     if (flags & 8) justify |= 4;
+     font->SetJustification(justify);
+     font->DrawText(point.x, point.y, buffer);
++    // PC
++    float pcX = point.x, pcY = point.y, pcWidth = 0.0f, pcHeight = 0.0f;
++    font->ComputeJustification(pcX, pcY, buffer);
++    font->GetRenderedSize(buffer, pcWidth, pcHeight);
++    pcMenuDrawn(label, label->name, label->renderContext, pcX, pcY, pcX + pcWidth, pcY + pcHeight, ClampChannel(color.a) / 255.0f, buffer);
+ }
+ 
+ void ShellManager::RenderSimpleImage(FESimpleImage *image) {
+@@ -498,6 +514,7 @@
+     }
+ 
+     renderer.DrawQuadNoTex(points, colors);
++    pcMenuDrawn(image, image->name, image->renderContext, points[0].x, points[0].y, points[2].x, points[2].y, (colors[0].packed & 0xff) / 255.0f, 0);  // PC
+ }
+ 
+ void ShellManager::GetViewTransformation(FEMatrix4 *matrix) { matrix->Identify(); }
+@@ -536,6 +553,13 @@
+     return 0xffff;
+ }
+ void ShellManager::GetMouseInfo(FEMouseInfo &) {}
++// PC: a place in the packages' coordinates, outside any group, on the screen.
++void ShellManager::MenuPoint(float x, float y, float &outX, float &outY) {
++    COORD4 point = {x, y, 0.0f, 1.0f};
++    viewTransform.TransformPoint(point, point);
++    outX = point.x;
++    outY = point.y;
++}
+ void ShellManager::SetMovieName(int, char *) {}
+ 
+ 

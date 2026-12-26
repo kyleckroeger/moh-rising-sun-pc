@@ -9,7 +9,7 @@
      int LocalizePackage(FEPackage *) { return 1; }
      int LoadResources(FEPackage *, int, FEResourceRequest *);
      int UnloadResources(FEPackage *, int, FEResourceRequest *);
-@@ -43,8 +43,8 @@
+@@ -43,12 +43,13 @@
      void RenderImage(FEImage *);
      void Render(FESimpleImage *);
      void RenderString(FEString *);
@@ -20,3 +20,8 @@
      void RegisterUIObject(CUIObject *);
      void DebugMessageQueued(unsigned int, FEObject *, FEPackage *, FEObject *, unsigned int);
      void DebugMessageProcessed(unsigned int, FEObject *, FEObject *, FEPackage *, unsigned int);
+     void GetMouseInfo(FEMouseInfo &) {}
++    void MenuPoint(float, float, float &, float &);  // PC
+     unsigned char unknown_4[0x20 - 4];
+     EAGL::Transform viewTransform;    // +0x20
+     SFengRenderContext contexts[64]; // +0x60
