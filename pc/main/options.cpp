@@ -1,10 +1,17 @@
 #include "options.hpp"
 
+#include "console.hpp"
+#include "git_version.h"
+#include "version.h"
+
 #include <sstream>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
+
+#include <windows.h>
 
 /* Leaves without running the game's static destructors, which expect a game that started. */
 [[noreturn]] static void quit(int status) {
@@ -16,10 +23,11 @@ namespace pc {
 namespace {
 
 constexpr char kUsage[] =
-    R"(usage: moh_rising_sun [options] DISC_IMAGE
+    R"(usage: moh_rising_sun [options] [DISC_IMAGE]
 
 DISC_IMAGE is your own copy of Medal of Honor: Rising Sun (USA, disc 1, GR8E69): .iso, .rvz and the
 other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can name it too.
+Without either, the game asks once and remembers the image in settings.ini.
 
   --disc2 FILE       your image of disc 2. Without it, or MOH_RISING_SUN_DISC2, the game looks beside disc 1 for a
                      file of the same name with "Disc 2" in place of "Disc 1"
@@ -59,6 +67,9 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
                      button as bindings.ini names it; mousex=N, mousey=N to move the mouse N counts)
   --lockstep         for tests: game time moves only when the game waits, so the same presses give the same
                      game every time, as fast as the PC can go
+  --verify-disc      check the disc image's game files against a known good dump, and quit
+  --crash-test N[,abort]  for tests: crash at frame N (an access violation, or abort()), to check the crash report
+  --version          print the version
   --verbose          log everything Aurora reports
 )";
 
@@ -66,6 +77,13 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   std::fprintf(stderr, format, what);
   std::fputs("\n\n", stderr);
   std::fputs(kUsage, stderr);
+  if (!hasOutput()) {  // started from a shortcut, say: nowhere to print, so say it in a message
+    char message[1024];
+    std::snprintf(message, sizeof message, format, what);
+    std::strncat(message, "\n\nmoh_rising_sun --help in a terminal lists the options.",
+                 sizeof message - std::strlen(message) - 1);
+    MessageBoxA(nullptr, message, "Medal of Honor Rising Sun", MB_OK | MB_ICONERROR);
+  }
   quit(2);
 }
 
@@ -173,6 +191,19 @@ Options parseOptions(int argc, char** argv) {
       o.vsync = 0;
     } else if (arg == "--verbose") {
       o.verbose = true;
+    } else if (arg == "--verify-disc") {
+      o.verifyDisc = true;
+    } else if (arg == "--crash-test") {
+      const std::string text = value();
+      char* end = nullptr;
+      o.crashTest = static_cast<int>(std::strtol(text.c_str(), &end, 10));
+      o.crashTestAbort = std::strcmp(end, ",abort") == 0;
+      if (o.crashTest < 1 || (*end != '\0' && !o.crashTestAbort)) {
+        fail("--crash-test: not N or N,abort: %s", text.c_str());
+      }
+    } else if (arg == "--version") {
+      std::printf("%s %s (%s)\n", PC_PRODUCT_NAME, PC_VERSION_STRING, PC_GIT_HASH);
+      quit(0);
     } else if (arg == "--help" || arg == "-h") {
       std::fputs(kUsage, stdout);
       quit(0);
@@ -193,13 +224,6 @@ Options parseOptions(int argc, char** argv) {
     if (const char* env = std::getenv("MOH_RISING_SUN_DISC2")) {
       o.disc2 = env;
     }
-  }
-  if (o.disc.empty()) {
-    fail("%s", "no disc image given");
-  }
-  std::error_code ec;
-  if (!std::filesystem::is_regular_file(o.disc, ec)) {
-    fail("can't find the disc image: %s", o.disc.c_str());
   }
   return o;
 }

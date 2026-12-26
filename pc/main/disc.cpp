@@ -1,5 +1,8 @@
 #include "disc.hpp"
 
+#include "disc_check.hpp"
+#include "settings.hpp"
+
 #include <aurora/dvd.h>
 #include <dolphin/dvd.h>
 #include <pc/disc.h>
@@ -53,12 +56,34 @@ std::string besideFirst(const std::string& first) {
   }
   return {};
 }
+
+// Opens the other disc's image; if it can't, the one that was open again.
+bool change(int number, int current) {
+  if (g_paths[number].empty()) {
+    return false;
+  }
+  if (open(g_paths[number], number) == Opened::Yes) {
+    std::fprintf(stderr, "changed to disc %d\n", number + 1);
+    return true;
+  }
+  if (open(g_paths[current], current) != Opened::Yes) {
+    std::fprintf(stderr, "can't open disc %d again: %s\n", current + 1, g_paths[current].c_str());
+    std::fflush(nullptr);
+    std::_Exit(2);
+  }
+  return false;
+}
 }  // namespace
 
 void pc::openFirstDisc(const Options& options) {
   g_paths[0] = options.disc;
   g_paths[1] = options.disc2.empty() ? besideFirst(options.disc) : options.disc2;
-  g_showMessages = !options.headless;
+  std::error_code ec;
+  if (const std::string chosen = pc::settings().get("disc2");
+      g_paths[1].empty() && !chosen.empty() && std::filesystem::is_regular_file(chosen, ec)) {
+    g_paths[1] = chosen;  // the one the player picked before
+  }
+  g_showMessages = !options.headless && !options.lockstep;
   const Opened opened = open(g_paths[0], 0);
   if (opened != Opened::Yes) {
     std::fprintf(stderr, opened == Opened::NotAnImage ? "not a disc image Aurora can read: %s\n"
@@ -77,24 +102,25 @@ extern "C" BOOL pcChangeDisc(int number) {
   while (DVDGetDriveStatus() == DVD_STATE_BUSY) {
     Sleep(1);
   }
-  if (!g_paths[number].empty()) {
-    if (open(g_paths[number], number) == Opened::Yes) {
-      std::fprintf(stderr, "changed to disc %d\n", number + 1);
-      return TRUE;
-    }
-    if (open(g_paths[current], current) != Opened::Yes) {
-      std::fprintf(stderr, "can't open disc %d again: %s\n", current + 1, g_paths[current].c_str());
-      std::fflush(nullptr);
-      std::_Exit(2);
-    }
+  if (change(number, current)) {
+    return TRUE;
   }
   std::string message = "This part of the game is on disc " + std::to_string(number + 1) + ", which ";
   message += g_paths[number].empty() ? "wasn't found.\n\nPut your image of it in the folder of the disc 1 image, with the same "
-                                       "name but \"Disc 2\" in place of \"Disc 1\", and start the game again."
+                                       "name but \"Disc 2\" in place of \"Disc 1\", or choose it."
                                      : "couldn't be read:\n" + g_paths[number];
   std::fprintf(stderr, "%s\n", message.c_str());
-  if (g_showMessages) {
-    MessageBoxA(nullptr, message.c_str(), "Medal of Honor Rising Sun", MB_OK | MB_ICONINFORMATION);
+  if (!g_showMessages || number != 1) {
+    return FALSE;
   }
-  return FALSE;
+  message += "\n\nChoose the image now? With No, the game goes back to its main menu.";
+  if (MessageBoxA(nullptr, message.c_str(), "Medal of Honor Rising Sun", MB_YESNO | MB_ICONINFORMATION) != IDYES) {
+    return FALSE;
+  }
+  const std::string picked = pc::pickSecondDisc();
+  if (picked.empty()) {
+    return FALSE;
+  }
+  g_paths[1] = picked;
+  return change(number, current) ? TRUE : FALSE;
 }

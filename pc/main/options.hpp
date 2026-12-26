@@ -23,6 +23,9 @@ struct Options {
   int width = 0;             // the window, or the picture with --headless; 0 for the default
   int height = 0;
   int dumpEvery = 60;
+  bool verifyDisc = false;
+  int crashTest = 0;             // for tests: crash at this frame
+  bool crashTestAbort = false;  // by abort() rather than an access violation
   int exitAfter = 0;  // frames; 0 runs until the window closes
   bool headless = false;
   bool lockstep = false;  // reproducible runs (pcOSSetLockstep); no sound output

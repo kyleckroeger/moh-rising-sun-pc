@@ -58,8 +58,12 @@ The GameCube is big-endian, Windows little-endian.
 ## Two discs
 
 - `SwapDiscs` calls `pcChangeDisc` (`pc/main/disc.cpp`), which opens the other image: `--disc2`, `MOH_RISING_SUN_DISC2`, or a
-  file beside disc 1 with "Disc 2" in its name. Without one the player gets a message and the game goes to its main menu.
+  file beside disc 1 with "Disc 2" in its name, or the one picked before. Without one the player can pick it; if not, the
+  game goes to its main menu.
 - A level's end restarts the program, which always opens disc 1 first and changes again if the next level needs it.
+
+- `disc_check.cpp` finds disc 1 (the command line, `settings.ini`'s `disc`, or a file dialog) and checks its game files'
+  hash once per image. `--verify-disc` checks it now.
 
 ## Start-up and the C++ library
 
@@ -173,3 +177,10 @@ While the keyboard and mouse are in use the menus' hints show keys (`pc/prompts.
 loads is replaced as it is drawn. Texts are changed in `CFont::DrawText`: "Press ACTION to..." names the key bound to
 it. The screens about the controller keep its buttons. `--prompt-texts FILE` prints what a file's lines become.
 "F1 SETTINGS" is drawn by the game with the hints' font (`PCSettingsHint` in `shellManager.cpp`).
+
+## Logs and crashes
+
+`logs\moh_rising_sun.log` in the user folder gets everything written to stderr (`log_file.cpp`); the four runs before are
+kept beside it. A crash adds a backtrace and `crash-DATE-TIME.dmp`, and in a player's run a message (`crash.cpp`;
+`--crash-test N` tries it). The .exe is a Windows program: `console.cpp` finds the terminal or pipe it was started from.
+Debug info is in `moh_rising_sun.debug`; `pc/main/version.h` has the version.

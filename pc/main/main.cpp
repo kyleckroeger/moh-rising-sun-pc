@@ -4,6 +4,9 @@
 
 #include "audio_output.hpp"
 #include "bindings.hpp"
+#include "console.hpp"
+#include "crash.hpp"
+#include "log_file.hpp"
 #include "frame_dump.hpp"
 #include "game_constructors.hpp"
 #include "game_memory.hpp"
@@ -11,6 +14,7 @@
 #include "menu_mouse.hpp"
 #include "mouse.hpp"
 #include "disc.hpp"
+#include "disc_check.hpp"
 #include "first_start.hpp"
 #include "focus_pause.hpp"
 #include "motion_blur.hpp"
@@ -69,8 +73,17 @@ SDL_Window* g_window = nullptr;
 int g_frames = 0;
 bool g_black = true;
 
+// Aurora's messages. Its information (the graphics card and backend, say) goes only to the log file, unless --verbose.
 void log(AuroraLogLevel level, const char* module, const char* message, unsigned int length) {
   static constexpr const char* kNames[] = {"debug", "info", "warning", "error", "fatal"};
+  if (level < LOG_WARNING && !g_options.verbose) {
+    pc::logOnly("[%s] %s: %.*s", kNames[level], module, static_cast<int>(length), message);
+    return;
+  }
+  // Aurora says this for each of a memory card's 127 files that isn't there.
+  if (std::strcmp(module, "aurora::card") == 0 && std::strstr(message, "Failed to get status of file") != nullptr) {
+    return;
+  }
   std::fprintf(stderr, "[%s] %s: %.*s\n", kNames[level], module, static_cast<int>(length), message);
   if (level == LOG_FATAL) {
     std::fflush(nullptr);
@@ -257,6 +270,13 @@ void onFrame(void*, BOOL black) {
     return;
   }
   ++g_frames;
+  if (g_frames == g_options.crashTest) {
+    std::fprintf(stderr, "frame %d: crashing on purpose (--crash-test)\n", g_frames);
+    if (g_options.crashTestAbort) {
+      std::abort();
+    }
+    *static_cast<volatile int*>(nullptr) = 1;
+  }
   pc::overlayFrame(g_frames);
   pc::endMouseFrame();
   pc::endWidePassFrame(g_frames);
@@ -299,6 +319,7 @@ void runFirstStart() {
 }  // namespace
 
 int main(int argc, char** argv) {
+  pc::setUpConsole();  // before anything prints
   g_options = pc::parseOptions(argc, argv);
 
   if (!pc::setScriptedPresses(g_options.presses)) {
@@ -313,7 +334,7 @@ int main(int argc, char** argv) {
 
   pc::setWinAfter(g_options.winAfter);
 
-  // The user folder: saves, settings and bindings. --user's, or %APPDATA%\\Medal of Honor Rising Sun.
+  // The user folder: saves, settings, bindings and logs. --user's, or %APPDATA%\\Medal of Honor Rising Sun.
   std::string userPath = g_options.userPath;
   if (userPath.empty()) {
     if (char* path = SDL_GetPrefPath(nullptr, kAppName)) {  // made if it isn't there
@@ -327,12 +348,24 @@ int main(int argc, char** argv) {
   // A player's run, as opposed to a test's: it may take over the screen and ask questions.
   const bool interactive =
       !g_options.headless && !g_options.lockstep && !pc::scriptedInput() && g_options.windowTest == 0;
+  pc::startLog(std::filesystem::path{userPath}, !g_options.restartState.empty());
+  pc::setCrashReport(pc::logDir(), interactive);
   pc::settings().load(std::filesystem::path{userPath} / "settings.ini");
   pc::SettingsModel& model = pc::userSettings();
   model.load(&pc::settings());
   if (g_options.vsync < 0) {
     g_options.vsync = model.on("vsync");
   }
+
+  if (g_options.verifyDisc) {
+    quit(pc::verifyDisc(g_options.disc));
+  }
+  // Test runs, and a level's restart, check only the disc's ID and revision.
+  const pc::DiscChoice disc = pc::findDisc(g_options.disc, interactive, interactive && g_options.restartState.empty());
+  if (disc.path.empty()) {
+    quit(disc.exitCode);
+  }
+  g_options.disc = disc.path;
 
   AuroraConfig config{};
   config.appName = kAppName;
@@ -356,7 +389,7 @@ int main(int argc, char** argv) {
   config.allowCpuAdapter = true;  // Windows' software renderer, where there is no GPU
   config.emulateXfb = true;       // the copy to the display clears the EFB
   config.logCallback = log;
-  config.logLevel = g_options.verbose ? LOG_DEBUG : LOG_WARNING;
+  config.logLevel = g_options.verbose ? LOG_DEBUG : LOG_INFO;
   config.mem1Size = pc::kGameMemory;
   config.mem2Size = kAudioMemory;
   if (g_options.headless) {
@@ -370,6 +403,10 @@ int main(int argc, char** argv) {
   pc::loadRestartState(g_options);
   g_window = g_options.headless ? nullptr : info.window;
   pc::initWindow(g_window);
+  if (g_window != nullptr) {
+    pc::setCrashWindow(SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), SDL_PROP_WINDOW_WIN32_HWND_POINTER,
+                                              nullptr));
+  }
   pc::initMouse(g_window, model.number("mouse_sensitivity"), model.on("invert_mouse"), pc::scriptedInput());
   pc::initPrompts(g_window != nullptr && !pc::scriptedInput());
   pc::initMenuMouse(pc::scriptedInput() ? nullptr : g_window);
