@@ -4,7 +4,7 @@
 /* Force-included into every game source file on PC (never into the PC SDK or
  * Aurora). It sends a few SDK calls to PC SDK wrappers in front of Aurora's
  * versions, so the decomp's source stays as it is, and includes only the host's
- * math.h, pc/msl_math.h, and pc/game_types.h and pc/script_ptr.h, which include
+ * math.h, pc/newlib_math.h, and pc/game_types.h and pc/script_ptr.h, which include
  * nothing else.
  *
  * DVD: on the GameCube a read's completion is an interrupt that marks the
@@ -77,25 +77,14 @@ static constexpr unsigned int pcBusClock() { return 162000000u; }
 static constexpr unsigned int pcCoreClock() { return 486000000u; }
 #endif
 
-/* The C library's maths is MSL's, as on the GameCube: the host's sin, pow and so on
- * round differently in the last bit, which movement and collision amplify. Game code
- * calls MSL's double versions (pc/msl_math.h) under the standard names. The host's
- * math.h comes first, so that its float overloads (sin(float) and the like) keep their
- * own names: MWCC's C library has none, and a float argument goes to the double
- * version. sqrt and sqrtf are the host's: Rising Sun's Newlib computes both exactly rounded, as x86 does.
- * Rising Sun's Newlib is the same fdlibm; that these MSL versions round as its build does is still to be checked. */
+/* The C library's maths is Newlib's, as on the GameCube (pc/newlib_math.h). The host's math.h comes first: these
+ * are macros over its names. */
+#ifdef __cplusplus
+#include <cmath>
+#endif
 #include <math.h>
-#include <pc/msl_math.h>
-#define sin pcMslSin
-#define cos pcMslCos
-#define tan pcMslTan
-#define atan pcMslAtan
-#define atan2 pcMslAtan2
-#define acos pcMslAcos
-#define asin pcMslAsin
-#define pow pcMslPow
-#define fmod pcMslFmod
-#define floor pcMslFloor
+#include <errno.h>
+#include <pc/newlib_math_names.h>
 
 /* The C library's rand and srand: the game gets Newlib's (pc/main/game_functions.cpp), as on the GameCube. */
 #ifdef __cplusplus
@@ -170,7 +159,6 @@ void operator delete[](void*) noexcept __asm__("pcGameDeleteArray");
 #define PC_INTRINSIC static __inline__
 #endif
 PC_INTRINSIC double __fabs(double x) { return __builtin_fabs(x); }
-/* The same as pcFrsqrte (pc/msl_math.h), inlined: sqrtf's Newton steps start from it. */
 PC_INTRINSIC double __frsqrte(double x) { return 1.0 / __builtin_sqrt(x); }
 PC_INTRINSIC int __abs(int x) { return x < 0 ? -x : x; }
 PC_INTRINSIC unsigned int __cntlzw(unsigned int x) { return x ? (unsigned int)__builtin_clz(x) : 32u; }

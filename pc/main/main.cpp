@@ -20,6 +20,7 @@
 #include "focus_pause.hpp"
 #include "motion_blur.hpp"
 #include "options.hpp"
+#include "parity.hpp"
 #include "pause_settings.hpp"
 #include "original_data.hpp"
 #include "present_filter.hpp"
@@ -534,6 +535,9 @@ int main(int argc, char** argv) {
   }
   pc::initWidePass(g_options.widePass);
   pc::initWideStats(g_options.wideStats, g_options.dumpMemory, !g_options.restartState.empty());
+  if (!g_options.parity.empty()) {
+    pc::initParity(g_options.parity, g_options.parityEvery, g_options.parityDraws);
+  }
   pc::initFingerprint(g_options.fingerprint, !g_options.restartState.empty(), g_options.dumpState);
   model.setApplier(applySetting);
   applySettings();

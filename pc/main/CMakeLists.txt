@@ -26,7 +26,9 @@ option(PC_GAME_CHECKS "Check every pointer stored in a 32-bit field" ON)
 
 # In the original's link order, which is also the order of the static constructors (game_constructors.cpp).
 # game_functions.cpp and game_data.cpp have what the decomp keeps in assembly or its headers: built like the game's own files.
-add_library(moh_game OBJECT ${DECOMP_SOURCES} game_functions.cpp game_data.cpp)
+add_library(moh_game OBJECT ${DECOMP_SOURCES} game_functions.cpp game_data.cpp
+  "${PROJECT_SOURCE_DIR}/pc/parity/parity_trace.cpp")
+set_source_files_properties("${PROJECT_SOURCE_DIR}/pc/parity/parity_trace.cpp" PROPERTIES COMPILE_DEFINITIONS PC_NOT_GAME_STATE)
 set_source_files_properties(${DECOMP_SOURCES} PROPERTIES LANGUAGE CXX)  # also some named .c
 set_source_files_properties(${DECOMP_C_SOURCES} PROPERTIES LANGUAGE C)
 # tools/game_object.py gives the objects' .bss, .data and .ctors sections of the port's own.
@@ -47,7 +49,7 @@ target_include_directories(moh_game PRIVATE ${DECOMP_GAME_INCLUDES})
 # The host's main() calls it.
 set_source_files_properties("${PC_GAME_DIR}/src/game/Moh3.cpp" PROPERTIES COMPILE_DEFINITIONS main=pcGameMain)
 
-add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp inplace_restart.cpp process_usage.cpp fingerprint.cpp fixed_stack.cpp frame_dump.cpp keyboard.cpp mouse.cpp menu_mouse.cpp pause_settings.cpp prompts.cpp keycaps.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp
+add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp inplace_restart.cpp process_usage.cpp fingerprint.cpp fixed_stack.cpp parity.cpp frame_dump.cpp keyboard.cpp mouse.cpp menu_mouse.cpp pause_settings.cpp prompts.cpp keycaps.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp
   motion_blur.cpp present_filter.cpp user_settings.cpp settings_overlay.cpp cheats.cpp first_start.cpp focus_pause.cpp window_state.cpp
   start_level.cpp crash.cpp log_file.cpp console.cpp disc_check.cpp vc_runtime.cpp audio_output.cpp wasapi_output.cpp audio_probe.cpp
   game_memory.cpp game_constructors.cpp original_data.cpp moh_rising_sun.rc)

@@ -25,17 +25,14 @@ Flags, and why each is needed:
                            every new and delete must reach the game's own operators, which have
                            only the plain forms (renamed in game_prelude.h)
   -Wno-register            MWCC-era `register` locals, an error in C++17
-  -mfma, -ffp-contract=off the Gekko's fused multiply-add (fmadds, fmsubs, fnmadds, fnmsubs) rounds once, as
-                           x86's FMA3 does. MWCC fuses a*b+c with -fp_contract on, which most game files
-                           have: gen_sources.py lists those files (DECOMP_FP_CONTRACT_SOURCES) and the build
-                           compiles them with -ffp-contract=on (clang fuses within an expression, which gave
-                           the original's results in parity runs); the rest don't fuse, there or here. Rounding twice instead is far from harmless:
-                           collision and movement amplify the last bit, and the player walking down the
-                           landing craft's ramp in 6_1 left a different path within 20 updates. FMA3 needs
-                           a 2013 or later CPU (Intel Haswell, AMD Piledriver); main() checks for it
-
-Rising Sun's own notes: SN ProDG (GCC 2.95) fuses products too, by other rules than CodeWarrior; which files and
-expressions is still to be worked out from the original's code, so nothing is fused yet.
+  -mfma, -ffp-contract=fast
+                           the Gekko's fused multiply-add (fmadds, fmsubs, fnmadds, fnmsubs) rounds once, as
+                           x86's FMA3 does. SN ProDG (GCC 2.95) fuses a product with a sum wherever the product
+                           has no other use, across statements too, which is what "fast" means to clang. Rounding
+                           twice instead is far from harmless: collision and movement amplify the last bit, and in
+                           1_2 the soldiers were elsewhere after 200 updates (tools/original.py compares with the
+                           original). FMA3 needs a 2013 or later CPU (Intel Haswell, AMD Piledriver); main()
+                           checks for it
 
 Language: C++, .c files included, but for the few the decomp builds as C (gen_sources.py, DECOMP_C_SOURCES).
 
@@ -70,7 +67,7 @@ COMMON = [
     "-Wno-register",
     "-D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION",
     "-mfma",
-    "-ffp-contract=off",
+    "-ffp-contract=fast",
 ]
 CXX_STD = "-std=gnu++20"
 CXX_ONLY = ("-fno-sized-deallocation", "-fno-aligned-allocation", "-Wno-c++11-narrowing", "-Wno-register")

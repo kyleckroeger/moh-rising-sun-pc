@@ -79,6 +79,10 @@ Without either, the game asks once and remembers the image in settings.ini.
   --win-after N      for tests: win each level after N updates, as its script would
   --restart-every N:LEVEL,...  for tests: every N frames, start the next of these levels (1 to 5 and 11, over and
                      over) as the settings' level select does
+  --parity FILE      for tests, with --lockstep and --level: play the parity script and write its trace to FILE,
+                     to compare with the original's (tools/original.py)
+  --parity-draws     for tests: also print the callers of every random number the game takes
+  --parity-every N   for tests: write a record every N updates (5)
   --fingerprint FILE for tests: every 50 frames, write a hash of game state to FILE (tools/golden.py)
   --dump-state F+F...,PREFIX  for tests: write game memory and the game's globals at frames F, as the
                      fingerprint sees them, to PREFIX<F>.bin, .gdata.bin and .gbss.bin
@@ -167,6 +171,12 @@ Options parseOptions(int argc, char** argv) {
       o.saveAfter = number();
     } else if (arg == "--win-after") {
       o.winAfter = number();
+    } else if (arg == "--parity") {
+      o.parity = value();
+    } else if (arg == "--parity-draws") {
+      o.parityDraws = true;
+    } else if (arg == "--parity-every") {
+      o.parityEvery = std::max(1, std::atoi(value()));
     } else if (arg == "--fingerprint") {
       o.fingerprint = value();
     } else if (arg == "--dump-state") {

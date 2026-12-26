@@ -1,0 +1,138 @@
+// The original's side of the parity trace (parity_trace.cpp): the functions tools/original.py puts in place of the
+// original's, by name. Built by the original's compiler, never by the port.
+#include "profile.h"
+#include <map>
+#include "LoopScreen.h"
+#include "EAPad.h"
+#include "EAGLRenderContext.h"
+#include <dolphin/vi.h>
+#include <stdlib.h>
+#include <reent.h>
+
+extern "C" {
+void OSReport(const char *, ...);
+void ParityPad(PADStatus *);
+}
+extern unsigned int g_WaitFrameNum;
+extern volatile int g_bSwap;
+extern int g_beginEndNestLevel;
+extern bool g_bMathFunRandomSeeded;
+extern char *__OSArenaLo;
+extern char ProbeEnd[]; // the end of this probe's memory, from the linker
+
+// Newlib's pointer to its state, which its header puts in the small data that this file can't reach.
+extern struct _reent *Newlib[] __asm__("_impure_ptr");
+extern "C" unsigned int ParityRandom(void) { return Newlib[0]->_new._reent._rand_next; }
+extern "C" void ParityPrint(const char *line) { OSReport("%s", line); }
+extern "C" int ParityEvery(void) { return PARITY_EVERY; }
+extern "C" int ParityLength(void) { return PARITY_LENGTH; }
+
+// replaces: OSSetArenaLo
+extern "C" void OSSetArenaLo(char *low) { __OSArenaLo = low < ProbeEnd ? ProbeEnd : low; }
+
+#if PARITY_MATHS
+// The maths library's results on arguments of every size, for tests/newlib_math_tests.cpp.
+#include <math.h>
+static int g_argument = 0x2003;
+static double Argument(double limit) {
+    g_argument = g_argument * 1103515245 + 12345;
+    int scale = (unsigned int)g_argument >> 29; // some small ones
+    g_argument = g_argument * 1103515245 + 12345;
+    return g_argument / 2147483648.0 * limit / (1 << scale * 2);
+}
+static double Positive(double limit) { double x = Argument(limit); return x < 0 ? -x : x; }
+static unsigned int Word(float x) { return *(unsigned int *)&x; }
+static unsigned int High(double x) { return ((unsigned int *)&x)[0]; }
+static unsigned int Low(double x) { return ((unsigned int *)&x)[1]; }
+#define F1(f, x) { float a = x; OSReport("NM " #f " %08x = %08x\n", Word(a), Word(f(a))); }
+#define F2(f, x, y) { float a = x, b = y; OSReport("NM " #f " %08x %08x = %08x\n", Word(a), Word(b), Word(f(a, b))); }
+#define D1(f, x) { double a = x, r = f(a); OSReport("NM " #f " %08x%08x = %08x%08x\n", High(a), Low(a), High(r), Low(r)); }
+#define D2(f, x, y) { double a = x, b = y, r = f(a, b); \
+    OSReport("NM " #f " %08x%08x %08x%08x = %08x%08x\n", High(a), Low(a), High(b), Low(b), High(r), Low(r)); }
+static void Maths() {
+    for (int i = 0; i < 150; ++i) {
+        double turn = i % 3 ? 4.0 : 3000.0;
+        F1(sinf, Argument(turn)) F1(cosf, Argument(turn)) F1(tanf, Argument(turn))
+        F1(asinf, Argument(1.0)) F1(acosf, Argument(1.0)) F1(atanf, Argument(50.0)) F1(floorf, Argument(5000.0))
+        F2(atan2f, Argument(100.0), Argument(100.0)) F2(fmodf, Argument(1000.0), Positive(10.0))
+        F2(powf, Positive(20.0), Argument(8.0))
+        D1(sin, Argument(turn)) D1(cos, Argument(turn)) D1(tan, Argument(turn))
+        D1(asin, Argument(1.0)) D1(acos, Argument(1.0)) D1(atan, Argument(50.0)) D1(floor, Argument(5000.0))
+        D1(ceil, Argument(5000.0)) D1(exp, Argument(20.0)) D1(log, Positive(5000.0)) D1(log10, Positive(5000.0))
+        D2(atan2, Argument(100.0), Argument(100.0)) D2(fmod, Argument(1000.0), Positive(10.0))
+        D2(pow, Positive(20.0), Argument(8.0))
+    }
+    OSReport("PT END\n");
+}
+#endif
+
+// replaces: MathFunSRandom__FUi
+void MathFunSRandom(unsigned int) {
+#if PARITY_MATHS
+    static bool done = false;
+    if (!done) Maths();
+    done = true;
+#endif
+    srand(0x1234);
+    g_bMathFunRandomSeeded = true;
+}
+
+// replaces: iPAD_update__Fv
+void iPAD_update() { ParityPad(gPadStatus); }
+
+// replaces: Wait__11CScreenEAGL
+// Every update is PARITY_VSYNCS retraces long, whatever the CPU's work took.
+int CScreenEAGL::Wait() {
+    static unsigned int frame = 0;
+    unsigned int passed = VIGetRetraceCount() - g_WaitFrameNum;
+    if (passed > PARITY_VSYNCS) OSReport("SLIP %u %u\n", frame, passed);
+    ++frame;
+    while (VIGetRetraceCount() - g_WaitFrameNum < PARITY_VSYNCS) {}
+    if (g_bSwap) {
+        m_sFrameNum = VIGetRetraceCount();
+        context->EndFrame();
+        --g_beginEndNestLevel;
+        context->BeginFrame();
+        ++g_beginEndNestLevel;
+    }
+    g_WaitFrameNum = m_sFrameNum;
+    return PARITY_VSYNCS;
+}
+
+#if PARITY_DRAWS
+#include "ScriptBuiltins.h"
+#include "ScriptRuntime.h"
+extern int *g_piIP;
+extern int *g_piStackTop;
+extern void *g_pObj;
+extern BSMachineThread_struct *g_pbmtThread;
+
+// What the scripts call: the function's CRC, the object, its thread's state, and what is on the stack after it.
+// replaces-if-draws: BSOpCodeFunc_BIFNCALL__Fv
+void BSOpCodeFunc_BIFNCALL() {
+    g_iCurrentBIFIndex = (short)(*g_piIP >> 16);
+    int crc = g_pBuiltInFunctions[g_iCurrentBIFIndex].crc;
+    BSObject *object = (BSObject *)g_pObj;
+    OSReport("PT 0 C %08x %d %d\n", crc, object ? object->queueIdentity : -1, g_pbmtThread->stateId);
+    g_pBuiltInFunctions[g_iCurrentBIFIndex].function(&g_piStackTop, g_pObj);
+    OSReport("PT 0 V %08x\n", *g_piStackTop);
+    ++g_piIP;
+}
+
+// Who draws random numbers: a line with the return addresses of each call.
+// replaces-if-draws: rand
+extern "C" int rand(void) {
+    unsigned int **frame;
+    __asm__("mr %0,1" : "=r"(frame));
+    unsigned int at[6];
+    for (int i = 0; i < 6; ++i) {
+        frame = (unsigned int **)*frame;
+        at[i] = frame ? (unsigned int)frame[1] : 0;
+        if (!frame) for (; i < 6; ++i) at[i] = 0;
+    }
+    OSReport("PT 0 R %08x %08x %08x %08x %08x %08x\n", at[0], at[1], at[2], at[3], at[4], at[5]);
+    unsigned int &next = Newlib[0]->_new._reent._rand_next;
+    next = next * 1103515245 + 12345;
+    return next & 0x7fffffff;
+}
+#endif

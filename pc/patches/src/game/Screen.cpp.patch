@@ -1,14 +1,15 @@
 --- a/src/game/Screen.cpp
 +++ b/src/game/Screen.cpp
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  // AI-assisted reconstruction from GR8E69 Screen.cpp. See docs/Rendering.md.
  #pragma implementation "Screen.h"
  #pragma implementation "LoopScreen.h"
 +#include <pc/os.h> // PC
++#include <pc/parity.h> // PC
  #include "profile.h"
  #include <map>
  #include "CRC.h"
-@@ -113,7 +114,8 @@
+@@ -113,7 +115,8 @@
  }
  
  int CScreen::Wait() {
@@ -18,3 +19,22 @@
      unsigned int elapsed = m_sFrameNum - g_WaitFrameNum;
      g_WaitFrameNum = m_sFrameNum;
      CFader::Update((float)elapsed);
+@@ -206,6 +209,9 @@
+ 
+ static inline const int &MaxFrames(const int &a, const int &b) { return a < b ? b : a; }
+ int CScreenEAGL::Wait() {
++    unsigned int fixed = pcParityVsyncs(); // PC
++    while (VIGetRetraceCount() - g_WaitFrameNum < fixed)
++        pcOSWaitForInterrupt();
+     if (g_bSwap) {
+         m_sFrameNum = VIGetRetraceCount();
+         context->EndFrame();
+@@ -213,7 +219,7 @@
+         context->BeginFrame();
+         ++g_beginEndNestLevel;
+     }
+-    int elapsed = m_sFrameNum - g_WaitFrameNum;
++    int elapsed = fixed ? fixed : m_sFrameNum - g_WaitFrameNum; // PC
+     g_WaitFrameNum = m_sFrameNum;
+     return MaxFrames(elapsed, 1);
+ }

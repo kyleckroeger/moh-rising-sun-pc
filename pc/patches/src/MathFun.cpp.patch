@@ -1,0 +1,18 @@
+--- a/src/MathFun.cpp
++++ b/src/MathFun.cpp
+@@ -1,5 +1,6 @@
+ // MathFun.cpp, the whole file: angles, rotations and random numbers. See docs/MathFun.md.
+ // Function names come from the symbols; parameter names and return types are inferred.
++#include <pc/parity.h> // PC
+ #include "CRC.h"
+ #include "CVector3.h"
+ #include "MathFun.h"
+@@ -95,7 +96,7 @@
+ }
+ 
+ void MathFunSRandom(unsigned int seed) {
+-    srand(seed);
++    srand(pcParitySeed(seed)); // PC
+     g_bMathFunRandomSeeded = true;
+ }
+ 

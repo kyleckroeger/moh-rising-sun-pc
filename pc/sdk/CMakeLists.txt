@@ -21,10 +21,18 @@ add_library(pc_sdk STATIC
   gx/gx_data.cpp
   gx/skin.cpp
   os/script_ptr.cpp
-  msl/math.cpp
 )
-# MSL's maths rounds a*b+c once where MWCC fused it, as FMA3 does (msl/math.cpp).
-set_source_files_properties(msl/math.cpp PROPERTIES COMPILE_OPTIONS "-mfma;-ffp-contract=on")
+# The game's C library's maths (pc/newlib_math.h), from the decomp's copy of Newlib, built as the original's was: as
+# C++, with a*b+c rounded once.
+file(GLOB NEWLIB_MATH CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/extern/decomp/src/newlib/libm/math/*.c"
+  "${PROJECT_SOURCE_DIR}/extern/decomp/src/newlib/libm/common/*.c")
+add_library(pc_newlib_math OBJECT ${NEWLIB_MATH})
+set_source_files_properties(${NEWLIB_MATH} PROPERTIES LANGUAGE CXX)
+target_include_directories(pc_newlib_math PRIVATE newlib/include include
+  "${PROJECT_SOURCE_DIR}/extern/decomp/src/newlib/libm/common")
+target_compile_options(pc_newlib_math PRIVATE -x c++ -O2 -mfma -ffp-contract=fast -fno-builtin -fno-strict-aliasing
+  -fwrapv -w)
+target_sources(pc_sdk PRIVATE $<TARGET_OBJECTS:pc_newlib_math>)
 target_include_directories(pc_sdk PUBLIC include "${AURORA_DIR}/include")
 target_compile_definitions(pc_sdk PUBLIC TARGET_PC)
 target_compile_options(pc_sdk PRIVATE -Wall -Wextra)
@@ -34,7 +42,7 @@ if (PC_BUILD_TESTS)
   add_executable(pc_sdk_tests tests/main.cpp tests/os_tests.cpp tests/vi_tests.cpp tests/dvd_tests.cpp
     tests/system_tests.cpp tests/card_tests.cpp tests/game_types_tests.cpp tests/ax_tests.cpp tests/gfx_tests.cpp
     tests/lockstep_tests.cpp tests/fake_dvd.cpp tests/fake_card.cpp tests/fake_game_heap.cpp tests/fake_aram.cpp
-    tests/blend_tests.cpp ../main/blend_math.cpp tests/msl_math_tests.cpp)
+    tests/blend_tests.cpp ../main/blend_math.cpp tests/newlib_math_tests.cpp)
   target_link_libraries(pc_sdk_tests PRIVATE pc_sdk)
   target_compile_options(pc_sdk_tests PRIVATE -UNDEBUG)  # the 32-bit pointer checks
   set(PC_SDK_TESTS
@@ -74,7 +82,7 @@ if (PC_BUILD_TESTS)
     blend.inverse_transpose blend.normals_follow_as_the_inverse_transpose
     blend.compose_with_normal_matches_compose_and_blended_normal blend.limits_reject_long_moves_and_turns
     blend.eye_change_moves_the_frame_befores_eye_space_into_this_ones
-    msl.matches_the_original_machine_code msl.known_fdlibm_values msl.nan_is_msls msl.sqrt_is_newtons
+    newlib.matches_the_original_machine_code
     blend.half_angle_cosine_is_the_cosine_of_half_the_turn_either_sign
     blend.quaternion_product_is_the_rotations_one_after_the_other blend.moved_parts_match_the_moved_matrix_taken_apart)
   foreach (name IN LISTS PC_SDK_TESTS)

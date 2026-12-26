@@ -222,6 +222,22 @@ that shouldn't change play. After one that should, or that adds a member to a ga
 - To find what differs, `--dump-state FRAME,PREFIX` writes the state from both builds, as the hashes see it.
 - In 1_3 the script is on a ladder and never walks; in the other levels it walks, fires, reloads and is shot at.
 
+## Comparing with the original
+
+`tools/original.py` plays disc 1's levels in Dolphin with the original program, a fixed script and a fixed random seed,
+and writes a trace: every few updates the random number's state, the scene's counts and every character's position and
+state. The port writes the same trace with `--lockstep --level L --parity FILE`, and `compare` shows where the two
+part. It needs the decompilation's folder set up for building, since the probe is built with the game's own compiler.
+`--draws` (`--parity-draws` in the port) also prints who takes each random number and every function the scripts call,
+which leads straight to the cause of a difference. What this found:
+
+- The original's `bool` is four bytes. Ten script built-ins read their argument as `reinterpret_cast<bool *>(args)[1]`,
+  a byte of the wrong word here: showing objects, weapons and props from a script always hid them, so in 1_2 and 1_11
+  the aircraft never fired. They read the whole word now.
+- The original's compiler fuses products with sums (`tools/game_flags.py`).
+- Its C library's maths round the last bit differently from Windows'. The game gets Newlib's own (`pc/newlib_math.h`),
+  and `tools/original.py maths` made the values the unit test checks them with.
+
 ## Shaders, start-up checks and releases
 
 - Aurora compiles a pipeline for each combination of drawing state. The port waits for one that isn't ready rather than

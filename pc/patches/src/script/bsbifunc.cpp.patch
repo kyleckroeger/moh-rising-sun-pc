@@ -632,6 +632,15 @@
      EScriptCollisionType type = (EScriptCollisionType)*(*stack - (count - 2));
      if (!target)
          target = g_pBSObject;
+@@ -1991,7 +1993,7 @@
+ 
+ void BIFunc_SetHeadAsRoot(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    ((CSoldierObject *)object)->SetHeadTrans(reinterpret_cast<bool *>(args)[1]);
++    ((CSoldierObject *)object)->SetHeadTrans(args[1] != 0);
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+ }
+ 
 @@ -2005,15 +2007,15 @@
  }
  
@@ -794,6 +803,15 @@
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
  
+@@ -2385,7 +2388,7 @@
+ 
+ void BIFunc_SetPlayerFallingDamage(int **stack, void *) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool enable = reinterpret_cast<bool *>(args)[1];
++    bool enable = args[1] != 0;
+     g_scene.GetPlayer(0)->SetFallingDamageState(enable);
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+ }
 @@ -2451,14 +2454,14 @@
  void BIFunc_RegisterTimerEvent(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -1688,6 +1706,33 @@
      g_scene.GetPlayer(0)->pathBits.binoculars = use;
      g_scene.GetPlayer(0)->SetHideWeapon(use);
      g_scene.GetPlayer(0)->FreeBinocularOverlay();
+@@ -5476,7 +5483,7 @@
+ 
+ void BIFunc_SetWeaponDraw(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool draw = reinterpret_cast<bool *>(args)[1];
++    bool draw = args[1] != 0;
+     CSoldierObject *soldier = ((ISceneNode *)object)->AsSoldierObject();
+     ISceneNode *weapon = (ISceneNode *)soldier->weapons[soldier->currentWeaponSlot];
+     if (weapon)
+@@ -5486,7 +5493,7 @@
+ 
+ void BIFunc_SetPropDraw(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool enable = reinterpret_cast<bool *>(args)[1];
++    bool enable = args[1] != 0;
+     ISceneNode *prop = ((ISceneNode *)object)->AsSoldierObject()->GetAttachedObjectAt("JO_prop");
+     if (prop)
+         prop->SetDrawEnabled(enable);
+@@ -5496,7 +5503,7 @@
+ void BIFunc_SetDrawEnabled(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+     ISceneNode *node = (ISceneNode *)object;
+-    bool enable = reinterpret_cast<bool *>(args)[1];
++    bool enable = args[1] != 0;
+     if (node) {
+         node->SetDrawEnabled(enable);
+         if (!enable)
 @@ -5528,7 +5535,7 @@
  
  void BIFunc_PlayerStartLookAt(int **stack, void *object) {
@@ -2272,6 +2317,15 @@
      int value = *(*stack - (count - 9));
      mech->SetMovementPath(path, flag1, flag2, velocity, acceleration,
                            yaw * 0.000291179429f, pitch * 0.000291179429f,
+@@ -7158,7 +7173,7 @@
+ void BIFunc_BlockNewVibrations(int **stack, void *) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+     int player = 0;
+-    bool block = reinterpret_cast<bool *>(args)[1];
++    bool block = args[1] != 0;
+     if (g_bInMultiplayerMode || g_bCoopMultiplayer)
+         player = ((IMovingSceneNode *)g_pBSObject->gameObject->GetSceneNode()->AsPlayerObject())->GetPlayerIndex();
+     g_inputMgr.SetBlockVibrations(block, player);
 @@ -7196,8 +7211,8 @@
  void BIFunc_AttachMMGProp(int **stack, void *) {
      char *name = 0;
@@ -2347,7 +2401,16 @@
      int location = *(*stack - (count - 2));
      float remaining = *(float *)(*stack - (count - 3));
      if (hit->location == location) {
-@@ -7567,22 +7582,22 @@
+@@ -7550,7 +7565,7 @@
+ 
+ void BIFunc_ActivateAiming(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool enable = reinterpret_cast<bool *>(args)[1];
++    bool enable = args[1] != 0;
+     ((CSoldierObject *)((ISceneNode *)object)->AsSoldierObject())->EnableAimModifier(enable);
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+ }
+@@ -7567,29 +7582,29 @@
  
  void BIFunc_Soldier_ActivateAiming(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2374,7 +2437,15 @@
      soldier->gameObject->GetSceneNode()->AsSoldierObject()->ResumeAimModifier();
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
-@@ -7606,22 +7621,22 @@
+ 
+ void BIFunc_ActivatePropAiming(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool enable = reinterpret_cast<bool *>(args)[1];
++    bool enable = args[1] != 0;
+     ((ISceneNode *)object)->AsSoldierObject()->EnablePropAimModifier(enable);
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+ }
+@@ -7606,29 +7621,29 @@
  
  void BIFunc_Soldier_ActivatePropAiming(int **stack, void *) {
      int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
@@ -2399,6 +2470,14 @@
 -    BSObject *soldier = (BSObject *)args[1];
 +    BSObject *soldier = pc::scriptPointer<BSObject>(args[1]);
      soldier->gameObject->GetSceneNode()->AsSoldierObject()->ResumePropAimModifier();
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
+ }
+ 
+ void BIFunc_SetHeadTrackPlayer(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool track = reinterpret_cast<bool *>(args)[1];
++    bool track = args[1] != 0;
+     ((ISceneNode *)object)->AsSoldierObject()->SetHeadTrackPlayer(track);
      *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
 @@ -7651,9 +7666,11 @@
@@ -2442,6 +2521,15 @@
 +    BSObject *soldier = pc::scriptPointer<BSObject>(*(*stack - (count - 1)));
      EAIHighLevelState arg0 = (EAIHighLevelState)*(*stack - (count - 2));
      ((CScriptedBehavior *)soldier->gameObject->GetSceneNode()->GetAIObject()->FindMatchingBehavior(BehaviorTypeScripted))->SetAllowedHighLevelState(arg0);
+ }
+@@ -7764,7 +7781,7 @@
+ 
+ void BIFunc_AIStopBehavior(int **stack, void *object) {
+     int *args = *stack - g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+-    bool immediate = reinterpret_cast<bool *>(args)[1];
++    bool immediate = args[1] != 0;
+     ((ISceneNode *)object)->GetAIObject()->StopBehavior(immediate);
+     *stack -= g_pBuiltInFunctions[g_iCurrentBIFIndex].stackAdjustment;
  }
 @@ -7798,7 +7815,7 @@
  

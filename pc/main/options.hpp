@@ -42,6 +42,9 @@ struct Options {
   int vsync = -1;            // -1: settings.ini's
   std::string promptTexts;   // print this file's texts with keys for buttons (prompts.hpp)
   std::string uiDump;        // draw the settings overlay in software into pictures here (settings_overlay.hpp)
+  std::string parity;               // write the parity trace here (pc/parity.h)
+  bool parityDraws = false;
+  int parityEvery = 5;              // updates from one record to the next
   std::string fingerprint;          // write hashes of game state here (fingerprint.hpp)
   std::string dumpState;            // FRAME+FRAME...,PREFIX: and those frames' state
   bool restartInPlace = true;      // a level's end restarts in this process (inplace_restart.hpp)

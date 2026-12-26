@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""The original game in Dolphin as the reference: plays a level with a script and records the parity trace.
+
+    python3 tools/original.py setup DISC.iso DOLPHIN.exe      once: a copy of disc 1 and a Dolphin profile in WORK
+    python3 tools/original.py record 1_1 [1_4 ...]            play the levels in Dolphin; traces go to WORK/LEVEL.txt
+    python3 tools/original.py maths                           its maths library's results, for the port's tests
+    python3 tools/original.py compare A.txt B.txt             where two traces part, field by field
+
+pc/parity/parity_trace.cpp (the script and the trace) and original_probe.cpp (the hooks) are built by the original's
+compiler and linked against the addresses in the original program. They go into a segment of their own where the heap
+used to start; the first instruction of each function a "// replaces:" line names becomes a branch to its replacement.
+All else is the original's. This needs the decompilation's folder set up for building (--decomp: its compilers,
+binutils and orig/). The program goes back onto the disc copy in its old place, without its symbols, so that it fits.
+
+Dolphin opens a (minimized) window. Only the process started here is stopped. Every run starts with an empty memory
+card. WORK must be on a Windows drive. Traces hold numbers of the game's state, none of its data.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBE = 0x8049C200  # where the arena starts: the end of the original's stack
+LIMIT = 0x80500000  # the disc's loader (STUBRDVD.ELF) runs from here
+PROGRAM = "MOH3RDVD.ELF"
+START_LEVEL = {0x8005A838: 0x38800000, 0x8005A840: 0x38A00000}  # li r4,mission and li r5,level in main
+SET_INTRO = 0x8005A848  # main shows the legal screens first
+NOP = 0x60000000
+INCLUDES = ["game", "dolphin-sn", "newlib-compiler", "newlib", "dolphin-sdk", "stlport-runtime", "stlport-containers",
+            "game-containers"]
+DOLPHIN_INI = """[Analytics]
+Enabled = False
+PermissionAsked = True
+[Interface]
+ConfirmStop = False
+UsePanicHandlers = False
+[Display]
+RenderToMain = True
+[Core]
+CPUThread = False
+GFXBackend = Null
+EnableCustomRTC = True
+CustomRTCValue = 946684800
+EmulationSpeed = 0.00000000
+[DSP]
+Backend = No Audio Output
+Volume = 0
+"""
+LOGGER_INI = """[Options]
+Verbosity = 3
+WriteToFile = True
+WriteToConsole = False
+WriteToWindow = False
+[Logs]
+OSREPORT = True
+OSREPORT_HLE = True
+BOOT = True
+MI = True
+"""
+RUN_PS1 = """param($exe,$iso,$user,$pidfile)
+$p=Start-Process -FilePath $exe -ArgumentList @('-b','-u',('"'+$user+'"'),'-e',('"'+$iso+'"')) -PassThru -WindowStyle Minimized
+Set-Content -Path $pidfile -Value $p.Id
+"""
+POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+
+
+def winpath(path):
+    return subprocess.check_output(["wslpath", "-w", str(path)], text=True).strip()
+
+
+def powershell(*args):
+    return subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", *args], capture_output=True,
+                          text=True, timeout=60).stdout.strip()
+
+
+def symbols(decomp):
+    """Every name in the original program with one address."""
+    found = {}
+    for line in subprocess.check_output([decomp / "build/tools/powerpc-eabi-nm", decomp / "orig/GR8E69" / PROGRAM],
+                                        text=True).splitlines():
+        address, _, name = line.split(maxsplit=2)
+        found.setdefault(name, set()).add(int(address, 16))
+    return {name: next(iter(at)) for name, at in found.items() if len(at) == 1}
+
+
+def compile_probe(decomp, build, name, defines):
+    compiler = decomp / "build/compiler/ProDG/3.9.3"
+    wrapper = decomp / "build/compiler/wibo"
+    env = dict(os.environ, SN_NGC_PATH="Z:" + str(compiler).replace("/", "\\"))
+    root = os.path.relpath(decomp, build)
+    shutil.copy(ROOT / "pc/parity" / (name + ".cpp"), build)
+    steps = [[wrapper, compiler / "ngccc.exe", "-O2", "-G0", "-fno-exceptions", "-fno-static-dtors", *defines,
+              *[f"-I{root}/include/{d}" for d in INCLUDES], "-S", name + ".cpp", "-o", name + ".s"],
+             # GNU's assembler: ld takes SN's objects for broken.
+             [decomp / "build/tools/powerpc-eabi-as", "-mgekko", "-mregnames", name + ".s", "-o", name + ".o"]]
+    for step in steps:
+        done = subprocess.run([str(a) for a in step], cwd=build, env=env, capture_output=True, text=True, timeout=60)
+        if done.returncode or not (build / step[-1]).exists():
+            sys.exit("%s\n%s%s" % (" ".join(map(str, step)), done.stdout, done.stderr))
+    return name + ".o"
+
+
+def make_program(decomp, build, every, length, vsyncs, draws=False, maths=False):
+    """The original program with the probe in it, before a level is chosen: (header + segments, file offset of address)."""
+    build.mkdir(parents=True, exist_ok=True)
+    defines = [f"-DPARITY_EVERY={every}", f"-DPARITY_LENGTH={length}", f"-DPARITY_VSYNCS={vsyncs}",
+               f"-DPARITY_DRAWS={int(draws)}", f"-DPARITY_MATHS={int(maths)}"]
+    objects = [compile_probe(decomp, build, n, defines) for n in ("parity_trace", "original_probe")]
+    ld, nm, objcopy = (decomp / "build/tools" / ("powerpc-eabi-" + t) for t in ("ld", "nm", "objcopy"))
+    known = symbols(decomp)
+    wanted = {line.split()[-1] for o in objects
+              for line in subprocess.check_output([nm, "-u", o], cwd=build, text=True).splitlines()}
+    made = {line.split()[-1] for o in objects
+            for line in subprocess.check_output([nm, "--defined-only", o], cwd=build, text=True).splitlines()}
+    needs = sorted(n for n in wanted - made if n != "ProbeEnd")
+    missing = [n for n in needs if n not in known]
+    if missing:
+        sys.exit("not in the original program: " + ", ".join(missing))
+    script = "".join(f"{n if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.$]*', n) else chr(34) + n + chr(34)} = {known[n]:#x};\n"
+                     for n in needs)
+    script += ("SECTIONS { .probe %#x : { *(.text .text.* .gnu.linkonce.t.*) . = ALIGN(8); *(.rodata .rodata.* .sdata2 .data "
+               ".data.* .sdata .gnu.linkonce.*) *(.bss .bss.* .sbss COMMON) . = ALIGN(32); ProbeEnd = .; } "
+               "/DISCARD/ : { *(.comment .debug* .line .ctors .dtors) } }\n") % PROBE
+    (build / "probe.ld").write_text(script)
+    done = subprocess.run([ld, "-T", "probe.ld", *objects, "-o", "probe.elf"], cwd=build, capture_output=True, text=True)
+    if done.returncode:
+        sys.exit(done.stdout + done.stderr)
+    subprocess.check_call([objcopy, "-O", "binary", "--set-section-flags", ".probe=alloc,load,contents", "probe.elf",
+                           "probe.bin"], cwd=build)
+    probe = (build / "probe.bin").read_bytes()
+    if PROBE + len(probe) > LIMIT:
+        sys.exit("the probe is too big")
+    at = {line.split()[2]: int(line.split()[0], 16)
+          for line in subprocess.check_output([nm, "probe.elf"], cwd=build, text=True).splitlines() if len(line.split()) == 3}
+
+    data = (decomp / "orig/GR8E69" / PROGRAM).read_bytes()
+    phoff, phsize, phnum = struct.unpack_from(">I", data, 0x1C)[0], *struct.unpack_from(">HH", data, 0x2A)
+    segments = [list(struct.unpack_from(">8I", data, phoff + phsize * i)) for i in range(phnum)]
+    end = max(s[1] + s[4] for s in segments)
+    # There is no room for another segment's header, so .sbss, which has no bytes in the file, joins .sdata before it.
+    small = next(i for i, s in enumerate(segments) if s[2] == 0x80451F20 and s[4] == 0)
+    before = segments[small - 1]
+    before[5] = segments[small][2] + segments[small][5] - before[2]
+    del segments[small]
+    out = bytearray(data[:end])
+    out += bytes(-len(out) % 32)
+    segments.append([1, len(out), PROBE, 0, len(probe), len(probe), 7, 32])
+    out += probe + bytes(-len(probe) % 32)
+    for i, s in enumerate(segments):
+        struct.pack_into(">8I", out, phoff + phsize * i, *s)
+    struct.pack_into(">H", out, 0x2C, len(segments))
+    struct.pack_into(">I", out, 0x20, 0)       # no section headers
+    struct.pack_into(">HH", out, 0x30, 0, 0)
+
+    def offset(address):
+        return next(s[1] + address - s[2] for s in segments if s[2] <= address < s[2] + s[4])
+
+    for name in re.findall(r"^// replaces%s: (\S+)" % ("(?:-if-draws)?" if draws else ""),
+                           (ROOT / "pc/parity/original_probe.cpp").read_text(), re.M):
+        struct.pack_into(">I", out, offset(known[name]), 0x48000000 | (at[name] - known[name]) & 0x3FFFFFC)
+    return out, offset
+
+
+def disc_file(f, name):
+    f.seek(0x424)
+    at, size = struct.unpack(">II", f.read(8))
+    f.seek(at)
+    table = f.read(size)
+    count = struct.unpack_from(">I", table, 8)[0]
+    for i in range(1, count):
+        word, where, length = struct.unpack_from(">III", table, i * 12)
+        start = count * 12 + (word & 0xFFFFFF)
+        if not word >> 24 and table[start:table.index(b"\0", start)].decode("latin1") == name:
+            return where, length
+    sys.exit(f"{name} isn't on the disc")
+
+
+def setup(args):
+    work = args.work
+    (work / "user/Config").mkdir(parents=True, exist_ok=True)
+    print("copying the disc...")
+    shutil.copyfile(args.disc, work / "disc.iso")
+    (work / "user/Config/Dolphin.ini").write_text(DOLPHIN_INI)
+    (work / "user/Config/Logger.ini").write_text(LOGGER_INI)
+    (work / "run.ps1").write_text(RUN_PS1)
+    (work / "dolphin.json").write_text(json.dumps({"dolphin": args.dolphin}))
+
+
+def play(args, program, offset, level):
+    work = args.work
+    mission, stage = map(int, level.split("_"))
+    out = bytearray(program)
+    for (address, code), value in zip(START_LEVEL.items(), (mission, stage)):
+        struct.pack_into(">I", out, offset(address), code | value)
+    struct.pack_into(">I", out, offset(SET_INTRO), NOP)
+    with open(work / "disc.iso", "r+b") as f:
+        where, length = disc_file(f, PROGRAM)
+        if len(out) > length:
+            sys.exit("the program doesn't fit in its place on the disc")
+        f.seek(where)
+        f.write(out + bytes(length - len(out)))
+    for card in (work / "user/GC").glob("**/*"):  # made by Dolphin, in this folder
+        if card.is_file() and ("MemoryCard" in card.name or card.suffix == ".gci"):
+            card.unlink()
+    log = work / "user/Logs/dolphin.log"
+    log.unlink(missing_ok=True)
+    pid_file = work / "pid.txt"
+    pid_file.unlink(missing_ok=True)
+    dolphin = json.loads((work / "dolphin.json").read_text())["dolphin"]
+    powershell("-File", winpath(work / "run.ps1"), "-exe", dolphin, "-iso", winpath(work / "disc.iso"), "-user",
+               winpath(work / "user"), "-pidfile", winpath(work) + "\\pid.txt")
+    pid = int(pid_file.read_text().strip())
+    start, end, text = time.time(), "ran out of time", ""
+    while time.time() - start < args.seconds:
+        time.sleep(1)
+        text = log.read_text(errors="replace") if log.exists() else ""
+        if "PT END" in text:
+            end = "finished"
+            break
+        if "Unhandled Exception" in text or "PanicAlert" in text:
+            end = "crashed"
+            break
+        if powershell("-Command", f"[bool](Get-Process -Id {pid} -ErrorAction SilentlyContinue)") != "True":
+            end = "Dolphin closed"
+            break
+    powershell("-Command", f"Get-Process -Id {pid} -ErrorAction SilentlyContinue | Where-Object ProcessName -eq 'Dolphin' "
+               "| Stop-Process -Force")
+    (work / (level + ".log")).write_text(text)
+    trace = re.findall(r"(PT .*|SLIP .*)", text)
+    (work / (level + ".txt")).write_text("\n".join(trace) + "\n")
+    print("%-5s %s after %d s: %d lines, %d slips -> %s" % (level, end, time.time() - start, len(trace),
+                                                          sum(t.startswith("SLIP") for t in trace), work / (level + ".txt")))
+    return end == "finished"
+
+
+def maths(args):
+    """The maths library's results on many arguments, as the port's test wants them."""
+    program, offset = make_program(args.decomp, ROOT / "build/original", 5, 5, 2, maths=True)
+    if not play(args, program, offset, "1_1"):
+        return 1
+    rows = re.findall(r"^.*NM (\w+) ([0-9a-f ]+) = ([0-9a-f]+)", (args.work / "1_1.log").read_text(), re.M)
+    out = ROOT / "pc/sdk/tests/newlib_math_vectors.inc"
+    out.write_text("// The original's own results, from tools/original.py maths. Do not edit.\n" + "".join(
+        "{pcNl_%s, {%s}, 0x%s},\n" % (name, ", ".join("0x" + a for a in given.split()), result) for name, given, result in rows))
+    print(len(rows), "results ->", out)
+    return 0
+
+
+def value(text, field):
+    if field not in ("rand", "path") and re.fullmatch(r"[0-9a-f]{8}", text):
+        number = struct.unpack(">f", bytes.fromhex(text))[0]
+        return "%.5g" % number if 1e-6 < abs(number) < 1e9 or number == 0 else text
+    return text
+
+
+def read_trace(path):
+    records = {}
+    for line in open(path):
+        m = re.match(r"PT (\d+) ([SP]|A \d+) (.*)", line)
+        if m:
+            for field in m.group(3).split():
+                name, _, values = field.partition("=")
+                records[int(m.group(1)), m.group(2), name] = values
+    return records
+
+
+def compare(args):
+    """Per field: the first update where the traces differ, and by how much there and at the end."""
+    a, b = read_trace(args.a), read_trace(args.b)
+    updates = sorted({k[0] for k in a} & {k[0] for k in b})
+    if not updates:
+        sys.exit("no update in common")
+    first, last = {}, {}
+    for key in sorted(set(a) & set(b)):
+        if a[key] != b[key]:
+            name = key[1][0] + " " + key[2]
+            first.setdefault(name, key)
+            last[name] = key
+    same = sum(all(a.get(k) == b.get(k) for k in a if k[0] == u) for u in updates)
+    print("%d updates in common, up to %d; %d the same in every field" % (len(updates), updates[-1], same))
+    for name, key in sorted(first.items(), key=lambda x: x[1][0]):
+        show = lambda k: "%s: %s | %s" % (k[1], *(",".join(value(v, k[2]) for v in t[k].split(",")) for t in (a, b)))
+        print("  %-8s from %-5d %s   ... at %d %s" % (name, key[0], show(key), last[name][0], show(last[name])))
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--work", type=Path, default=os.environ.get("MOHRS_DOLPHIN"), help="or MOHRS_DOLPHIN")
+    parser.add_argument("--decomp", type=Path, default=ROOT.parent / "moh-rising-sun")
+    commands = parser.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("setup")
+    p.add_argument("disc")
+    p.add_argument("dolphin")
+    p = commands.add_parser("record")
+    p.add_argument("levels", nargs="+")
+    p.add_argument("--every", type=int, default=5)
+    p.add_argument("--length", type=int, default=1500)
+    p.add_argument("--vsyncs", type=int, default=2)
+    p.add_argument("--seconds", type=int, default=300)
+    p.add_argument("--draws", action="store_true", help="also print the callers of every random number")
+    p = commands.add_parser("maths")
+    p.add_argument("--seconds", type=int, default=120)
+    p = commands.add_parser("compare")
+    p.add_argument("a")
+    p.add_argument("b")
+    args = parser.parse_args()
+    if args.command == "compare":
+        return compare(args)
+    if args.work is None:
+        parser.error("--work, a folder on a Windows drive")
+    if args.command == "setup":
+        return setup(args)
+    if args.command == "maths":
+        args.decomp = args.decomp.resolve()
+        return maths(args)
+    program, offset = make_program(args.decomp.resolve(), ROOT / "build/original", args.every, args.length, args.vsyncs,
+                                   args.draws)
+    return 0 if all([play(args, program, offset, level) for level in args.levels]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -35,8 +35,11 @@ __attribute__((used)) static void (CAIStatus::*const setVarValue)(aistatus_var, 
 
 // The game's rand and srand (pc/game_prelude.h renames them): Newlib's (src/newlib/stdlib/rand.c in the decomp).
 static unsigned int randNext = 1;
+extern "C" void pcParityDraw(void);  // pc/parity.h
 void srand(unsigned int seed) { randNext = seed; }
+extern "C" unsigned int ParityRandom(void) { return randNext; }  // pc/parity.h
 int rand() {
+  pcParityDraw();
   randNext = randNext * 1103515245 + 12345;
   return static_cast<int>(randNext & 0x7fffffff);
 }

@@ -1,6 +1,7 @@
 // A small harness for the PC SDK tests. Every test runs in its own process,
 // since the SDK's state is global, as on the console: pc_sdk_tests <name>.
 #pragma once
+#undef log  // game_prelude.h's, in the tests built like game code
 
 #include <dolphin/os.h>
 
