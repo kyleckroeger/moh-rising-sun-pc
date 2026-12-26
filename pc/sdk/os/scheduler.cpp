@@ -350,6 +350,7 @@ void sandboxCall(System& s, const char* function) {
   static const char* const kHarmless[] = {
       "OSDisableInterrupts", "OSEnableInterrupts", "OSRestoreInterrupts", "OSGetTime", "OSGetTick",
       "OSGetCurrentThread", "OSIsThreadTerminated", "pcOSSafePoint", "OSGetSystemTime",
+      "OSLockMutex", "OSUnlockMutex",  // free when the sandbox began (pcOSSandboxReady), and unlocked as often as locked
   };
   for (const char* name : kHarmless) {
     if (std::strcmp(function, name) == 0) {
@@ -561,6 +562,17 @@ using namespace pc::os;
 bool pc::os::quiet(const System& s) {
   return s.initialized && s.inHandler == 0 && s.pending.empty() &&
          (s.current == nullptr || (s.spinner != nullptr && s.current == s.spinner));
+}
+
+extern "C" BOOL pcOSSandboxReady(void) {
+  System& s = sys();
+  Lock lk(s.lock);
+  for (const auto& [handle, mutex] : s.mutexes) {
+    if (mutex.owner != nullptr && mutex.owner != tlsSelf) {
+      return FALSE;
+    }
+  }
+  return TRUE;
 }
 
 extern "C" void pcOSSandboxBegin(void) {

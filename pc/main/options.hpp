@@ -16,6 +16,9 @@ struct Options {
   int winAfter = 0;          // win each level after this many updates (start_level.hpp)
   std::string presses;       // scripted input (keyboard.hpp)
   std::string aspect;        // fill or original; empty: settings.ini's
+  bool widePass = true;      // --wide-pass off
+  int dumpMemory = 0;        // with wideStats: also write game memory at this frame
+  std::string wideStats;     // write the wide pass's costs here
   int width = 0;             // the window, or the picture with --headless; 0 for the default
   int height = 0;
   int dumpEvery = 60;

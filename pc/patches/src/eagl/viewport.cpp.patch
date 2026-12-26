@@ -59,3 +59,24 @@
          view->BeginView();
      previous = 0;
  }
+@@ -327,6 +326,20 @@
+     d = -d;
+     if (d > radius)
+         return false;
++    if (privateData.projectionType == 0 && pcWideGuard()) {
++        // PC: the wide pass tests against the whole screen's sides (pc/widescreen.h), as below.
++        f32 scale[2];
++        pcWideCullScales(&scale[0], &scale[1]);
++        for (int i = 0; i < 4; ++i) {
++            float tangent = privateData.sidePlanes[i].tangent * scale[i / 2];
++            float side = (p.z * tangent + (i < 2 ? p.x : p.y)) / sqrtf(1.0f + tangent * tangent);
++            if (i == 0 || i == 3)
++                side = -side;
++            if (side > radius)
++                return false;
++        }
++        return true;
++    }
+     if (privateData.projectionType == 0) {
+         d = p.z * privateData.sidePlanes[1].tangent + p.x;
+         if (d > 0.0f) {

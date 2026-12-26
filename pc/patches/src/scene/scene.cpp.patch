@@ -1,6 +1,13 @@
 --- a/src/scene/scene.cpp
 +++ b/src/scene/scene.cpp
-@@ -25,7 +25,7 @@
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction from GR8E69 scene.cpp, with Medal of Honor: Frontline (CC0) as a semantic reference. See
+ // docs/SceneNode.md and docs/research/scene-constraints.md.
++#include <pc/widescreen.h>  // PC
+ #include "DwiContainers.h"
+ #include "profile.h"
+ #include <map>
+@@ -25,7 +26,7 @@
  static const float MinTimeStep = 1.0f / 64.0f;
  
  CScene::SExclusionEntry::SExclusionEntry(const ISceneNode *a, const ISceneNode *b, float v) {
@@ -9,3 +16,24 @@
          low = a;
          high = b;
      } else {
+@@ -665,12 +666,18 @@
+     visibleShadows.clear();
+     visibleProjectors.clear();
+     for (CLight *light = firstLight; light; light = light->nextLight) {
+-        if (light->IsVisible(context))
++        if (light->IsVisible(context)) {
++            if (pcWideGuard() && visibleLights.size() >= visibleLights.capacity)  // PC: the wide pass sees more
++                break;
+             visibleLights.push_back(light);
++        }
+     }
+     for (CProjector *projector = firstProjector; projector; projector = projector->nextProjector) {
+-        if (projector->enabled250 && projector->IsVisible(context))
++        if (projector->enabled250 && projector->IsVisible(context)) {
++            if (pcWideGuard() && visibleProjectors.size() >= visibleProjectors.capacity)  // PC
++                break;
+             visibleProjectors.push_back(projector);
++        }
+     }
+     Lock();
+     context.InitCommands();

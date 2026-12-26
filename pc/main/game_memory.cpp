@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <vector>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -32,10 +33,13 @@ namespace {
 constexpr uintptr_t kAlignment = 64 * 1024;
 static_assert(pc::kGameMemoryAddress % kAlignment == 0);
 
+bool g_watched = false;
+
 __attribute__((constructor(102))) void createGameMemory() {
   // Zeroed, like calloc's.
   void* block = VirtualAlloc(reinterpret_cast<void*>(pc::kGameMemoryAddress), pc::kGameMemory,
-                             MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+                             MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE);
+  g_watched = block != nullptr;
   if (block == nullptr) {
     block = std::calloc(1, pc::kGameMemory + kAlignment);
   }
@@ -53,6 +57,26 @@ __attribute__((constructor(102))) void createGameMemory() {
 }  // namespace
 
 namespace pc {
+
+bool gameMemoryWriteWatched() { return g_watched; }
+
+bool takeWrittenPages(std::vector<u32>& pages) {
+  static std::vector<void*> addresses(kGameMemoryPages);
+  pages.clear();
+  if (!g_watched) {
+    return false;
+  }
+  ULONG_PTR count = addresses.size();
+  DWORD pageSize = 0;
+  auto* memory = reinterpret_cast<unsigned char*>(OSBaseAddress);
+  if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, memory, kGameMemory, addresses.data(), &count, &pageSize) != 0) {
+    return false;
+  }
+  for (ULONG_PTR i = 0; i < count; ++i) {
+    pages.push_back(static_cast<u32>((static_cast<unsigned char*>(addresses[i]) - memory) / kGameMemoryPage));
+  }
+  return true;
+}
 
 void initOS() {
   // A size of 0 makes OSInit keep the MEM1 above; it resets the arena.

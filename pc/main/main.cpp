@@ -14,6 +14,7 @@
 #include "original_data.hpp"
 #include "restart.hpp"
 #include "settings.hpp"
+#include "wide_pass.hpp"
 #include "widescreen.hpp"
 #include "start_level.hpp"
 
@@ -90,6 +91,8 @@ void initPicture() {
     aspect = g_options.headless ? "original" : pc::settings().get("aspect");
   }
   pc::setAspect(aspect != "original");
+  pc::initWidePass(g_options.widePass);
+  pc::initWideStats(g_options.wideStats, g_options.dumpMemory);
   pc::setHudEdges(pc::settings().get("hud") != "center");
 }
 
@@ -129,6 +132,7 @@ void onFrame(void*, BOOL black) {
   }
   ++g_frames;
   pc::endMouseFrame();
+  pc::endWidePassFrame(g_frames);
   aurora_end_frame();
   pumpEvents();
   if (g_options.exitAfter != 0 && g_frames >= g_options.exitAfter && !pc::frameDumpPending()) {

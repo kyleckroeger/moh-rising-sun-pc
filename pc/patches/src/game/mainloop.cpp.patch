@@ -1,6 +1,14 @@
 --- a/src/game/mainloop.cpp
 +++ b/src/game/mainloop.cpp
-@@ -689,7 +689,7 @@
+@@ -24,6 +24,7 @@
+ extern float g_countTickPlayDemoMovie;
+ extern int g_bAudioIsDone;
+ 
++#include <pc/widescreen.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "DwiContainers.h"
+@@ -689,7 +690,7 @@
      for (int i = 0; i < g_NumPlayers; ++i) {
          if (g_pPlayers[i]) {
              // The constructor installs the BSGO_Player vtable at +0x10e0.
@@ -9,3 +17,40 @@
              delete (ISceneNode *)g_pPlayers[i];
              g_pPlayers[i] = 0;
          }
+@@ -936,7 +937,17 @@
+ }
+ 
+ static inline void PrepareView(CCamera &camera, CViewport &vp) {
++    // PC: in the wide pass, the planes of the whole screen's view (pc/widescreen.h). The projection stays the game's.
++    float pcX = camera.projectionX, pcY = camera.projectionY;
++    if (pcWideSceneDraw == 1) {
++        f32 x, y;
++        pcWideCullScales(&x, &y);
++        camera.projectionX *= x;
++        camera.projectionY *= y;
++    }
+     camera.frustum.Set(camera, g_screen, vp);
++    camera.projectionX = pcX;
++    camera.projectionY = pcY;
+     camera.frustum.Transform(camera.localToWorld);
+     g_pDrawContext->SetCamera(camera);
+     g_pDrawContext->SetViewport(vp);
+@@ -997,10 +1008,18 @@
+         }
+     } else {
+         CPlayerObject *player = g_scene.GetPlayer(0);
++        if (pcWidePassBegin()) {  // PC: the picture shown, with its sides complete (pc/widescreen.h)
++            BeginScene(player->camera);
++            if (!g_bCoopMultiplayer)
++                g_pDrawContext->EndDraw();
++            pcWidePassEnd();
++            player = g_scene.GetPlayer(0);
++        }
+         BeginScene(player->camera);
+     }
+     if (!g_bInMultiplayerMode && !g_bCoopMultiplayer)
+         g_pDrawContext->EndDraw();
++    pcWideSceneDone();  // PC: what the game draws is shown again
+     g_fog.Enable(false);
+ 
+     if (g_bInMultiplayerMode || g_bCoopMultiplayer) {

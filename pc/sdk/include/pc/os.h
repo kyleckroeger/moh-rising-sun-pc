@@ -63,6 +63,9 @@ void pcOSSetHostIdle(void (*idle)(void));
  * flag is put back. OS calls it makes that would change the OS's own state
  * (threads, queues, mutexes, alarms) can't be rolled back: they're counted,
  * and pcOSSandboxEnd returns how many, naming each kind once on stderr. */
+/* Whether a sandbox may begin: false while another thread owns a mutex, which
+ * the sandbox could then wait for forever. */
+BOOL pcOSSandboxReady(void);
 void pcOSSandboxBegin(void);
 int pcOSSandboxEnd(void);
 /* For PC SDK code outside the OS (DVD, ARQ): in the sandbox, report `what` as

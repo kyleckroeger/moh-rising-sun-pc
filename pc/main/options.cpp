@@ -26,6 +26,9 @@ other formats Dolphin writes. The environment variable MOH_RISING_SUN_DISC can n
   --size WxH         the window's size, or with --headless the picture's
   --aspect SHAPE     fill: the picture takes the window's shape, and shows more to the sides on a wide one; original:
                      the game's 4:3 shape with black bars. Also aspect = SHAPE in settings.ini; fill by default
+  --wide-pass off    for tests: draw a wider picture's sides only as far as the game's own 4:3 culling goes
+  --wide-stats FILE  for tests: write what the wide pass cost, frame by frame, to FILE as .csv,
+                     with a checksum of game memory; --dump-memory N writes frame N's memory to FILE.mem
   --fullscreen       start in full screen
   --no-vsync         don't wait for the display
   --headless         draw without a window, and play no sound
@@ -99,6 +102,16 @@ Options parseOptions(int argc, char** argv) {
       if (o.aspect != "fill" && o.aspect != "original") {
         fail("--aspect: fill or original, not %s", o.aspect.c_str());
       }
+    } else if (arg == "--wide-pass") {
+      const std::string text = value();
+      if (text != "on" && text != "off") {
+        fail("--wide-pass: on or off, not %s", text.c_str());
+      }
+      o.widePass = text == "on";
+    } else if (arg == "--dump-memory") {
+      o.dumpMemory = number();
+    } else if (arg == "--wide-stats") {
+      o.wideStats = value();
     } else if (arg == "--size") {
       const char* text = value();
       char end = 0;

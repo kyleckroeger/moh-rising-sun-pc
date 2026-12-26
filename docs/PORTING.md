@@ -111,6 +111,12 @@ told, and its culling must stay its own: in Frontline, widening it changed what 
   (`hud = center` in `settings.ini` keeps them in), and the scope's and binoculars' masks get black beside them.
 - The menus are drawn by `ShellManager::RenderImage`, not `CFengInterface`'s copy. In a level, a see-through picture
   over the whole screen is a shade and stretches. Packed colours are in the GameCube's byte order: opacity is `& 0xff`.
-- Not done yet: things outside the game's own 4:3 view are culled, so some are missing at the sides. Frontline draws a
-  second, wider pass and puts game memory back after it (`wide_pass.cpp`).
+- The game culls for its own 4:3 view, so things would be missing at the sides. `Gameloop_Draw` therefore draws the
+  scene twice (`wide_pass.cpp`): first culled for the whole screen, which is the picture shown, after which game memory,
+  the globals and GX are put back; then as on the GameCube, unseen. It costs about 3 ms a frame.
+- Three tests are widened, in the first draw only (`pcWideSceneDraw == 1`): the camera's planes (`PrepareView`), EAGL's
+  `ViewPort::IsSphereInView`, and `CVolCapsule::TestVisibility`, which passes everything. The scene's lists of 20
+  lights, shadows and projectors have no bounds checks, so the first draw stops at their end (`pcWideGuard`).
+- To check it: `--wide-stats FILE` writes a checksum of game memory for every frame, which must be the same with
+  `--wide-pass on` and `off`; `--dump-memory N` writes frame N's memory, to find what differs.
 - Headless runs keep the original shape unless given `--aspect fill`; `--size WxH` sets the picture's size.

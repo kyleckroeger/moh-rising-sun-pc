@@ -1,0 +1,25 @@
+--- a/src/geometry/capsule.cpp
++++ b/src/geometry/capsule.cpp
+@@ -1,4 +1,5 @@
+ // AI-assisted reconstruction from GR8E69 capsule.cpp.
++#include <pc/widescreen.h>  // PC
+ #include "DwiContainers.h"
+ #include "profile.h"
+ #include <map>
+@@ -592,6 +593,7 @@
+ }
+ 
+ int CVolCapsule::TestVisibility(CDrawContext &context) const {
++    const int pcVisible = pcWideGuard() ? 1 : -1;  // PC: the wide pass draws it wherever it is: the test below is for the game's own view
+     CVector3 extent(radius, radius, 0.0f);
+     CVector3 point, lowStart, highStart, lowEnd, highEnd;
+     const CCamera &camera = *context.camera;
+@@ -635,7 +637,7 @@
+     StoreXY(context.screenLow, point);
+     Maximum(point, XYZ(b), XYZ(d));
+     StoreXY(context.screenHigh, point);
+-    return visible;
++    return pcVisible >= 0 ? pcVisible : visible;
+ }
+ 
+ static inline CVector3 Start(const CLine3 &l) {
