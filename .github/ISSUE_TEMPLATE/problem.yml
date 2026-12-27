@@ -1,0 +1,64 @@
+name: Problem report
+description: The game crashed, wouldn't start, or did something wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. The log and, after a crash, the crash dump are what make a problem possible to fix.
+        Both are in the `logs` folder of the user folder: `%APPDATA%\Medal of Honor Rising Sun\logs` (paste that into
+        Explorer's address bar), or `logs` in the folder you gave with `--user`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you were doing, what you expected, and what happened instead. Which level, and roughly where, if it was in a level.
+    validations:
+      required: true
+  - type: textarea
+    id: again
+    attributes:
+      label: Does it happen again?
+      description: Every time, sometimes, or once? If you can make it happen, how.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log file
+      description: |
+        Drag `moh_rising_sun.log` from the `logs` folder into this box. If you have started the game again since the
+        problem, the right log is `moh_rising_sun.1.log` (or `.2`, `.3`, `.4` for older runs).
+    validations:
+      required: true
+  - type: textarea
+    id: dump
+    attributes:
+      label: Crash dump
+      description: |
+        If the game crashed, its message names a `crash-DATE-TIME.dmp` file in the same folder. GitHub doesn't take
+        `.dmp` files, so zip it first (right-click it, Compress to ZIP file) and drag the `.zip` here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: |
+        The first line of the log names it, for example `1.0.0 (fc022f0613, built ...)`. Or, in PowerShell in the
+        game's folder: `.\moh_rising_sun.exe --version | Out-Host`.
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Windows version and graphics card
+      description: |
+        For example `Windows 11 24H2, NVIDIA RTX 3060` (the log's second line and its `Detected GPU` lines name them
+        too). A laptop with two graphics chips: say so.
+  - type: input
+    id: disc
+    attributes:
+      label: Disc image format
+      description: The kind of file you chose for your discs, for example `.iso` or `.rvz`, and whether you have disc 2.
+  - type: textarea
+    id: anything
+    attributes:
+      label: Anything else
+      description: Screenshots, settings you changed (F1, settings.ini or bindings.ini), a controller, more than one monitor, and so on.

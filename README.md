@@ -23,10 +23,12 @@ On WSL, with CMake, Ninja and Python 3, and [llvm-mingw](https://github.com/msto
     cmake -S . -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/windows-x64.cmake
     ninja -C build/windows -j4
 
-The game is then in `build/windows/moh-rising-sun`. `python3 tools/package.py` makes the zips, `ctest` in
-`build/windows` runs the tests, `python3 tools/golden.py check DISC` checks that play
-hasn't changed, and `python3 tools/soak.py` plays the game at random and reports crashes.
-[docs/PORTING.md](docs/PORTING.md) says how the port works.
+The game is then in `build/windows/moh-rising-sun`, and `python3 tools/package.py` makes the zips.
+
+- [docs/PORTING.md](docs/PORTING.md): how the port works, and where to edit the game's source.
+- [docs/TESTING.md](docs/TESTING.md): the tests and checks, and which to run when.
+- [docs/SETTINGS.md](docs/SETTINGS.md): every setting and its values in `settings.ini`.
+- [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md): making a release.
 
 ## Legal
 

@@ -51,7 +51,8 @@ VC_RUNTIME = {"vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp14
 
 
 def version():
-    text = open(os.path.join(ROOT, "pc", "main", "version.h")).read()
+    with open(os.path.join(ROOT, "pc", "main", "version.h")) as f:
+        text = f.read()
     m = re.search(r'#define PC_VERSION_STRING "([^"]+)"', text)
     if not m:
         sys.exit("pc/main/version.h: no PC_VERSION_STRING")
@@ -68,7 +69,8 @@ class PE:
 
     def __init__(self, path):
         self.path = path
-        data = self.data = open(path, "rb").read()
+        with open(path, "rb") as f:
+            data = self.data = f.read()
         pe = struct.unpack_from("<I", data, 0x3C)[0]
         if data[pe:pe + 4] != b"PE\0\0":
             raise ValueError("%s: not a PE file" % path)
@@ -156,7 +158,8 @@ def check_imports(folder):
 
 def vc_runtime_check():
     """pc/main/vc_runtime.cpp's runtime DLLs (lower case) and the version it requires, (major, minor)."""
-    text = open(os.path.join(ROOT, "pc", "main", "vc_runtime.cpp")).read()
+    with open(os.path.join(ROOT, "pc", "main", "vc_runtime.cpp")) as f:
+        text = f.read()
     major = re.search(r"kNeedMajor = (\d+);", text)
     minor = re.search(r"kNeedMinor = (\d+);", text)
     dlls = re.search(r"kRuntimeDlls\[\] = \{([^}]*)\}", text)

@@ -193,7 +193,7 @@ def disc_file(f, name):
 def events(path):
     """A hash for each record of a trace, of all but positions, speeds and angles, whose last bits may differ."""
     found = {}
-    for line in open(path):
+    for line in Path(path).read_text().splitlines():
         m = re.match(r"PT (\d+) ([SPA])\b(.*)", line)
         if m:
             kept = [f for f in m[3].split() if f.split("=")[0] not in ("pos", "vel", "yaw", "pitch")]
@@ -307,7 +307,7 @@ def value(text, field):
 
 def read_trace(path):
     records = {}
-    for line in open(path):
+    for line in Path(path).read_text().splitlines():
         m = re.match(r"PT (\d+) ([SP]|A \d+) (.*)", line)
         if m:
             for field in m.group(3).split():
