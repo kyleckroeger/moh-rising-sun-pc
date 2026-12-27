@@ -420,6 +420,10 @@ int main(int argc, char** argv) {
     return 2;
   }
 
+  if (!g_options.healthLog.empty() && !pc::setHealthLog(g_options.healthLog)) {
+    std::fprintf(stderr, "--health-log: can't write %s\n", g_options.healthLog.c_str());
+    return 2;
+  }
   pc::setWinAfter(g_options.winAfter);
   pc::setWarp(g_options.warp);
   pc::setSaveAfter(g_options.saveAfter);

@@ -76,6 +76,8 @@ Without either, the game asks once and remembers the image in settings.ini.
   --warp N           for tests: every N updates, move the player to a random place in the level
   --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
   --save-after N     for tests: after N updates in a level, put the player beside its first save point
+  --health-log FILE  for tests: write a line for each update of a level: its number, the player's health, rounds in the
+                     weapon and in reserve, then each soldier's health as NUMBER:HEALTH
   --win-after N      for tests: win each level after N updates, as its script would
   --restart-every N:LEVEL,...  for tests: every N frames, start the next of these levels (1 to 5 and 11, over and
                      over) as the settings' level select does
@@ -169,6 +171,8 @@ Options parseOptions(int argc, char** argv) {
       o.level = value();
     } else if (arg == "--save-after") {
       o.saveAfter = number();
+    } else if (arg == "--health-log") {
+      o.healthLog = value();
     } else if (arg == "--win-after") {
       o.winAfter = number();
     } else if (arg == "--parity") {

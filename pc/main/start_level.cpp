@@ -13,6 +13,8 @@ int g_warpEvery = 0;
 int g_saveAfter = 0;
 int g_warpUpdates = 0;
 unsigned g_random = 1;
+std::FILE* g_healthLog = nullptr;
+unsigned g_healthUpdates = 0;
 }  // namespace
 
 bool pc::setStartLevel(const std::string& name) {
@@ -28,6 +30,19 @@ void pc::setWarp(int updates) {
 }
 
 void pc::setSaveAfter(int updates) { g_saveAfter = updates; }
+
+bool pc::setHealthLog(const std::string& path) {
+  g_healthLog = std::fopen(path.c_str(), "w");
+  return g_healthLog != nullptr;
+}
+
+extern "C" BOOL pcHealthLog(void) { return g_healthLog != nullptr; }
+
+extern "C" void pcHealthLogPlayer(float health, int clip, int reserve) {
+  std::fprintf(g_healthLog, "\n%u %g %d %d", ++g_healthUpdates, health, clip, reserve);
+}
+
+extern "C" void pcHealthLogSoldier(int index, float health) { std::fprintf(g_healthLog, " %d:%g", index, health); }
 
 void pc::rebootStartLevel() { g_updates = g_warpUpdates = 0; }
 

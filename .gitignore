@@ -4,3 +4,4 @@ research_notes/
 # Builds and generated game source
 build/
 __pycache__/
+.cache/

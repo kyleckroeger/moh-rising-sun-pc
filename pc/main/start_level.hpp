@@ -17,6 +17,9 @@ void setWarp(int updates);
 // --save-after: put the player beside the level's first save point after this many updates.
 void setSaveAfter(int updates);
 
+// --health-log: write the player's and the soldiers' health to this file, a line an update. False if it can't be made.
+bool setHealthLog(const std::string& path);
+
 // The in-place restart (inplace_restart.hpp).
 void rebootStartLevel();
 

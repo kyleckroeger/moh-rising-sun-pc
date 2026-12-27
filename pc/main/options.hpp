@@ -19,6 +19,7 @@ struct Options {
   std::string audioOutput;   // shared, exclusive or sdl; empty: settings.ini's, else shared
   std::string restartState;  // the block the last run left (restart.cpp)
   std::string level;         // start here (start_level.hpp)
+  std::string healthLog;     // the player's and the soldiers' health, a line an update (start_level.hpp)
   int winAfter = 0;          // win each level after this many updates (start_level.hpp)
   std::string presses;       // scripted input (keyboard.hpp)
   std::string aspect;        // fill or original; empty: settings.ini's

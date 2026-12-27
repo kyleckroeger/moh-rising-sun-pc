@@ -171,9 +171,24 @@ uintptr_t nextRdataPointer(uintptr_t p) {
   return at == g_rdataPointers.end() ? g_rdataEnd : *at;
 }
 
+// The upper part of a pointer into the program, left in memory used again after a small field was written over its lower
+// 16 bits: a bool and a byte set to 0 (EAGLAnim's FnCompoundChannel), or the last of an odd number of 16-bit indices
+// (after a run of them, one more than the one before). What such an address points to is chance: they count as the same.
+constexpr uint64_t kLeftover = 0x5A5D000000000000ull;
+
+bool endsIndexRun(const unsigned char* p, size_t i) {
+  uint16_t run[3];
+  if (i < 4) {
+    return false;
+  }
+  std::memcpy(run, p + i - 4, 6);
+  return run[0] + 1 == run[1] && run[1] + 1 == run[2];
+}
+
 // A pointer into the program as a value that only depends on what it points to. In order:
 //  - into the game's globals: its offset there, which only game code changes;
 //  - to a symbol: its name;
+//  - with its lower 16 bits 0: kLeftover;
 //  - into .rdata, to anything but a pointer stored there: the bytes from there to a NUL (at most 1 KB, and never
 //    into a stored pointer, whose value is the build's). Most of .rdata has no symbols: string literals (named by
 //    their text, "" too) and other unnamed constants, so the nearest symbol before them, and the offset from it,
@@ -191,6 +206,9 @@ uint64_t imagePointer(uint64_t v) {
   }
   const auto at = std::upper_bound(g_symbolAddress.begin(), g_symbolAddress.end(), v);
   const bool exact = at != g_symbolAddress.begin() && at[-1] == v;
+  if (!exact && (v & 0xFFFF) == 0) {
+    return kLeftover;
+  }
   if (!exact && v >= g_rdata && v < g_rdataEnd) {
     const uintptr_t pointer = nextRdataPointer(v > g_rdata + 7 ? v - 7 : g_rdata);
     if (pointer > v || pointer + 8 <= v) {  // not inside a stored pointer
@@ -230,7 +248,7 @@ void normalize(const unsigned char* p, size_t size, unsigned char* out) {
     } else if (high == kFixedStackHigh) {
       value = 0x3C3C000000000000ull;
     } else if (v - g_imageBase < g_imageEnd - g_imageBase) {
-      value = imagePointer(v);
+      value = endsIndexRun(p, i) ? kLeftover : imagePointer(v);
     } else if ((i & 7) == 0 && (v & 7) == 0) {
       value = g_seen.try_emplace(v, g_seen.size()).first->second ^ 0xC3C3000000000000ull;
     } else {

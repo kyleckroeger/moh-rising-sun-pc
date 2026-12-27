@@ -23,6 +23,12 @@ int pcSavePointNow(void);
 /* Called after each update: --warp's random number (not 0) when the player should be moved somewhere now, or 0. */
 unsigned int pcWarpNow(void);
 
+/* --health-log, once an update of a level: whether it was asked for; then the player, then each soldier there is, by
+ * its place in the AI's list. */
+BOOL pcHealthLog(void);
+void pcHealthLogPlayer(float health, int clip, int reserve);
+void pcHealthLogSoldier(int index, float health);
+
 #ifdef __cplusplus
 }
 #endif
