@@ -74,7 +74,7 @@ Report ($r.Code -eq 0 -and $m.Success -and $r.Text.Contains("$($m.Groups[1].Valu
 $r = RunGame $exe @("--user", $user, "--verify-disc", $Disc) "verify"
 Report ($r.Code -eq 0 -and $r.Text -match "a good dump") "--verify-disc: exit $($r.Code)"
 
-$r = RunGame $exe (@("--user", $user, "--headless", "--lockstep", "--level", "1", "--exit-after", "$Frames") + $graphics + @($Disc)) "play"
+$r = RunGame $exe (@("--user", $user, "--headless", "--lockstep", "--level", "1_1", "--exit-after", "$Frames") + $graphics + @($Disc)) "play"
 $log = Join-Path $user "logs\moh_rising_sun.log"
 Report ($r.Code -eq 0) "headless run of level 1 for $Frames frames: exit $($r.Code)"
 Report (Test-Path $log) "the log is written to the user folder ($log)"
