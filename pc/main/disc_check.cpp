@@ -28,19 +28,21 @@ constexpr int kRevision = 0;
 constexpr const char* kTitles[2] = {"Medal of Honor: Rising Sun (USA, GR8E69, revision 0), disc 1",
                                     "Medal of Honor: Rising Sun (USA, GR8E69, revision 0), disc 2"};
 
-// Disc 1: SHA-1 of the game's files as gameFilesHash() reads them: main.dol, the apploader, then every file and folder of the
-// disc's file system in its order, each as its path, a NUL, its size (4 bytes, little-endian) and its bytes. Only
+// SHA-1 of each disc's game files as gameFilesHash() reads them: main.dol, the apploader, then every file and folder of
+// the disc's file system in its order, each as its path, a NUL, its size (4 bytes, little-endian) and its bytes. Only
 // what the game reads counts, so a good dump hashes the same as an ISO, RVZ, CISO, GCZ, WIA or scrubbed image.
-// Computed from the 1:1 image with the hash below, whose three programs are the ones the decomp checks. Disc 2 has no
-// hash here yet, so only its header is checked.
-constexpr char kGameFilesSha1[] = "1b93aec65776b9f7b7416f074a748563a76092c7";
+// Computed from the 1:1 images with the hashes below, whose three programs are the ones the decomp checks. Disc 2 is
+// checked by --verify-disc only: in play just its header is, so that changing discs doesn't wait for the hash.
+constexpr const char* kGameFilesSha1[2] = {"1b93aec65776b9f7b7416f074a748563a76092c7",
+                                           "1bc8ccf68355aa04cdeeda0735d11c6924d6db97"};
 
 // The game program on the disc, as the decomp checks it (extern/decomp/config/GR8E69/target.json).
 constexpr char kElfName[] = "MOH3RDVD.ELF";
 constexpr char kElfSha1[] = "dd797412be7d631e78c98f194a1bb47981174d75";
 
-// That whole 1:1 image. RVZ and WIA images carry the original's SHA-1, which is compared with this.
-constexpr char kImageSha1[] = "5a14fe7fbb7d7da17c0fe8c6cc0f803779a33c21";
+// Those whole 1:1 images. RVZ and WIA images carry the original's SHA-1, which is compared with this.
+constexpr const char* kImageSha1[2] = {"5a14fe7fbb7d7da17c0fe8c6cc0f803779a33c21",
+                                       "cf590999919364772ccea35ddd47bfa81a34f74a"};
 
 constexpr char kWindowTitle[] = "Medal of Honor Rising Sun";
 
@@ -292,11 +294,11 @@ Result check(const std::string& path, int number, bool full, bool useCache) {
     result.problem = header.problem;
     return result;
   }
-  if (number == 0 && !header.imageSha1.empty()) {
+  if (!header.imageSha1.empty()) {
     std::fprintf(stderr, "disc image: the original image's SHA-1 is %s%s\n", header.imageSha1.c_str(),
-                 header.imageSha1 == kImageSha1 ? " (the known good dump)" : " (not the known good dump)");
+                 header.imageSha1 == kImageSha1[number] ? " (the known good dump)" : " (not the known good dump)");
   }
-  if (!full || number != 0) {
+  if (!full) {
     return result;
   }
   const std::string id = identity(path);
@@ -316,15 +318,15 @@ Result check(const std::string& path, int number, bool full, bool useCache) {
                  files.sha1.c_str(), kElfName, files.elfSha1.c_str());
     result.filesSha1 = files.sha1;
     result.elf = files.elfSha1 == kElfSha1 ? 1 : 0;
-    if (!id.empty()) {
+    if (number == 0 && !id.empty()) {
       settings().set("disc_check", id + " " + files.sha1);
       settings().save();
     }
   }
-  if (result.filesSha1 != kGameFilesSha1 && result.filesSha1 != settings().get("disc_accepted")) {
+  if (result.filesSha1 != kGameFilesSha1[number] && result.filesSha1 != settings().get("disc_accepted")) {
     result.problem = std::string("The game's files in this disc image don't match a good dump of ") + kTitles[number] +
                      ". The image may be damaged, cut short or modified, and the game may not work.\n\n"
-                     "Expected SHA-1 of the game's files: " + kGameFilesSha1 + "\nThis image's: " + result.filesSha1 +
+                     "Expected SHA-1 of the game's files: " + kGameFilesSha1[number] + "\nThis image's: " + result.filesSha1 +
                      (result.elf == 1   ? std::string("\nThe game program (") + kElfName + ") is intact; other files differ."
                       : result.elf == 0 ? std::string("\nThe game program (") + kElfName + ") differs too."
                                         : std::string()) +
@@ -490,12 +492,21 @@ std::string pickSecondDisc() {
 }
 
 int verifyDisc(const std::string& path) {
-  const Result result = check(path, 0, true, false);
+  // Either disc: the one its header says it is.
+  int number = 0;
+  {
+    std::string problem;
+    NodDiscHeader header{};
+    if (const Nod disc = openDisc(path, &problem); disc && nod_disc_header(disc.get(), &header) == NOD_RESULT_OK) {
+      number = header.disc_num == 1 ? 1 : 0;
+    }
+  }
+  const Result result = check(path, number, true, false);
   if (!result.problem.empty()) {
     std::fprintf(stderr, "%s\n", result.problem.c_str());
     return 1;
   }
-  std::fprintf(stderr, "%s: a good dump of %s\n", path.c_str(), kTitles[0]);
+  std::fprintf(stderr, "%s: a good dump of %s\n", path.c_str(), kTitles[number]);
   return 0;
 }
 

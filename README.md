@@ -11,8 +11,8 @@ emulator. **No game data is included**: it plays your own copy, from disc images
 
 What it needs, how to start it, the keys and where its files are: [PLAYING.txt](pc/release/PLAYING.txt).
 
-The campaign on disc 1 is what has been tested so far. Disc 2's levels, multiplayer maps, split screen and online play
-are not done.
+The campaign plays from the first level to the last, over both discs. The multiplayer maps can be played alone, against
+the game's own bots; split screen and online play are not done.
 
 ## Building
 

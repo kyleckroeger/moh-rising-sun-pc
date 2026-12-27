@@ -89,34 +89,74 @@ struct DumpJob {
   bool written;
 };
 
+constexpr wchar_t kDumpWriter[] = L"--write-crash-dump";
+
 // Only the .exe's globals (the port's and the game's, about a megabyte): the graphics DLLs' would make a dump 30 MB.
-BOOL CALLBACK dumpFilter(void*, const PMINIDUMP_CALLBACK_INPUT input, PMINIDUMP_CALLBACK_OUTPUT output) {
-  if (input->CallbackType == ModuleCallback &&
-      input->Module.BaseOfImage != reinterpret_cast<ULONG64>(&__ImageBase)) {
+BOOL CALLBACK dumpFilter(void* exe, const PMINIDUMP_CALLBACK_INPUT input, PMINIDUMP_CALLBACK_OUTPUT output) {
+  if (input->CallbackType == ModuleCallback && input->Module.BaseOfImage != reinterpret_cast<ULONG64>(exe)) {
     output->ModuleWriteFlags &= ~ModuleWriteDataSeg;
   }
   return TRUE;
 }
 
-// On a thread of its own, as MiniDumpWriteDump's documentation asks: the crashed thread's stack may be nearly gone.
-DWORD WINAPI writeDump(void* param) {
-  auto& job = *static_cast<DumpJob*>(param);
-  HANDLE file = CreateFileW(job.path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (file == INVALID_HANDLE_VALUE) {
-    return 0;
+// The .exe started by a crashed game (writeDump) to write its dump: PROCESS THREAD EXCEPTION EXE FILE. The game can't
+// write its own: that suspends its other threads, and waits for ever if one of them holds the heap's lock.
+bool isDumpWriter() {
+  int count = 0;
+  wchar_t** words = CommandLineToArgvW(GetCommandLineW(), &count);
+  if (words == nullptr || count != 7 || std::wcscmp(words[1], kDumpWriter) != 0) {
+    LocalFree(words);
+    return false;
   }
-  MINIDUMP_EXCEPTION_INFORMATION exception{job.threadId, job.info, FALSE};
+  const DWORD processId = std::wcstoul(words[2], nullptr, 10);
+  MINIDUMP_EXCEPTION_INFORMATION exception{static_cast<DWORD>(std::wcstoul(words[3], nullptr, 10)),
+                                           reinterpret_cast<EXCEPTION_POINTERS*>(std::wcstoull(words[4], nullptr, 16)),
+                                           TRUE};
+  void* exe = reinterpret_cast<void*>(std::wcstoull(words[5], nullptr, 16));
+  HANDLE process = OpenProcess(PROCESS_ALL_ACCESS, FALSE, processId);
+  HANDLE file = process == nullptr ? INVALID_HANDLE_VALUE
+                                   : CreateFileW(words[6], GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    TerminateProcess(GetCurrentProcess(), 1);
+  }
   // Every thread's stack and registers, what their stacks point to, and the .exe's globals (dumpFilter). Not the
   // heap or game memory, so dumps stay small.
   const auto type = static_cast<MINIDUMP_TYPE>(MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithDataSegs |
                                                MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
-  MINIDUMP_CALLBACK_INFORMATION callback{dumpFilter, nullptr};
-  job.written = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, type, &exception, nullptr,
-                                  &callback) != FALSE;
+  MINIDUMP_CALLBACK_INFORMATION callback{dumpFilter, exe};
+  const bool written = MiniDumpWriteDump(process, processId, file, type, &exception, nullptr, &callback) != FALSE;
   CloseHandle(file);
-  if (!job.written) {
-    DeleteFileW(job.path);
+  if (!written) {
+    DeleteFileW(words[6]);
   }
+  TerminateProcess(GetCurrentProcess(), written ? 0 : 1);
+  return true;
+}
+
+// On a thread of its own: the crashed thread's stack may be nearly gone.
+DWORD WINAPI writeDump(void* param) {
+  auto& job = *static_cast<DumpJob*>(param);
+  static wchar_t exe[1024], command[2600];
+  GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
+  std::swprintf(command, std::size(command), L"\"%ls\" %ls %lu %lu %llx %llx \"%ls\"", exe, kDumpWriter,
+                GetCurrentProcessId(), job.threadId, static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(job.info)),
+                static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&__ImageBase)), job.path);
+  STARTUPINFOW start{};
+  start.cb = sizeof start;
+  PROCESS_INFORMATION writer{};
+  if (CreateProcessW(exe, command, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &start, &writer) == 0) {
+    return 0;
+  }
+  DWORD code = 1;
+  if (WaitForSingleObject(writer.hProcess, 25000) == WAIT_OBJECT_0) {
+    GetExitCodeProcess(writer.hProcess, &code);
+  } else {
+    TerminateProcess(writer.hProcess, 1);
+  }
+  job.written = code == 0;
+  CloseHandle(writer.hThread);
+  CloseHandle(writer.hProcess);
   return 0;
 }
 
@@ -233,6 +273,9 @@ void printStalled(unsigned long threadId) {
 }
 
 __attribute__((constructor(101))) void install() {
+  if (isDumpWriter()) {
+    return;
+  }
   SetUnhandledExceptionFilter(onException);
   AddVectoredExceptionHandler(0, onHeapCorruption);
   ULONG reserve = 64 * 1024;  // so that a stack overflow on the main thread leaves onException room to report it

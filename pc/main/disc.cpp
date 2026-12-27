@@ -105,6 +105,8 @@ void pc::rebootDisc() {
   }
 }
 
+std::string pc::currentDisc() { return g_paths[g_number == 1 ? 1 : 0]; }
+
 bool pc::secondDiscKnown() { return !g_paths[1].empty(); }
 
 void pc::chooseSecondDisc() {

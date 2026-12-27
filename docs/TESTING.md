@@ -1,7 +1,7 @@
 # Testing
 
 `DISC` below is your image of disc 1, as Windows names it (`C:\...\disc 1.iso`). Every script's `--help` says more.
-Everything runs headless; nothing here opens a window or makes a sound. Don't rebuild while one runs.
+With disc 2's image beside it, its levels are tested too. Everything runs headless; nothing here opens a window or makes a sound. Don't rebuild while one runs.
 
 | Check | What it covers | Time | Needs |
 |---|---|---|---|
@@ -9,7 +9,7 @@ Everything runs headless; nothing here opens a window or makes a sound. Don't re
 | `python3 -m unittest discover -s tests` | The Python tools, the documents' links, the release folder | 5 s | nothing; more with a build |
 | `python3 tools/golden.py check DISC` | Play is unchanged: hashes of game memory in each level | 1 min | the disc |
 | `python3 tools/original.py check DISC` | Play is as the original program's, from traces kept in `tests/parity` | 30 s | the disc |
-| `python3 tools/checks.py DISC` | The campaign won from end to end, memory over many level changes, the menus by mouse, bad discs and files | 1 min | the disc |
+| `python3 tools/checks.py DISC` | The campaign won from end to end over both discs, the nine multiplayer maps, memory over many level changes, the menus by mouse, bad discs and files | 2 min | the disc |
 | `python3 tools/soak.py --disc DISC` | Random play, for crashes | as asked | the disc |
 | `python3 tools/vararg_check.py`, `python3 tools/proto_check.py` | Calls that pass a wrong type, which 64-bit Windows wouldn't forgive | 1 min | the game source |
 
@@ -29,4 +29,4 @@ Recording from the original again needs Dolphin and the decomp's own tools:
 
 ## What no script covers
 
-How it sounds, how it feels with a mouse, full screen on a real display, a level played to its real end, disc 2.
+How it sounds, how it feels with a mouse, full screen on a real display, a level played to its real end.

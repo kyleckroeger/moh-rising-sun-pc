@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The original game in Dolphin as the reference: plays a level with a script and records the parity trace.
 
-    python3 tools/original.py setup DISC.iso DOLPHIN.exe      once: a copy of disc 1 and a Dolphin profile in WORK
+    python3 tools/original.py setup DISC.iso DOLPHIN.exe      once: a copy of the disc and a Dolphin profile in WORK
+                                                              (disc 2's levels need a WORK of their own)
     python3 tools/original.py record 1_1 [1_4 ...]            play the levels in Dolphin; traces go to WORK/LEVEL.txt
     python3 tools/original.py maths                           its maths library's results, for the port's tests
     python3 tools/original.py keep                            the recorded traces' events, hashed, to tests/parity
@@ -32,9 +33,12 @@ import tempfile
 import time
 from pathlib import Path
 
+import golden
+
 ROOT = Path(__file__).resolve().parents[1]
 EVENTS = ROOT / "tests/parity"
 LEVELS = ["1_1", "1_11", "1_2", "1_3", "1_4", "1_5"]
+SECOND = ["1_7", "1_8", "1_9"]  # on disc 2
 PROBE = 0x8049C200  # where the arena starts: the end of the original's stack
 LIMIT = 0x80500000  # the disc's loader (STUBRDVD.ELF) runs from here
 PROGRAM = "MOH3RDVD.ELF"
@@ -356,8 +360,8 @@ def main():
     p = commands.add_parser("keep")
     p.add_argument("levels", nargs="*", default=LEVELS)
     p = commands.add_parser("check")
-    p.add_argument("disc", help="disc 1's image, as Windows names it")
-    p.add_argument("levels", nargs="*", default=LEVELS)
+    p.add_argument("disc", help="disc 1's image, as Windows names it; with disc 2's beside it, its levels too")
+    p.add_argument("levels", nargs="*")
     p.add_argument("--exe", type=Path, default=ROOT / "build/windows/moh-rising-sun/moh_rising_sun.exe")
     p.add_argument("--out", default=None, help="a folder on a Windows drive, for speed")
     p.add_argument("--seconds", type=int, default=120)
@@ -369,6 +373,8 @@ def main():
         return compare(args)
     if args.command == "check":
         args.exe = args.exe.resolve()
+        if not args.levels:
+            args.levels = LEVELS + (SECOND if golden.second_disc(args.disc) else [])
         return check(args)
     if args.work is None:
         parser.error("--work, a folder on a Windows drive")

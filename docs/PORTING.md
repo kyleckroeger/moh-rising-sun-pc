@@ -211,7 +211,8 @@ that keeps a pointer into game memory, a GX texture or a count of the game's upd
 
 ## Checking that play hasn't changed
 
-`python3 tools/golden.py check DISC` plays disc 1's six levels headless with a fixed script (about 40 seconds) and compares
+`python3 tools/golden.py check DISC` plays the levels headless with a fixed script (about a minute; disc 2's
+too if its image is beside disc 1's: its three, and three multiplayer maps) and compares
 hashes of game memory and the game's globals, every 50 frames, with those in `tests/golden`. Run it after any change
 that shouldn't change play. After one that should, or that adds a member to a game class or a global to game code, run
 `record` and say why in the commit.
@@ -224,7 +225,7 @@ that shouldn't change play. After one that should, or that adds a member to a ga
 
 ## Comparing with the original
 
-`tools/original.py` plays disc 1's levels in Dolphin with the original program, a fixed script and a fixed random seed,
+`tools/original.py` plays the campaign's levels in Dolphin with the original program, a fixed script and a fixed random seed,
 and writes a trace: every few updates the random number's state, the scene's counts and every character's position and
 state. The port writes the same trace with `--lockstep --level L --parity FILE`, and `compare` shows where the two
 part. It needs the decompilation's folder set up for building, since the probe is built with the game's own compiler.
@@ -234,7 +235,10 @@ which leads straight to the cause of a difference. What this found:
 - The original's `bool` is four bytes. Ten script built-ins read their argument as `reinterpret_cast<bool *>(args)[1]`,
   a byte of the wrong word here: showing objects, weapons and props from a script always hid them, so in 1_2 and 1_11
   the aircraft never fired. They read the whole word now.
-- The original's compiler fuses products with sums (`tools/game_flags.py`).
+- The original's compiler fuses some products with sums, and in the files it built with `-ffast-math` moves constants
+  about. `tools/game_object.py` compiles the game's source by the same rules, which its first lines give. A last bit
+  that differed was enough, in 1_7, to change which floor the player stood on, his step's sound and every random number
+  after it.
 - Its C library's maths round the last bit differently from Windows'. The game gets Newlib's own (`pc/newlib_math.h`),
   and `tools/original.py maths` made the values the unit test checks them with.
 - `cSoundMan::GetSoundEntries` writes past its list of ten for a sound with ten or more variants, into the list that
@@ -243,11 +247,12 @@ which leads straight to the cause of a difference. What this found:
 Two things depend on the disc's and the sound's timing, and are held still on both sides during a comparison: talking
 soldiers' mouths, and sounds that are missing while another bank loads.
 
-`python3 tools/original.py check DISC` (about half a minute, no Dolphin or decompilation needed) plays the six levels in
+`python3 tools/original.py check DISC` (about half a minute, no Dolphin or decompilation needed) plays the nine levels in
 the port and compares every random number, count, AI state and health with hashes of the original's (`tests/parity`).
-All six are the same for the whole 1500 updates. Positions and angles aren't in it: some differ in their last bits,
-where clang fuses a sum otherwise than the original's compiler (`c - a*b`, which that never fuses, for one).
-After a change to the script or the trace: `record` all levels, then `keep`.
+All nine are the same for the whole 1500 updates. Positions and angles aren't in it. They are the same to the bit too in
+1_11, 1_2, 1_3, 1_4, 1_8 and 1_9; in 1_1, 1_5 and 1_7 a character's position or the player's speed differs in its last
+digits, and it isn't known why.
+After a change to the script or the trace: `record` all levels, then `keep` (disc 2's in a `--work` folder of their own).
 
 ## Shaders, start-up checks and releases
 

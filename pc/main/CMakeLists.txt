@@ -31,7 +31,12 @@ add_library(moh_game OBJECT ${DECOMP_SOURCES} game_functions.cpp game_data.cpp
 set_source_files_properties("${PROJECT_SOURCE_DIR}/pc/parity/parity_trace.cpp" PROPERTIES COMPILE_DEFINITIONS PC_NOT_GAME_STATE)
 set_source_files_properties(${DECOMP_SOURCES} PROPERTIES LANGUAGE CXX)  # also some named .c
 set_source_files_properties(${DECOMP_C_SOURCES} PROPERTIES LANGUAGE C)
-# tools/game_object.py gives the objects' .bss, .data and .ctors sections of the port's own.
+# Those the original built with -ffast-math: tools/game_object.py orders their products as that did.
+set_property(SOURCE ${DECOMP_FAST_MATH_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS PC_ORIGINAL_FAST_MATH)
+# tools/game_object.py fuses products as the original's compiler did, and gives the objects' .bss, .data and .ctors
+# sections of the port's own.
+set_property(SOURCE ${DECOMP_SOURCES} ${DECOMP_C_SOURCES} game_functions.cpp game_data.cpp APPEND PROPERTY OBJECT_DEPENDS
+  "${PROJECT_SOURCE_DIR}/tools/game_object.py")
 foreach (_language IN ITEMS C CXX)
   set_property(TARGET moh_game PROPERTY ${_language}_COMPILER_LAUNCHER ${Python3_EXECUTABLE}
     "${PROJECT_SOURCE_DIR}/tools/game_object.py")

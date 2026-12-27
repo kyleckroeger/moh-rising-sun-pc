@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Golden fingerprints: play disc 1's levels in lockstep with a fixed script and check that game state hasn't changed.
+"""Golden fingerprints: play the levels in lockstep with a fixed script and check that game state hasn't changed.
 
     python3 tools/golden.py record DISC [--exe EXE] [--levels 1_1,1_4]
     python3 tools/golden.py check  DISC [the same options]
 
-DISC is the image of disc 1 as Windows names it. Each level is played headless for FRAMES frames: the opening skipped,
-then walking, turning, firing, reloading, crouching, jumping, aiming, melee and a grenade, and at the end a change of level in place.
+DISC is the image of disc 1 as Windows names it. With disc 2's beside it, that one's levels are played too. Each level
+is played headless for FRAMES frames: the opening skipped, then walking, turning, firing, reloading, crouching, jumping,
+aiming, melee and a grenade, and at the end a change of level in place (not on the multiplayer maps).
 tests/golden/LEVEL.txt holds a hash of game memory and one of the game's globals every 50 frames (--fingerprint), nothing
 of the game's. A change to the port that isn't meant to change play must leave them the same; one that is, or that adds a
 variable to a game class or a global to game code, needs `record`, with the reason in the commit.
@@ -17,6 +18,7 @@ compare. Exit code 0 if all are the same.
 import argparse
 import concurrent.futures
 import os
+import re
 import subprocess
 import sys
 import time
@@ -24,8 +26,17 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GOLDEN = os.path.join(ROOT, "tests", "golden")
 LEVELS = ["1_1", "1_11", "1_2", "1_3", "1_4", "1_5"]
+SECOND = ["1_7", "1_8", "1_9", "2_1", "2_5", "2_9"]  # disc 2's: its campaign, and three of the multiplayer maps
 FRAMES = 2400
 CHANGE = 2000  # the next level starts here, in the same process
+
+
+def second_disc(disc):
+    """Whether disc 2's image is beside disc 1's, where the game looks for it."""
+    there = subprocess.check_output(["wslpath", "-u", disc], text=True).strip()
+    folder, name = os.path.split(there)
+    other = re.sub(r"(?i)(dis[ck][ _-]*)1", r"\g<1>2", name)
+    return other != name and os.path.isfile(os.path.join(folder, other))
 
 
 def script():
@@ -43,11 +54,13 @@ def play(args, runs, level):
     os.makedirs(out, exist_ok=True)
     windows = subprocess.check_output(["wslpath", "-w", out], text=True).strip()
     prints = os.path.join(out, "fingerprint.txt")
-    after = LEVELS[(LEVELS.index(level) + 1) % len(LEVELS)].split("_")[1]
+    order = LEVELS if level in LEVELS else SECOND[:3]
+    after = order[(order.index(level) + 1) % len(order)].split("_")[1] if level in order else ""
+    change = ["--restart-every", "%d:%s" % (CHANGE, after)] if after else []
     with open(os.path.join(out, "log.txt"), "wb") as log:
         code = subprocess.call(
             [args.exe, "--headless", "--lockstep", "--user", windows + "\\user", "--level", level, "--press", script(),
-             "--exit-after", str(FRAMES), "--restart-every", "%d:%s" % (CHANGE, after), "--fingerprint",
+             "--exit-after", str(FRAMES), *change, "--fingerprint",
              windows + "\\fingerprint.txt", args.disc], stdout=log, stderr=log, timeout=300)
     lines = open(prints).read().splitlines() if os.path.exists(prints) else []
     # frame, everything, game memory, globals
@@ -59,8 +72,10 @@ def main():
     parser.add_argument("what", choices=["record", "check"])
     parser.add_argument("disc")
     parser.add_argument("--exe", default=os.path.join(ROOT, "build/windows/moh-rising-sun/moh_rising_sun.exe"))
-    parser.add_argument("--levels", default=",".join(LEVELS))
+    parser.add_argument("--levels")
     args = parser.parse_args()
+    if args.levels is None:
+        args.levels = ",".join(LEVELS + (SECOND if second_disc(args.disc) else []))
     temp = subprocess.check_output(["cmd.exe", "/c", "echo %TEMP%"], text=True, cwd="/mnt/c").strip()
     temp = subprocess.check_output(["wslpath", temp], text=True).strip()
     runs = os.path.join(temp, "mohrs", "golden-%s-%d" % (time.strftime("%H%M%S"), os.getpid()))

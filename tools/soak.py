@@ -10,9 +10,12 @@ on a Windows drive for speed: Windows' temporary folder by default.
 """
 import argparse, concurrent.futures, os, random, re, subprocess, time
 
+import golden
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.environ.get("SOAK_EXE") or os.path.join(ROOT, "build/windows/moh-rising-sun/moh_rising_sun.exe")
 LEVELS = ["1_1", "1_2", "1_3", "menu", "1_4", "1_5", "1_11"]  # menu: from the title screen, keys and clicks at random
+SECOND = ["1_7", "1_8", "1_9", "2_1", "2_2", "2_3", "2_4", "2_5", "2_6", "2_7", "2_8", "2_9"]  # when disc 2's image is there
 KEYS = {"E": 8, "R": 3, "Space": 5, "Ctrl": 3, "C": 3, "1": 3, "2": 3, "3": 2, "4": 3, "Q": 3, "Wheel Up": 3, "Wheel Down": 2,
         "Tab": 1, "V": 1, "G": 2}
 
@@ -77,7 +80,7 @@ def alive(pid):
 
 def run(seed, args):
     rng = random.Random(seed)
-    level = rng.choice(args.levels) if args.levels != LEVELS else LEVELS[seed % len(LEVELS)]
+    level = args.levels[seed % len(args.levels)]
     folder = os.path.join(args.out, str(seed))
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, "out.txt")
@@ -133,8 +136,10 @@ def main():
     p.add_argument("--out", help="where the runs' folders go")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--timeout", type=int, default=90)
-    p.add_argument("--levels", type=lambda s: s.split(","), default=LEVELS)
+    p.add_argument("--levels", type=lambda s: s.split(","))
     args = p.parse_args()
+    if not args.levels:
+        args.levels = LEVELS + (SECOND if golden.second_disc(args.disc) else [])
     if not args.out:
         temp = subprocess.run(["cmd.exe", "/c", "echo %TEMP%"], capture_output=True, text=True, cwd="/mnt/c").stdout.strip()
         args.out = os.path.join(subprocess.run(["wslpath", temp], capture_output=True, text=True).stdout.strip(), "mohrs-soak")

@@ -263,7 +263,7 @@ void discReadFailed(u32 offset, s32 length, s32 result) {
   std::snprintf(message, sizeof message,
                 "The game can't read the disc image %s (a read of %d bytes at 0x%x in a file gave %d). It may be cut "
                 "short or damaged: dump the disc again (Dolphin's Verify checks an image).",
-                g_options.disc.c_str(), static_cast<int>(length), static_cast<unsigned>(offset), static_cast<int>(result));
+                pc::currentDisc().c_str(), static_cast<int>(length), static_cast<unsigned>(offset), static_cast<int>(result));
   std::fprintf(stderr, "%s\n", message);
   tellPlayer(message);
   std::fflush(nullptr);

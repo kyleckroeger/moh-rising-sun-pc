@@ -171,7 +171,45 @@
  }
  
  void GcDisplayLoadingScreen(const char *name) {
-@@ -500,19 +438,12 @@
+@@ -412,6 +350,25 @@
+     REAL_restore();
+ }
+ 
++// PC: --level 2_N: the match as the multiplayer menu sets it up for one player who changes nothing: free for all
++// against one bot (HandlerMPGameOptions).
++static void PCSetUpMatch(unsigned int map) {
++    SCoreGameSettings *settings = g_GameSettings.profile;
++    SMPSetup &match = settings->mpSetup;
++    match.flags |= 0x40000000;
++    match.mission = 2;
++    match.weaponSet = 1;
++    match.map = map;
++    match.playerCount = 1;
++    match.timeLimit = 15;
++    match.scoreLimit = 20;
++    match.bots = 1;
++    for (int slot = 0; slot < 8; ++slot) {
++        settings->botSlots[slot].human = slot == 0;
++        settings->botSlots[slot].skin = slot == 0 ? 0 : slot == 1 ? 25 : -1;
++    }
++}
++
+ static void InitCORE() {
+     LevelAllocationScope scope("InitCORE");
+     SoundDisable(false);
+@@ -426,6 +383,11 @@
+     MathFunSRandom(OSGetTick());
+     Game::GetSingleton()->Init();
+     g_GameSettings.Init();
++    unsigned int pcMission, pcLevel;
++    if (MohLoader::Instance()->gameDataValid != true && pcStartLevel(&pcMission, &pcLevel) && pcMission == 2) {
++        g_GameSettings.SetCurrentMissionAndLevel(pcMission, pcLevel); // PC: what follows reads the match
++        PCSetUpMatch(pcLevel);
++    }
+     int mission = g_GameSettings.profile->saveData.mission;
+     if (mission == 2 || mission == 4)
+         MPSetup()->flags &= ~0x08000000;
+@@ -500,19 +462,12 @@
                                settings->language);
      MohLoaderGc *loader = (MohLoaderGc *)MohLoader::Instance();
      strncpy(loader->loadingScreen, filename, 79);
@@ -192,7 +230,7 @@
  }
  
  void TEMP_DisplayMessage(const char *first, const char *second, const char *third, const char *fourth) {
-@@ -609,6 +540,113 @@
+@@ -609,6 +564,113 @@
      }
  }
  
@@ -306,7 +344,7 @@
  void OnePassScanTask::Execute(const char *, unsigned int) {
      done = 1;
  }
-@@ -645,6 +683,7 @@
+@@ -645,6 +707,7 @@
      InitRomFont();
      InitCORE();
      RestoreCheats();
@@ -314,7 +352,7 @@
      char image[80];
      GetLoadImageFileName(image, 0, -1, -1, -1);
      SetImage(*loader, image);
-@@ -692,7 +731,10 @@
+@@ -692,7 +755,12 @@
      if (loader->gameDataValid != true) {
          OnePassScanTask scan;
          g_pScreen->SetClear(false);
@@ -322,11 +360,13 @@
 +        unsigned int pcMission, pcLevel;
 +        if (pcStartLevel(&pcMission, &pcLevel)) { // PC: --level
 +            g_GameSettings.SetCurrentMissionAndLevel(pcMission, pcLevel);
++            if (pcMission == 2)
++                PCSetUpMatch(pcLevel);
 +        } else if (!loader->unknown58) {
              g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
              g_StaticScreen.intro = intro;
          } else {
-@@ -706,8 +748,11 @@
+@@ -706,8 +774,11 @@
      g_GameSettings.PerformLevelReset();
      g_GameFlow.startingMP = false;
      g_GameFlow.levelEnding = 0;
@@ -340,7 +380,7 @@
      TLT_Init(g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level);
      if (loader->gameDataValid != true)
          GcDisplayLoadingScreen(image);
-@@ -754,8 +799,17 @@
+@@ -754,8 +825,17 @@
                          g_GameSettings.profile->profiles[player].volumeB);
          while (!g_GameFlow.levelEnding && !g_GameFlow.startingMP && !g_GameFlow.unknown_10) {
              Gameloop_Update(&g_StaticScreen);
@@ -358,7 +398,7 @@
          }
      } while (false);
      g_GameFlow.unknown_0 = 0;
-@@ -808,7 +862,7 @@
+@@ -808,7 +888,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

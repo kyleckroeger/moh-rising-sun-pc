@@ -18,7 +18,20 @@
              collision.AddContact(contact);
          }
      }
-@@ -708,7 +708,7 @@
+@@ -681,8 +681,10 @@
+   }
+ 
+   CVector3 step, result;
+-  CollisionScale(step, e0, s);
+-  CollisionSum(result, a, step);
++  // PC: fused, as the original's compiler did: step is written over below (tools/game_object.py can't see that)
++  result.x = __builtin_fmaf(e0.x, s, a.x);
++  result.y = __builtin_fmaf(e0.y, s, a.y);
++  result.z = __builtin_fmaf(e0.z, s, a.z);
+   CollisionScale(step, e1, t);
+   CollisionAdd(result, step);
+   if (outS)
+@@ -708,7 +710,7 @@
              contact.position = nearest;
              CollisionScale(contact.normal, diff, 1.0f / distance);
              contact.separation = separation;
@@ -27,7 +40,7 @@
              collision.AddContact(contact);
          }
      }
-@@ -1009,7 +1009,7 @@
+@@ -1009,7 +1011,7 @@
              contact.separation = sqrtf(fSqrDist) - radius;
              contact.position = point;
              contact.normal = diff;
