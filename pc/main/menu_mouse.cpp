@@ -258,6 +258,9 @@ int hintKey(const Boxes& drawn, float x, float y) {
   return 0;
 }
 
+// The map's markers.
+constexpr std::string_view kProxy = "Proxy Button ";
+
 // What a click at a point presses.
 int clickKey(float x, float y) {
   if (g_sinceButtons > kGone) {
@@ -283,7 +286,8 @@ int clickKey(float x, float y) {
     }
     for (const Button& button : package->buttons) {
       ++buttons;
-      accepts = button.accepts && g_drawn.find(button.object) != g_drawn.end();
+      // A new player's map has one marker, which a click elsewhere doesn't mean.
+      accepts = button.accepts && g_drawn.find(button.object) != g_drawn.end() && button.name.rfind(kProxy, 0) != 0;
     }
   }
   // Nothing to point at (the title), or one thing: "Press the A Button to continue."
@@ -582,7 +586,6 @@ extern "C" void pcMenuButtonBox(const void* object, f32 x0, f32 y0, f32 x1, f32 
 // its place in the story: "map location02" while it is the current one, "IconAllied 02" once won. A mission open but not
 // won, the newest, has neither while another is the current one: it was the current one when the map opened.
 static void placeProxies(const Package& package) {
-  constexpr std::string_view kProxy = "Proxy Button ";
   constexpr int kStory[] = {1, 11, 2, 3, 4, 5, 7, 8, 9};  // s_nextLevel of handlerMapOverlay.cpp
   static std::unordered_map<std::string, Box> markers;
   bool looked = false;

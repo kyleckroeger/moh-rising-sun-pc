@@ -59,8 +59,13 @@ void initFrameDump(const std::string& directory, int every) {
   if (directory.empty()) {
     return;
   }
+  std::error_code ec;
+  std::filesystem::create_directories(directory, ec);
+  if (ec) {
+    std::fprintf(stderr, "--dump-frames: can't make %s: %s\n", directory.c_str(), ec.message().c_str());
+    return;
+  }
   g_directory = directory;
-  std::filesystem::create_directories(g_directory);
   g_every = every;
   g_stream = AuroraReadbackCreateStream();
 }
