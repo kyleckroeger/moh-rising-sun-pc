@@ -27,6 +27,8 @@ void pcParityDraw(void);
 BOOL pcParityDraws(void);
 void pcParityCall(int crc, int object, int state);
 void pcParityValue(int value);
+/* The same for the sounds looked for: the name's CRC and the sound zone. */
+void pcParitySound(unsigned int crc, int zone);
 
 /* What the trace asks of either side; ParityPad is its once-an-update call. */
 unsigned int ParityRandom(void);

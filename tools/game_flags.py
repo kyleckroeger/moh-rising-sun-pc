@@ -33,6 +33,8 @@ Flags, and why each is needed:
                            1_2 the soldiers were elsewhere after 200 updates (tools/original.py compares with the
                            original). FMA3 needs a 2013 or later CPU (Intel Haswell, AMD Piledriver); main()
                            checks for it
+  -fno-slp-vectorize, -fno-vectorize
+                           clang's vectorized dot products and lengths leave sums unfused that the original fuses
 
 Language: C++, .c files included, but for the few the decomp builds as C (gen_sources.py, DECOMP_C_SOURCES).
 
@@ -67,7 +69,7 @@ COMMON = [
     "-Wno-register",
     "-D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION",
     "-mfma",
-    "-ffp-contract=fast",
+    "-ffp-contract=fast", "-fno-slp-vectorize", "-fno-vectorize",
 ]
 CXX_STD = "-std=gnu++20"
 CXX_ONLY = ("-fno-sized-deallocation", "-fno-aligned-allocation", "-Wno-c++11-narrowing", "-Wno-register")

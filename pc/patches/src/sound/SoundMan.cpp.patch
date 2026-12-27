@@ -1,6 +1,14 @@
 --- a/src/sound/SoundMan.cpp
 +++ b/src/sound/SoundMan.cpp
-@@ -70,7 +70,7 @@
+@@ -11,6 +11,7 @@
+ #include <stdio.h>
+ #include "MathFun.h"
+ #include "Toilet.h"
++#include <pc/parity.h> // PC
+ 
+ 
+ cSoundMan::cSoundMan()
+@@ -70,7 +71,7 @@
      rowCount = file->rowCount;
      rowSize = file->rowSize;
      rows = (unsigned char *)file + offset;
@@ -9,7 +17,7 @@
      if (file->hasBankTable) {
          int skip = file->slotCount * sizeof(short);
          SoundBankTable *table = (SoundBankTable *)((unsigned char *)slotMap + skip);
-@@ -120,7 +120,7 @@
+@@ -120,7 +121,7 @@
      }
      unsigned int crc = 0;
      if (task == SoundUberTask_Sound)
@@ -18,7 +26,7 @@
      return crc;
  }
  
-@@ -132,7 +132,7 @@
+@@ -132,7 +133,7 @@
      }
      unsigned int crc = 0;
      if (task == SoundUberTask_Buss)
@@ -27,7 +35,16 @@
      return crc;
  }
  
-@@ -178,7 +178,7 @@
+@@ -151,6 +152,8 @@
+ }
+ 
+ int cSoundMan::SearchForAlias(unsigned int crc) {
++    if (pcParityDraws()) // PC
++        pcParitySound(crc, soundZone);
+     short low = 0;
+     short high = rowCount - 1;
+     short middle = 0;
+@@ -178,7 +181,7 @@
          switch ((unsigned int)columns[i].type) {
          case 0:
          case 1: byteValue = *(signed char *)field; break;
@@ -36,3 +53,16 @@
          }
          switch (columns[i].nameCRC) {
          case 0xc016bada:
+@@ -218,7 +221,11 @@
+ int cSoundMan::GetSoundEntries(SoundEntryPool &pool, unsigned int crc) {
+     pool.Clear();
+     int added = 0;
+-    int weights[10], indices[10];
++    // PC: one after the other, as the original's stack has them. A group of ten rows or more (bullets on some
++    // surfaces) also writes weights[10], which is indices[0]: where the row after the group has no bank loaded, that
++    // is -1 and the original plays the general sound instead.
++    int lists[20];
++    int *weights = lists, *indices = lists + 10;
+     int stream = -1;
+     int percent = 100;
+     int row = SearchForAlias(crc);

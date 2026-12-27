@@ -4,6 +4,9 @@
     python3 tools/original.py setup DISC.iso DOLPHIN.exe      once: a copy of disc 1 and a Dolphin profile in WORK
     python3 tools/original.py record 1_1 [1_4 ...]            play the levels in Dolphin; traces go to WORK/LEVEL.txt
     python3 tools/original.py maths                           its maths library's results, for the port's tests
+    python3 tools/original.py keep                            the recorded traces' events, hashed, to tests/parity
+    python3 tools/original.py check DISC                      plays the same in the port: is it as the original? (no
+                                                              Dolphin or decompilation needed; about a minute)
     python3 tools/original.py compare A.txt B.txt             where two traces part, field by field
 
 pc/parity/parity_trace.cpp (the script and the trace) and original_probe.cpp (the hooks) are built by the original's
@@ -16,6 +19,8 @@ Dolphin opens a (minimized) window. Only the process started here is stopped. Ev
 card. WORK must be on a Windows drive. Traces hold numbers of the game's state, none of its data.
 """
 import argparse
+import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -23,10 +28,13 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+EVENTS = ROOT / "tests/parity"
+LEVELS = ["1_1", "1_11", "1_2", "1_3", "1_4", "1_5"]
 PROBE = 0x8049C200  # where the arena starts: the end of the original's stack
 LIMIT = 0x80500000  # the disc's loader (STUBRDVD.ELF) runs from here
 PROGRAM = "MOH3RDVD.ELF"
@@ -182,6 +190,43 @@ def disc_file(f, name):
     sys.exit(f"{name} isn't on the disc")
 
 
+def events(path):
+    """A hash for each record of a trace, of all but positions, speeds and angles, whose last bits may differ."""
+    found = {}
+    for line in open(path):
+        m = re.match(r"PT (\d+) ([SPA])\b(.*)", line)
+        if m:
+            kept = [f for f in m[3].split() if f.split("=")[0] not in ("pos", "vel", "yaw", "pitch")]
+            found.setdefault(int(m[1]), hashlib.sha256()).update((m[2] + " ".join(kept) + "\n").encode())
+    return {u: h.hexdigest()[:8] for u, h in found.items()}
+
+
+def keep(args):
+    for level in args.levels:
+        lines = ["%d %s\n" % row for row in sorted(events(args.work / (level + ".txt")).items())]
+        (EVENTS / (level + ".txt")).write_text("".join(lines))
+        print(level, len(lines), "records kept")
+    return 0
+
+
+def check(args):
+    def one(level):
+        folder = Path(tempfile.mkdtemp(prefix="mohrs-parity-", dir=args.out))
+        trace = folder / "trace.txt"
+        command = [str(args.exe), "--headless", "--lockstep", "--level", level, "--user", winpath(folder), "--parity",
+                   winpath(folder) + "\\trace.txt", args.disc]
+        with open(folder / "log.txt", "w") as log:
+            subprocess.run(command, cwd=args.exe.parent, stdout=log, stderr=log, timeout=args.seconds)
+        want = {int(a): b for a, b in (line.split() for line in open(EVENTS / (level + ".txt")))}
+        got = events(trace) if trace.exists() else {}
+        parted = next((u for u in sorted(want) if got.get(u) != want[u]), None)
+        print("%-5s %s" % (level, "as the original throughout" if parted is None
+                           else f"PARTS from the original at update {parted}: {trace}"))
+        return parted is None
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        return 0 if all(list(pool.map(one, args.levels))) else 1
+
+
 def setup(args):
     work = args.work
     (work / "user/Config").mkdir(parents=True, exist_ok=True)
@@ -254,7 +299,7 @@ def maths(args):
 
 
 def value(text, field):
-    if field not in ("rand", "path") and re.fullmatch(r"[0-9a-f]{8}", text):
+    if field not in ("rand", "path", "banks") and re.fullmatch(r"[0-9a-f]{8}", text):
         number = struct.unpack(">f", bytes.fromhex(text))[0]
         return "%.5g" % number if 1e-6 < abs(number) < 1e9 or number == 0 else text
     return text
@@ -300,7 +345,7 @@ def main():
     p.add_argument("disc")
     p.add_argument("dolphin")
     p = commands.add_parser("record")
-    p.add_argument("levels", nargs="+")
+    p.add_argument("levels", nargs="+", metavar="LEVEL")
     p.add_argument("--every", type=int, default=5)
     p.add_argument("--length", type=int, default=1500)
     p.add_argument("--vsyncs", type=int, default=2)
@@ -308,16 +353,29 @@ def main():
     p.add_argument("--draws", action="store_true", help="also print the callers of every random number")
     p = commands.add_parser("maths")
     p.add_argument("--seconds", type=int, default=120)
+    p = commands.add_parser("keep")
+    p.add_argument("levels", nargs="*", default=LEVELS)
+    p = commands.add_parser("check")
+    p.add_argument("disc", help="disc 1's image, as Windows names it")
+    p.add_argument("levels", nargs="*", default=LEVELS)
+    p.add_argument("--exe", type=Path, default=ROOT / "build/windows/moh-rising-sun/moh_rising_sun.exe")
+    p.add_argument("--out", default=None, help="a folder on a Windows drive, for speed")
+    p.add_argument("--seconds", type=int, default=120)
     p = commands.add_parser("compare")
     p.add_argument("a")
     p.add_argument("b")
     args = parser.parse_args()
     if args.command == "compare":
         return compare(args)
+    if args.command == "check":
+        args.exe = args.exe.resolve()
+        return check(args)
     if args.work is None:
         parser.error("--work, a folder on a Windows drive")
     if args.command == "setup":
         return setup(args)
+    if args.command == "keep":
+        return keep(args)
     if args.command == "maths":
         args.decomp = args.decomp.resolve()
         return maths(args)

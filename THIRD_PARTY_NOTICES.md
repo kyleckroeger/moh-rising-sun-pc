@@ -62,7 +62,7 @@ The game code itself is compiled from the Medal of Honor: Rising Sun decompilati
   promote the port.
 - **MSSG notice:** keep the disclaimer. It also warns that MPEG-2 implementations were subject to patent royalties;
   the MPEG-2 video patents have since expired.
-- **fdlibm:** keep Sun's notice, which `fdlibm.txt`.
+- **fdlibm:** keep Sun's notice, which `fdlibm.txt` and Newlib's sources carry.
 - **Dawn's third-party parts.** `webgpu_dawn.dll` also contains code from Dawn's `third_party` folder (among
   them Abseil, SPIRV-Tools, SPIRV-Headers and the Vulkan headers and utility libraries, under Apache-2.0 and MIT)
   and Tint. The prebuilt package ships no license files for them, so `Dawn.txt` has only Dawn's own license.

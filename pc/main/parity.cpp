@@ -52,12 +52,14 @@ extern "C" void pcParityCall(int crc, int object, int state) {
 
 extern "C" void pcParityValue(int value) { std::fprintf(g_trace, "PT 0 V %08x\n", static_cast<unsigned>(value)); }
 
+extern "C" void pcParitySound(unsigned int crc, int zone) { std::fprintf(g_trace, "PT 0 N %08x zone=%d\n", crc, zone); }
+
 extern "C" void pcParityDraw(void) {
   if (!g_draws) {
     return;
   }
-  void* at[7] = {};
-  CaptureStackBackTrace(2, 7, at, nullptr);
+  void* at[16] = {};
+  CaptureStackBackTrace(2, 16, at, nullptr);
   const auto image = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
   std::fputs("PT 0 R", g_trace);
   for (void* p : at) {

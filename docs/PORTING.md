@@ -237,6 +237,17 @@ which leads straight to the cause of a difference. What this found:
 - The original's compiler fuses products with sums (`tools/game_flags.py`).
 - Its C library's maths round the last bit differently from Windows'. The game gets Newlib's own (`pc/newlib_math.h`),
   and `tools/original.py maths` made the values the unit test checks them with.
+- `cSoundMan::GetSoundEntries` writes past its list of ten for a sound with ten or more variants, into the list that
+  follows on the original's stack. The port keeps that layout, and with it the sound the original plays.
+
+Two things depend on the disc's and the sound's timing, and are held still on both sides during a comparison: talking
+soldiers' mouths, and sounds that are missing while another bank loads.
+
+`python3 tools/original.py check DISC` (about half a minute, no Dolphin or decompilation needed) plays the six levels in
+the port and compares every random number, count, AI state and health with hashes of the original's (`tests/parity`).
+All six are the same for the whole 1500 updates. Positions and angles aren't in it: some differ in their last bits,
+where clang fuses a sum otherwise than the original's compiler (`c - a*b`, which that never fuses, for one).
+After a change to the script or the trace: `record` all levels, then `keep`.
 
 ## Shaders, start-up checks and releases
 

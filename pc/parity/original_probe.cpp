@@ -3,6 +3,8 @@
 #include "profile.h"
 #include <map>
 #include "LoopScreen.h"
+#include "SoldierObject.h"
+#include "SoundManager.h"
 #include "EAPad.h"
 #include "EAGLRenderContext.h"
 #include <dolphin/vi.h>
@@ -77,6 +79,24 @@ void MathFunSRandom(unsigned int) {
     g_bMathFunRandomSeeded = true;
 }
 
+// Mouths stay shut: how far a voice has played depends on the disc's and the sound's timing, and a mouth's animation
+// takes random numbers.
+// replaces: SetLipsynchBlendWeight__14CSoldierObjectf
+void CSoldierObject::SetLipsynchBlendWeight(float) { lipsyncBlendWeight = 0.0f; }
+
+// Sounds are there while another bank loads: how long that takes is the disc's matter, and a sound that isn't there
+// takes fewer random numbers.
+// replaces: GetBankHandle__7BankManR14SoundEntryBank
+int BankMan::GetBankHandle(SoundEntryBank &entry) {
+    for (int i = 1; i <= 32; i++) {
+        if (entry.bankMask & (1 << (i - 1))) {
+            if (banks[i] != -12) return banks[i];
+            entry.field_dc++;
+        }
+    }
+    return -12;
+}
+
 // replaces: iPAD_update__Fv
 void iPAD_update() { ParityPad(gPadStatus); }
 
@@ -117,6 +137,20 @@ void BSOpCodeFunc_BIFNCALL() {
     g_pBuiltInFunctions[g_iCurrentBIFIndex].function(&g_piStackTop, g_pObj);
     OSReport("PT 0 V %08x\n", *g_piStackTop);
     ++g_piIP;
+}
+
+// The sounds looked for.
+// replaces-if-draws: SearchForAlias__9cSoundManUi
+int cSoundMan::SearchForAlias(unsigned int crc) {
+    OSReport("PT 0 N %08x zone=%d\n", crc, soundZone);
+    short low = 0, high = rowCount - 1;
+    while (low <= high) {
+        short middle = (low + high) / 2;
+        if (aliases[middle].crc == crc) return middle;
+        if (aliases[middle].crc > crc) high = middle - 1;
+        else low = middle + 1;
+    }
+    return -1;
 }
 
 // Who draws random numbers: a line with the return addresses of each call.

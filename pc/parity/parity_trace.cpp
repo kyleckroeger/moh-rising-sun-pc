@@ -4,7 +4,7 @@
 //
 // Every update after that moment ("PT 0") the pad follows script(). Before it, A is pressed now and then, for the
 // movies and messages of the way in, which take other times on both sides. At PT 0 the random generator is seeded.
-//   PT u S  the random generator, the update's length, the scene's and the AI's counts
+//   PT u S  the random generator, the update's length, the scene's and the AI's counts, the sound banks there are
 //   PT u P  the player: position, velocity, yaw, pitch, health, flags, weapon, rounds in it and in reserve
 //   PT u A  each AI object in the list's order: its state and position
 // A float is printed as its IEEE bits. tools/original.py compares two traces.
@@ -15,6 +15,7 @@
 #include "CAIObject.h"
 #include "Scene.h"
 #include "EAPad.h"
+#include "SoundManager.h"
 
 extern "C" {
 int sprintf(char *, const char *, ...);
@@ -62,8 +63,12 @@ static void Record(unsigned int u) {
     int count = 0;
     CAIObject *ai;
     for (ai = CAIObject::GetGlobalListStart(); ai; ai = ai->nextGlobal) ++count;
-    sprintf(line, "PT %u S rand=%08x del=%08x nodes=%d static=%d ai=%d\n", u, ParityRandom(), Bits(g_frameDel),
-            g_scene.nodeCount, g_scene.staticObjectCount, count);
+    unsigned int banks = 0;
+    int b;
+    for (b = 1; b <= 32; ++b)
+        if (g_SoundMan.GetBankManager().banks[b] != -12) banks |= 1u << (b - 1);
+    sprintf(line, "PT %u S rand=%08x del=%08x nodes=%d static=%d ai=%d banks=%08x\n", u, ParityRandom(), Bits(g_frameDel),
+            g_scene.nodeCount, g_scene.staticObjectCount, count, banks);
     ParityPrint(line);
     if (p) {
         sprintf(line, "PT %u P pos=%08x,%08x,%08x vel=%08x,%08x,%08x yaw=%08x pitch=%08x hp=%08x path=%08x clip=%d left=%d\n", u,

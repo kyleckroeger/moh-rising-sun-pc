@@ -7,7 +7,7 @@
  #include "profile.h"
  #include <map>
  #include "DwiContainers.h"
-@@ -62,10 +63,8 @@
+@@ -62,10 +63,9 @@
  #include "ScriptSystem.h"
  #include "CDB.h"
  
@@ -17,10 +17,11 @@
 -extern "C" int MUTEX_destroy(void *);
 +// PC: from their header, not declared here.
 +#include "EACore.h"
++#include <pc/parity.h> // PC
  void *AllocateBoxVolume();
  void FreeBoxVolume(void *);
  extern CSprite *g_pAlliedIcon, *g_pJapaneseIcon;
-@@ -78,15 +77,8 @@
+@@ -78,15 +78,8 @@
  extern "C" float fmodf(float, float);
  int LUAEvaluateState(void *, const char *, int, const char *);
  
@@ -38,7 +39,7 @@
      unsigned int slot; // +0x1c; its place in g_lipSyncSoldier.
  };
  
-@@ -306,7 +298,8 @@
+@@ -306,7 +299,8 @@
      state->SetCullEnable(false);
  }
  
@@ -48,7 +49,7 @@
  
  CSoldierObject::CSoldierObject()
      : constraints(this), aimClient(this), lookAtClient(this),
-@@ -316,12 +309,13 @@
+@@ -316,12 +310,13 @@
      lipSyncSamples = 0.0f;
      lipSyncSum = 0.0f;
      lipsynchEnabled = 0;
@@ -66,7 +67,7 @@
  }
  
  void CSoldierObject::Init() {
-@@ -489,7 +483,7 @@
+@@ -489,7 +484,7 @@
  CAIObject *CSoldierObject::GetAIObject() { return (CAIObject *)aiObject; }
  
  CSoldierObject::~CSoldierObject() {
@@ -75,7 +76,7 @@
      if (localVolumeType0) delete localVolumeType0;
      if (worldVolumeType0) delete worldVolumeType0;
  }
-@@ -671,15 +665,15 @@
+@@ -671,15 +666,15 @@
  void CSoldierObject::Draw(CDrawContext &context) {
      if (!g_cheats.unknown_2c && ShouldDrawFlag(context)) {
          DrawCommand command;
@@ -95,7 +96,7 @@
          return;
      }
      CMatrix *saved = context.modelView;
-@@ -695,8 +689,8 @@
+@@ -695,8 +690,8 @@
              void (*execute)(CDrawContext &, void **) = DrawMesh;
              DrawCommand command;
              EAGL::Model *model = headMesh->model;
@@ -106,7 +107,7 @@
              command.execute = execute;
              command.parameters[0] = this;
              command.parameters[1] = headMesh;
-@@ -704,7 +698,8 @@
+@@ -704,7 +699,8 @@
              context.AddCommand((ERenderBins)5, command);
              int flag = headMesh->noSortedPass;
              if (!flag) {
@@ -116,7 +117,7 @@
                  COORD3 center;
                  center.x = model->boundCenter.x;
                  center.y = model->boundCenter.y;
-@@ -728,20 +723,20 @@
+@@ -728,20 +724,20 @@
                  depth *= 256.0f;
                  DrawCommand command2;
                  command2.sortKey = (int)depth;
@@ -141,7 +142,7 @@
          if (!attachSlots[i].active)
              continue;
          attachment = transform;
-@@ -789,7 +784,7 @@
+@@ -789,7 +785,7 @@
              PreMultiply(world, scale);
          }
      } else {
@@ -150,7 +151,7 @@
          int count = mesh->nodeCount;
          CAttachableObject::AttachMesh::Node *node = mesh->nodes;
          world = mountedGun->transform;
-@@ -1406,7 +1401,7 @@
+@@ -1406,7 +1402,7 @@
          weapon->DoneReloading();
          weapons[index]->AddAmo(20);
      }
@@ -159,7 +160,7 @@
      int n = mesh->nodeCount;
      CAttachableObject::AttachMesh::Node *node = mesh->nodes;
      CMatrix emitter;
-@@ -1586,7 +1581,7 @@
+@@ -1586,7 +1582,7 @@
          return 0;
      }
      if (nodeId) {
@@ -168,7 +169,7 @@
          int count = mesh->nodeCount;
          CAttachableObject::AttachMesh::Node *node = mesh->nodes;
          for (int j = 0; j < count; j++, node++) {
-@@ -1636,9 +1631,8 @@
+@@ -1636,9 +1632,8 @@
  }
  
  void CSoldierObject::SetBulletEmitter(CStaticObject *object, char *name) {
@@ -180,7 +181,7 @@
          return;
      }
      int i = GetAttachPoint(name);
-@@ -1766,7 +1760,7 @@
+@@ -1766,7 +1761,7 @@
  }
  
  float CSoldierObject::GetLipsynchBlendWeight() {
@@ -189,7 +190,12 @@
      MUTEX_lock(mutex);
      float weight = lipsyncBlendWeight;
      MUTEX_unlock(mutex);
-@@ -1778,7 +1772,7 @@
+@@ -1774,11 +1769,11 @@
+ }
+ 
+ void CSoldierObject::SetLipsynchBlendWeight(float weight) {
+-    if (weight < 0.0f)
++    if (weight < 0.0f || pcParityVsyncs()) // PC: a parity run keeps mouths shut (pc/parity/original_probe.cpp)
          weight = 0.0f;
      else if (!(weight <= 1.0f))
          weight = 1.0f;
@@ -198,7 +204,7 @@
      MUTEX_lock(mutex);
      lipsyncBlendWeight = weight;
      MUTEX_unlock(mutex);
-@@ -2082,7 +2076,7 @@
+@@ -2082,7 +2077,7 @@
  
  int g_nextLipSyncSoldier = 0;
  
@@ -207,7 +213,7 @@
      if (channel) {
          DebugMsg("<!!!> LIPSYNC: Ignoring channel %d.", channel);
      } else if (filter) {
-@@ -2090,7 +2084,7 @@
+@@ -2090,7 +2085,7 @@
          state->slot = g_nextLipSyncSoldier++;
          if (g_nextLipSyncSoldier > 31)
              g_nextLipSyncSoldier = 0;
@@ -216,7 +222,7 @@
      }
  }
  
-@@ -2114,8 +2108,8 @@
+@@ -2114,8 +2109,8 @@
      CSoldierObject *soldier = (CSoldierObject *)g_lipSyncSoldier[state->slot].GetSubject();
      if (!soldier)
          return count;
