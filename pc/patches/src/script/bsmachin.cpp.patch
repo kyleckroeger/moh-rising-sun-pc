@@ -48,7 +48,20 @@
      void *savedObj;
  
      g_pBSObject = object;
-@@ -572,13 +575,16 @@
+@@ -296,7 +299,11 @@
+     float result = 0.0f;
+     switch (static_cast<unsigned short>(*g_piIP >> 16)) {
+     case 0x0202:
+-        g_piStackTop[-1] = g_piStackTop[-1] / g_piStackTop[0];
++        // PC: these two trap on x86; the GameCube's divw gives 0, or -1 if the dividend is negative
++        if (g_piStackTop[0] == 0 || (g_piStackTop[0] == -1 && g_piStackTop[-1] == (int)0x80000000))
++            g_piStackTop[-1] = g_piStackTop[-1] < 0 ? -1 : 0;
++        else
++            g_piStackTop[-1] = g_piStackTop[-1] / g_piStackTop[0];
+         break;
+     case 0x0203:
+         result = *reinterpret_cast<float *>(g_piStackTop - 1)
+@@ -572,13 +579,16 @@
  }
  
  void BSOpCodeFunc_SM() {
@@ -67,7 +80,7 @@
      ++g_piIP;
  }
  
-@@ -593,7 +599,7 @@
+@@ -593,20 +603,20 @@
      int field = (instruction >> 16) & 0xff;
      TriggerObject *object;
      if (instruction >> 24)
@@ -76,7 +89,10 @@
      else
          object = g_pBSObject->nativeObject;
      ++g_piStackTop;
-@@ -603,10 +609,10 @@
+-    *g_piStackTop = object->GetLegacyField(field);
++    *g_piStackTop = object ? object->GetLegacyField(field) : 0; // PC: as LM
+     ++g_piIP;
+ }
  
  void BSOpCodeFunc_FNCALL() {
      int *previousTop = g_piStackTop;
@@ -90,7 +106,7 @@
      g_piFrame = previousTop - argumentCount + 1;
      unsigned int target = g_piIP[1];
      g_piIP = g_piCodeBase[target >> 24] + (target & 0x00ffffff);
-@@ -614,22 +620,26 @@
+@@ -614,22 +624,26 @@
  
  void BSOpCodeFunc_BIFNCALL() {
      g_iCurrentBIFIndex = BSInstructionArgument();
@@ -122,7 +138,7 @@
  }
  
  void BSOpCodeFunc_BREAK() {
-@@ -649,7 +659,7 @@
+@@ -649,7 +663,7 @@
      int foundExit = 0;
      int leaveStates = depth <= g_ppsteStateEntries[thread->stateId]->depth;
      BSCode_EventHandlerEntry_struct *event = 0;
@@ -131,7 +147,7 @@
      if (!(thread->flags & 1) && leaveStates) {
          int state = thread->stateId;
          BSCode_StateTableEntry_struct *stateEntry;
-@@ -702,9 +712,10 @@
+@@ -702,9 +716,10 @@
                  int count = thread->state->messageCount;
                  for (int i = 0; i < count; ++i) {
                      BSMessageRegistration_struct *registration;
@@ -143,7 +159,7 @@
                      entry->next = thread->messages;
                      entry->registration = registration;
                      entry->handler = handler;
-@@ -722,7 +733,7 @@
+@@ -722,7 +737,7 @@
          g_piStackTop = g_piFrame + 1;
          unsigned int code = event->code;
          *reinterpret_cast<unsigned int *>(g_piStackTop - 1) = nextState;

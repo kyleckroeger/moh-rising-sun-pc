@@ -33,6 +33,14 @@ target_include_directories(pc_newlib_math PRIVATE newlib/include include
 target_compile_options(pc_newlib_math PRIVATE -x c++ -O2 -mfma -ffp-contract=fast -fno-builtin -fno-strict-aliasing
   -fwrapv -w)
 target_sources(pc_sdk PRIVATE $<TARGET_OBJECTS:pc_newlib_math>)
+# Its qsort and bsearch too: they decide the order of equal elements, which Windows' put differently. As C, and renamed;
+# game_prelude.h gives them to the game.
+add_library(pc_newlib_sort OBJECT "${PROJECT_SOURCE_DIR}/extern/decomp/src/newlib/stdlib/qsort.c"
+  "${PROJECT_SOURCE_DIR}/extern/decomp/src/newlib/stdlib/bsearch.c")
+target_include_directories(pc_newlib_sort PRIVATE "${PROJECT_SOURCE_DIR}/extern/decomp/include/newlib")
+target_compile_definitions(pc_newlib_sort PRIVATE qsort=pcGameQSort bsearch=pcGameBSearch)
+target_compile_options(pc_newlib_sort PRIVATE -std=gnu17 -O2 -fno-builtin -fno-strict-aliasing -fwrapv -w)
+target_sources(pc_sdk PRIVATE $<TARGET_OBJECTS:pc_newlib_sort>)
 target_include_directories(pc_sdk PUBLIC include "${AURORA_DIR}/include")
 target_compile_definitions(pc_sdk PUBLIC TARGET_PC)
 target_compile_options(pc_sdk PRIVATE -Wall -Wextra)
@@ -82,7 +90,7 @@ if (PC_BUILD_TESTS)
     blend.inverse_transpose blend.normals_follow_as_the_inverse_transpose
     blend.compose_with_normal_matches_compose_and_blended_normal blend.limits_reject_long_moves_and_turns
     blend.eye_change_moves_the_frame_befores_eye_space_into_this_ones
-    newlib.matches_the_original_machine_code
+    newlib.matches_the_original_machine_code newlib.sort_leaves_ties_as_the_original_does
     blend.half_angle_cosine_is_the_cosine_of_half_the_turn_either_sign
     blend.quaternion_product_is_the_rotations_one_after_the_other blend.moved_parts_match_the_moved_matrix_taken_apart)
   foreach (name IN LISTS PC_SDK_TESTS)

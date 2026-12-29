@@ -1,6 +1,6 @@
 --- a/src/sound/ea/sserver.c
 +++ b/src/sound/ea/sserver.c
-@@ -78,7 +78,7 @@
+@@ -78,12 +78,13 @@
                      SNDstop(voice->handle);
                      continue;
                  }
@@ -9,3 +9,10 @@
                  int duration = segment[0];
                  voice->envTime = duration;
                  if (duration < 0)
+                     voice->envTime = 0x7FFFFFFF;
+-                voice->envRate = ((segment[1] << 16) - voice->envLevel) / voice->envTime;
++                voice->envRate = (segment[1] << 16) - voice->envLevel;
++                voice->envRate = voice->envTime ? voice->envRate / voice->envTime : voice->envRate < 0 ? -1 : 0; // PC: as in stagpat.c
+             }
+             if (changed) {
+                 iSNDcalcvol(i);

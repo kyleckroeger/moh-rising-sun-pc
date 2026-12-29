@@ -6,6 +6,7 @@
 #include <aurora/dvd.h>
 #include <dolphin/dvd.h>
 #include <pc/disc.h>
+#include <pc/dvd.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -120,7 +121,10 @@ extern "C" BOOL pcChangeDisc(int number) {
   if (number == current) {
     return TRUE;
   }
-  while (DVDGetDriveStatus() == DVD_STATE_BUSY) {
+  // The reads under way end first: changing the image cancels them, and the game takes a cancelled one for a good one.
+  // Aurora's own DVDGetDriveStatus never says busy. A stream that always has a read under way isn't waited for longer.
+  const ULONGLONG start = GetTickCount64();
+  while (pcDVDGetDriveStatus() == DVD_STATE_BUSY && GetTickCount64() - start < 2000) {
     Sleep(1);
   }
   if (change(number, current)) {

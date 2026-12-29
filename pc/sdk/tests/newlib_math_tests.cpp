@@ -55,3 +55,25 @@ TEST(newlib, matches_the_original_machine_code) {
   }
   CHECK(wrong == 0);
 }
+
+extern "C" void pcGameQSort(void*, std::size_t, std::size_t, int (*)(const void*, const void*));
+
+// A soldier's 15 threats, three of them equal: the last one is the one he faces. The order is a separate model's of
+// Newlib's algorithm.
+TEST(newlib, sort_leaves_ties_as_the_original_does) {
+  struct Slot {
+    int score;
+    int index;
+  };
+  Slot slots[15];
+  for (int i = 0; i < 15; ++i) {
+    slots[i] = {i == 0 || i == 1 || i == 3 ? 5 : i == 2 ? 3 : 0, i};
+  }
+  pcGameQSort(slots, 15, sizeof(Slot), [](const void* a, const void* b) {
+    return static_cast<const Slot*>(a)->score - static_cast<const Slot*>(b)->score;
+  });
+  const int kOrder[15] = {14, 10, 11, 12, 13, 4, 5, 6, 7, 8, 9, 2, 1, 3, 0};
+  for (int i = 0; i < 15; ++i) {
+    CHECK(slots[i].index == kOrder[i]);
+  }
+}

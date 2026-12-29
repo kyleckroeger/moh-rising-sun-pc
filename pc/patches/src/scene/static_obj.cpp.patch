@@ -26,3 +26,12 @@
          command.parameters[0] = this;
          command.parameters[1] = model->mesh->part1;
          command.parameters[2] = (void *)1;
+@@ -1100,6 +1102,8 @@
+                                     float f4, BSObject *, float followDistance, bool keepSpeed) {
+     if (path > 0) {
+         CAISplinePath *spline = g_aigAIFilterGlobalObject.GetSplinePath(path, reverse);
++        if (!spline) // PC: a level without paths
++            return;
+         if (spline == pathTraversal.path) {
+             if (!pathTraversal.state || !pathState)
+                 return;

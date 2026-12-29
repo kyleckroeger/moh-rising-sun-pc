@@ -233,3 +233,12 @@
          if (result <= 0) {
              soldier->SetLipsynchBlendWeight(0.0f);
              return result;
+@@ -2146,6 +2141,8 @@
+ 
+ void CSoldierObject::SetCurrentWeapon(int index, int side, bool detachBoth) {
+     CWeapon *current = weapons[currentWeaponSlot];
++    if (current && !weapons[index]) // PC: nothing to change to; the original goes on through address 0
++        return;
+     if (current)
+         current->Update(1.0f, false);
+     else {

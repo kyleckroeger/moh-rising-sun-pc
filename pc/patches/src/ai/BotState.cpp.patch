@@ -1,0 +1,11 @@
+--- a/src/ai/BotState.cpp
++++ b/src/ai/BotState.cpp
+@@ -1399,6 +1399,8 @@
+ }
+ 
+ int CBotObject::FindWeapon(CVector3 *where, CWeapon *weapon) {
++    if (!weapon) // PC: an empty slot; the original reads address 0
++        return 0;
+     float best = 10000000.0f;
+     float distance = 0.0f;
+     int found = 0;

@@ -113,7 +113,19 @@
          ageSeconds += ageStep;
          age += fractionStep;
          birthSeconds += birthStep;
-@@ -876,11 +904,11 @@
+@@ -847,8 +875,9 @@
+         float start = unknown_154;
+         if (!(unknown_158 - start <= lifetime)) {
+             int delay = GetEmmisionDelay();
+-            unknown_154 += delay * ((int)dt / delay + 1);
+-            int count = (int)(unknown_154 - start) / delay;
++            // PC: a delay of 0 traps on x86; on the GameCube these quotients are then 0
++            unknown_154 += delay ? delay * ((int)dt / delay + 1) : 0;
++            int count = delay ? (int)(unknown_154 - start) / delay : 0;
+             unsigned int oldSeed = GetSeed();
+             SetSeed(IncrementSeed(oldSeed, count * GetEmmisionRate()));
+         }
+@@ -876,11 +905,11 @@
          DrawCommand command;
          CVector3 offset;
          SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());

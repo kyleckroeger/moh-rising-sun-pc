@@ -92,6 +92,9 @@ extern "C" {
 #endif
 int rand(void) __asm__("pcGameRand");
 void srand(unsigned int) __asm__("pcGameSRand");
+/* And its qsort and bsearch, which decide the order of equal elements: which of two equal threats a soldier faces. */
+void qsort(void *, size_t, size_t, int (*)(const void *, const void *)) __asm__("pcGameQSort");
+void *bsearch(const void *, const void *, size_t, size_t, int (*)(const void *, const void *)) __asm__("pcGameBSearch");
 #ifdef __cplusplus
 }
 #endif

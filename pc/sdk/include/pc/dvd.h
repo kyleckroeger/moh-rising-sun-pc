@@ -33,6 +33,9 @@ void pcDVDSetReadFailedHook(void (*failed)(u32 offset, s32 length, s32 result));
 void pcDVDSetCheckReads(BOOL on);
 u32 pcDVDChangedReads(void);
 
+/* DVDGetDriveStatus as the game gets it (pc/game_prelude.h): busy while any read is under way. A safe point. */
+s32 pcDVDGetDriveStatus(void);
+
 /* Posts the interrupts of the held reads whose time has come, oldest first. */
 void pcDVDReleaseHeld(void);
 

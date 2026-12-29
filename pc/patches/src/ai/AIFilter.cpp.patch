@@ -18,7 +18,16 @@
              for (int j = 0; j < paths->pointCount; ++j) {
                  PropVec3 *point = &paths->points[j];
                  ChangeEndian(point->x);
-@@ -186,7 +186,7 @@
+@@ -78,6 +78,8 @@
+     if (reverse)
+         id += 0x1000000;
+     CAISplinePathManager *manager = splineManager;
++    if (!manager) // PC: a level without paths; the original reads address 0
++        return 0;
+     unsigned int i;
+     for (i = 0; i < manager->pathCount && manager->paths[i].id != id; ++i) {}
+     // Preserve the original one-past-end result when the ID is absent.
+@@ -186,7 +188,7 @@
      }
      ISceneNode *skip = 0;
      if (filter) {
@@ -27,7 +36,7 @@
      }
      MechanicCollisionChecker checker(fiber, distance, skip, 0, 0, 0);
      scene->VisitAllStaticObjects(checker);
-@@ -224,7 +224,7 @@
+@@ -224,7 +226,7 @@
      CAISoldierDoodad *doodad = (CAISoldierDoodad *)gameObject;
      CAISoldierObject *ai = (CAISoldierObject *)object;
      doodad->GetSceneNode();
@@ -36,7 +45,7 @@
      BSObject *script = (BSObject *)((ISceneNode *)doodad->soldier)->GetScriptObject();
  
      ai->SetReactionDelay(script->nativeObject->GetInt("ReactionDelay"));
-@@ -279,7 +279,7 @@
+@@ -279,7 +281,7 @@
      CAITankDoodad *doodad = (CAITankDoodad *)gameObject;
      CAITankObject *ai = (CAITankObject *)object;
      scriptObject = (BSObject *)doodad->GetSceneNode()->GetScriptObject();
@@ -45,7 +54,7 @@
      BSObject *script = (BSObject *)((ISceneNode *)doodad->tank)->GetScriptObject();
  
      ai->SetReactionDelay(script->nativeObject->GetInt("ReactionDelay"));
-@@ -310,7 +310,7 @@
+@@ -310,7 +312,7 @@
      CAIPlayerDoodad *doodad = (CAIPlayerDoodad *)gameObject;
      CAIPlayerObject *ai = (CAIPlayerObject *)object;
      scriptObject = (BSObject *)doodad->GetSceneNode()->GetScriptObject();

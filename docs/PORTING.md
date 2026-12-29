@@ -41,6 +41,9 @@ The GameCube is big-endian, Windows little-endian.
   `Bone`, `Skeleton`, animation banks) stay big-endian: `pc::BE<T>`.
 - **Everything else on the disc** is big-endian unless shown otherwise: `pc::BE<T>` in structs that mirror a file,
   `pc::readBE<T>(p)` for loose reads.
+- **Bit-fields** start at the high bit on the GameCube and at the low bit here. Where the same word is also read whole or
+  tested with masks, reverse the fields' order (`SMPSetup` in `include/game/GameSettings.h`: Team Deathmatch played as
+  free-for-all).
 - A struct may hold these types only if it really mirrors file bytes. If the same type is also built in memory, that
   still works: the types convert on access. If you can't tell whether a struct is file data, leave it and note it.
 
@@ -241,6 +244,8 @@ which leads straight to the cause of a difference. What this found:
   after it.
 - Its C library's maths round the last bit differently from Windows'. The game gets Newlib's own (`pc/newlib_math.h`),
   and `tools/original.py maths` made the values the unit test checks them with.
+- Its `qsort` leaves equal elements in another order than Windows', which decides which of two equal threats a soldier
+  faces. The game gets Newlib's `qsort` and `bsearch` too (`pc_newlib_sort`, `game_prelude.h`).
 - `cSoundMan::GetSoundEntries` writes past its list of ten for a sound with ten or more variants, into the list that
   follows on the original's stack. The port keeps that layout, and with it the sound the original plays.
 

@@ -48,6 +48,7 @@
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
 #include <dolphin/vi.h>
+#include <pc/card.h>
 #include <pc/dvd.h>
 #include <pc/gx.h>
 #include <pc/os.h>
@@ -96,6 +97,7 @@ pc::Options g_options;
 SDL_Window* g_window = nullptr;
 int g_frames = 0;
 bool g_black = true;
+bool g_followDisplay = false;  // the frame limit is the display's rate, whichever display the window is on
 
 // Aurora's messages. Its information (the graphics card and backend, say) goes only to the log file, unless --verbose.
 void log(AuroraLogLevel level, const char* module, const char* message, unsigned int length) {
@@ -130,6 +132,18 @@ int presentRate(const std::string& fps) {
   return mode != nullptr && mode->refresh_rate > 0.0f ? static_cast<int>(std::lround(mode->refresh_rate)) : 60;
 }
 
+// The window moved to another display, or its rate changed.
+void followDisplay() {
+  if (!g_followDisplay || g_window == nullptr || !pc::presentPaced()) {
+    return;
+  }
+  static int last = 0;
+  if (const int rate = presentRate("display"); rate != last) {
+    last = rate;
+    pc::setPresentRate(rate);
+  }
+}
+
 // Lines the game is drawn with: the setting's, or as many as the window shows.
 void setResolution(const std::string& value) {
   const float height = value == "original" ? 448.0f : std::strtof(value.c_str(), nullptr);  // window: 0
@@ -160,6 +174,7 @@ bool applySetting(const std::string& key, const std::string& value) {
     if (!pc::presentPaced()) {
       return presentRate(value) == 30;
     }
+    g_followDisplay = value == "display";
     pc::setPresentRate(presentRate(value));
   } else if (key == "master_volume") {
     pc::setMasterVolume(std::atoi(value.c_str()));
@@ -225,6 +240,7 @@ void initSmoothMotion() {
     return;
   }
   pc::SmoothOptions options;
+  g_followDisplay = g_options.fps == -2 || (g_options.fps < 0 && pc::userSettings().get("fps") == "display");
   options.fps = g_options.fps == -2   ? presentRate("display")
                 : g_options.fps >= 0 ? g_options.fps
                                      : presentRate(pc::userSettings().get("fps"));
@@ -277,14 +293,20 @@ void discReadFailed(u32 offset, s32 length, s32 result) {
 }
 
 void pumpEvents() {
+  static bool closing = false;
   for (const AuroraEvent* e = aurora_update(); e != nullptr && e->type != AURORA_NONE; ++e) {
     if (e->type == AURORA_EXIT) {
-      quit(0);
+      closing = true;
     }
+  }
+  // The window was closed: at once, unless the game is part-way through a save, as with the settings' Quit.
+  if (closing && !pcCARDBusy()) {
+    quit(0);
   }
   pc::updateKeyboardPad(g_frames);
   pc::updateMouseCapture();
   pc::updateWindow();
+  followDisplay();
   // Alt+Enter changes full screen too: the settings show it.
   if (g_window != nullptr) {
     pc::userSettings().observe("fullscreen", pc::windowFullscreen() ? "on" : "off");

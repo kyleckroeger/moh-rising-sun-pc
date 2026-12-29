@@ -1,0 +1,12 @@
+--- a/src/scene/hierobject.cpp
++++ b/src/scene/hierobject.cpp
+@@ -494,7 +494,8 @@
+         AttemptCollisionDamage(collision);
+     }
+     if (hierFlags.collided) {
+-        if (hierFlags.root && other->AsPlayerObject()) {
++        // PC: no contacts (a full pool drops them) is address 0
++        if (hierFlags.root && other->AsPlayerObject() && collision.contacts) {
+             CVector3 contactPosition, otherPosition, push, normal;
+             contactPosition = collision.contacts->position;
+             other->GetPosition(otherPosition);

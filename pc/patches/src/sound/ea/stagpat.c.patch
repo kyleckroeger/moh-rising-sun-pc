@@ -1,0 +1,22 @@
+--- a/src/sound/ea/stagpat.c
++++ b/src/sound/ea/stagpat.c
+@@ -102,7 +102,9 @@
+             v->envTime = v->envelope[0];
+             if (v->envTime < 0)
+                 v->envTime = 0x7fffffff;
+-            v->envRate = ((v->envelope[1] << 16) - v->envLevel) / v->envTime;
++            // PC: a time of 0 traps on x86; the GameCube's divw gives 0, or -1 if the dividend is negative
++            v->envRate = (v->envelope[1] << 16) - v->envLevel;
++            v->envRate = v->envTime ? v->envRate / v->envTime : v->envRate < 0 ? -1 : 0;
+             // The existing voice view calls the volume LFO table and
+             // phase keyscale and key. iSNDcalcvol consumes this pair.
+             v->volLfo = header->volLfo;
+@@ -114,7 +116,7 @@
+                 v->volLfoPhase = (unsigned int)iSNDrandom() % header->volLfoRandom;
+             else
+                 v->volLfoPhase = 0;
+-            if (header->pitchLfoRandom)
++            if (header->pitchLfoRandom && header->pitchLfoLength) // PC: a length of 0 traps on x86
+                 v->pitchLfoPhase = (unsigned int)iSNDrandom() % header->pitchLfoLength;
+             else
+                 v->pitchLfoPhase = 0;

@@ -119,6 +119,8 @@ int g_typeWait = 0;
 bool g_clicked = false;         // chooses the button the pointer is on, moved or not, in the next update
 bool g_clickedNow = false;
 std::unordered_set<std::string> g_seen;
+// Each engine's packages with the pad at its last update, and g_moves when each came up or last looked at the pointer.
+std::unordered_map<const void*, std::unordered_map<const void*, unsigned>> g_pointed;
 int g_sinceButtons = 1000;      // frames drawn since a package reported its buttons
 
 // Window coordinates to the game's: menus are the largest centred rectangle of 4:3, whatever the picture's shape.
@@ -373,6 +375,7 @@ void rebootMenuMouse() {
   g_drawingEngine = g_engine = nullptr;
   g_packages.clear();
   g_on = nullptr;
+  g_pointed.clear();
   g_typed.clear();
   g_typeAccept = false;
   g_typeWait = 0;
@@ -555,6 +558,11 @@ extern "C" BOOL pcMenuSettingsHint(const char* name) {
 }
 
 extern "C" void pcMenuUpdate(const void* engine) {
+  // A package that didn't have the pad in its engine's last update comes back as a new one.
+  std::erase_if(g_pointed[g_engine], [](const auto& pointed) {
+    return std::none_of(g_packages.begin(), g_packages.end(),
+                        [&](const Package& package) { return package.package == pointed.first; });
+  });
   if (engine != g_engine) {
     g_on = nullptr;
   }
@@ -614,7 +622,6 @@ static void placeProxies(const Package& package) {
 }
 
 extern "C" const void* pcMenuPointed(void) {
-  static std::unordered_map<const void*, unsigned> seen;  // each package's last pointer
   const Package& package = g_packages.back();
   placeProxies(package);
   if (g_log) {
@@ -639,8 +646,8 @@ extern "C" const void* pcMenuPointed(void) {
     y = g_y;
     moves = g_moves;
   }
-  // A pointer resting where a new screen opens chooses nothing until it moves or clicks.
-  unsigned& last = seen.try_emplace(package.package, moves).first->second;
+  // A pointer resting where a screen opens, or comes back, chooses nothing until it moves or clicks.
+  unsigned& last = g_pointed[g_engine].try_emplace(package.package, moves).first->second;
   if (moves == last && !g_clickedNow) {
     return nullptr;
   }

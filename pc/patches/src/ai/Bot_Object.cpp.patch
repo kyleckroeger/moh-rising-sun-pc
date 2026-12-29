@@ -9,3 +9,12 @@
  };
  
  static inline bool IsTeammate(CBotObject *bot, CAIObject *ai) {
+@@ -1609,7 +1609,7 @@
+         CWeapon *weapon = 0;
+         for (unsigned int i = 0; i < 4; ++i) {
+             CWeapon *candidate = GetWeapon(i);
+-            if (candidate->crc == pickup.value04)
++            if (candidate && candidate->crc == pickup.value04) // PC: a set of fewer weapons leaves slots empty
+                 weapon = candidate;
+         }
+         if (weapon) {

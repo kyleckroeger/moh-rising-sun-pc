@@ -81,3 +81,15 @@
          (*it)->SetEmitter(&source);
      }
      handle = g_SoundMan.GetSchedule().AddSounds(s_soundEntries);
+@@ -1134,7 +1134,10 @@
+ }
+ 
+ float VehicleMvmtSoundEvent::GetObjSpeed() const {
+-    return GetStaticObjSpeed(source.node->AsStaticObject()) * 67.0f;
++    CStaticObject *object = source.node->AsStaticObject();
++    if (!object)  // PC: the original reads through address 0
++        return 0.0f;
++    return GetStaticObjSpeed(object) * 67.0f;
+ }
+ 
+ void VehicleMvmtSoundEvent::NotifyCallback(SoundEntry *entry, SoundCBEventCode code) {

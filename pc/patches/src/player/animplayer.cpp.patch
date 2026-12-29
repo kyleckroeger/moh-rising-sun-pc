@@ -25,3 +25,14 @@
  }
  
  void CAnimatedPlayer::UpdateAnimation(float elapsed) { CAnimObject::UpdateAnimation(elapsed); }
+@@ -472,8 +473,8 @@
+ int CAnimatedPlayer::GetWeaponSlot(CWeapon *weapon) {
+     CWeapon **slots = weapons;
+     int crc = weapon->crc;
+-    for (int i = 0; i < 4; i++)
+-        if ((*slots++)->crc == crc) return i;
++    for (int i = 0; i < 4; i++, slots++)
++        if (*slots && (*slots)->crc == crc) return i;  // PC: an empty slot is address 0
+     return -1;
+ }
+ 

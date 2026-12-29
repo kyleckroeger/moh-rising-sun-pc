@@ -1,6 +1,28 @@
 --- a/src/scene/objcreate.cpp
 +++ b/src/scene/objcreate.cpp
-@@ -231,33 +231,41 @@
+@@ -121,6 +121,8 @@
+ 
+ void CDumpObjectContainer::AddDumpObject(CStaticObject *object, const PickupInfo &pickup, bool keep) {
+     DumpObject *dump = AllocateDumpObject();
++    if (!dump) // PC: every one is kept; the original writes to address 0
++        return;
+     dump->object = object;
+     dump->pickup = pickup;
+     dump->keep = keep;
+@@ -155,11 +157,8 @@
+ 
+ DumpObject *CDumpObjectContainer::GetDumpObject(CStaticObject *object) {
+     DumpObject *dump = first;
+-    while (dump->object != object) {
++    while (dump && dump->object != object) // PC: the list may be empty; the original reads address 0
+         dump = dump->next;
+-        if (!dump)
+-            return 0;
+-    }
+     return dump;
+ }
+ 
+@@ -231,33 +230,41 @@
  int g_iGermanCreationQueueTailIndex = 0;
  static int g_iNumGermansQueuedThisFrame = 0;
  
@@ -60,7 +82,7 @@
      g_pBoxList = 0;
      g_pGermanList = 0;
      g_pTankList = 0;
-@@ -434,7 +442,7 @@
+@@ -434,7 +441,7 @@
      dummy.script = 0;
      dummy.sceneNode.Assign((ISceneNode *)object);
      ForceUpdateProximityTriggerStatus(&dummy, true);
@@ -69,7 +91,7 @@
  }
  
  DumpObject *HitDumpObject(CStaticObject *object, PickupInfo *pickup) {
-@@ -483,7 +491,7 @@
+@@ -483,7 +490,7 @@
  void *CreateMechanic(TriggerObject *trigger, int index, int type, void *data) {
      void *object;
      if (type == (int)0xfd092133 || type == 0x271bd574)

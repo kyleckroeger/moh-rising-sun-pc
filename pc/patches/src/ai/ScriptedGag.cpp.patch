@@ -1,0 +1,13 @@
+--- a/src/ai/ScriptedGag.cpp
++++ b/src/ai/ScriptedGag.cpp
+@@ -81,6 +81,10 @@
+ 
+ void CScriptedGag::StartGag(BSObject *actor, unsigned int crc, int action) {
+     ScriptedGagMap::iterator it = g_mapGags.find(crc);
++    if (it == g_mapGags.end()) { // PC: its area isn't loaded; the original reads past the map's end. As StartAction does
++        BSObjectTriggerEvent(actor, 316, 0, 0, true);
++        return;
++    }
+     if (actor->gameObject && actor->gameObject->GetSceneNode() && actor->gameObject->GetSceneNode()->AsSoldierObject()) {
+         CSoldierObject *soldier = actor->gameObject->GetSceneNode()->AsSoldierObject();
+         soldier->SetCurrentGag(crc, action);

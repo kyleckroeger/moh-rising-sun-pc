@@ -41,6 +41,7 @@ game.
 | [JSON for Modern C++](https://github.com/nlohmann/json) | 3.12.0 | MIT | `nlohmann_json.txt` |
 | mpeg2decode, the MPEG Software Simulation Group's MPEG-2 decoder, which the game's movie decoder is adapted from | | MSSG notice (see below) | `mssg-mpeg2decode.txt` |
 | fdlibm, Sun's maths library as the GameCube's C library (MSL) builds it, which the port's maths functions are ported from | 5.3 | Sun's notice: keep it | `fdlibm.txt` |
+| Newlib's `qsort`, from the University of California, Berkeley, and `bsearch`, as the original game has them | | BSD with the University's notice | `newlib-qsort.txt` |
 | LLVM's libc++, libc++abi, libunwind and compiler-rt, from [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) | LLVM 23.1.8 | Apache-2.0 with LLVM Exceptions | `LLVM.txt` |
 | The MinGW-w64 runtime and winpthreads, from llvm-mingw | | Mostly public domain; parts need their notices kept | `mingw-w64-runtime.txt`, `winpthreads.txt` |
 

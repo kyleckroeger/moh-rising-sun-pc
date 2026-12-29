@@ -1,0 +1,11 @@
+--- a/src/ai/AIObject.cpp
++++ b/src/ai/AIObject.cpp
+@@ -539,6 +539,8 @@
+ CAITarget *CAIObject::CheckFieldOfViewModeObject() {
+     CAITarget *candidate = &fieldOfViewTarget;
+     CAIObject *object = fieldOfViewTarget.aiObject;
++    if (!object) // PC: the target died or was unloaded; the original reads address 0
++        return 0;
+     float angle = fieldOfViewObjectAngle;
+     float range = fieldOfViewObjectRange;
+     if (object->inShadow)
