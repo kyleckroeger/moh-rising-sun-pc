@@ -46,7 +46,7 @@ menu, or Quit game at the bottom right of the settings.
 The game runs 30 updates a second, as on the GameCube, but the port draws as many frames as your display shows, with
 the view, soldiers and vehicles moving smoothly between updates (Smooth motion, on by default).
 
-Not in this version: split screen and online play.
+Not in this version: the two-player campaign, split screen and online play.
 
 Where your files are
 --------------------

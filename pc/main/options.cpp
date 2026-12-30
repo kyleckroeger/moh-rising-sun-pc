@@ -74,7 +74,8 @@ Without either, the game asks once and remembers the image in settings.ini.
   --play-sound       for tests: play sound on the sound device even with --headless
   --exit-after N     stop after N frames
   --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 1_11 on the first disc) without the
-                     shell; mission 5 is the co-op campaign, which needs a second player and crashes without one
+                     shell; mission 5 is the co-op campaign, which the original plays with another program: here
+                     its levels load with one player, and some crash
   --warp N           for tests: every N updates, move the player to a random place in the level
   --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
   --save-after N     for tests: after N updates in a level, put the player beside its first save point

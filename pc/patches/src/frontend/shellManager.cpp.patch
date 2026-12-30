@@ -185,7 +185,7 @@
      FEObjData *data = (FEObjData *)label->data;
      COORD4 point = {data->position.x, data->position.y, data->position.z, 1.0f};
      // The first sixteen bytes hold the integer BGRA channels.
-@@ -443,7 +550,13 @@
+@@ -443,7 +550,15 @@
          color.a = (int)(contexts[label->renderContext].color.a * color.a);
      }
      viewTransform.TransformPoint(point, point);
@@ -196,10 +196,12 @@
 +        pcPauseTextColor(label, label->name, channels);
 +        color.r = channels[0], color.g = channels[1], color.b = channels[2], color.a = channels[3];
 +    }
++    // PC: the first menu's "Two Player Campaign" is gray, as it can't be chosen: see PackageHandlerMain.
++    if (label->name && strcmp(label->name, "Coop Multiplayer Text") == 0) color.r = color.g = color.b = 140;
      CFont *font = (CFont *)label->resourceData;
      font->SetColor(CColor(ClampChannel(color.r), ClampChannel(color.g),
                           ClampChannel(color.b), ClampChannel(color.a)));
-@@ -464,6 +577,12 @@
+@@ -464,6 +579,12 @@
      if (flags & 8) justify |= 4;
      font->SetJustification(justify);
      font->DrawText(point.x, point.y, buffer);
@@ -212,7 +214,7 @@
  }
  
  void ShellManager::RenderSimpleImage(FESimpleImage *image) {
-@@ -498,6 +617,7 @@
+@@ -498,6 +619,7 @@
      }
  
      renderer.DrawQuadNoTex(points, colors);
@@ -220,7 +222,7 @@
  }
  
  void ShellManager::GetViewTransformation(FEMatrix4 *matrix) { matrix->Identify(); }
-@@ -536,6 +656,13 @@
+@@ -536,6 +658,13 @@
      return 0xffff;
  }
  void ShellManager::GetMouseInfo(FEMouseInfo &) {}

@@ -70,6 +70,15 @@ The GameCube is big-endian, Windows little-endian.
 - `disc_check.cpp` finds disc 1 (the command line, `settings.ini`'s `disc`, or a file dialog) and checks its game files'
   hash once per image. `--verify-disc` checks it now.
 
+## No two-player campaign
+
+The original has three programs on each disc. `STUBRDVD.ELF` starts `MOH3RDC.ELF` for missions 0 and 5, the co-op
+campaign, and `MOH3RDVD.ELF` for the campaign and multiplayer. The decompilation, and so the port, is of the second. That
+one has the co-op menus but not co-op play: it creates one player where the level code then sets up two cameras
+(`Gameloop_LoadLevel_Fixup_Phase07`), and the scripts' co-op built-ins do nothing. A co-op level therefore crashes as it
+loads. For that reason `PackageHandlerMain` turns off the first menu's "Two Player Campaign", and
+`ShellManager::RenderString` draws it gray.
+
 ## Start-up and the C++ library
 
 - The program's `main` starts Aurora and the SDK and opens the disc, then reads the original's data tables from the disc's
