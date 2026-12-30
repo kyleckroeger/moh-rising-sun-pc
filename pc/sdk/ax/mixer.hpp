@@ -19,6 +19,7 @@ class Mixer {
   // left of the voices that were cut off (the studio's depop fade, AXSPB.c), then
   // left and right are overwritten with the last frame's surround (AXSetMode 0;
   // mode 1, Dolby Surround, inverts it on the left) and surround is cleared.
+  // Mode 2, Pro Logic II, has no such surround: left and right keep the fade.
   void beginFrame(u32 mode);
 
   // Adds a playing voice's next 5 ms to the buses and moves its parameter

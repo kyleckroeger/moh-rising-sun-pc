@@ -138,6 +138,9 @@ void Mixer::beginFrame(u32 mode) {
       level -= step;
     }
   }
+  if (mode == 2) {
+    return;  // Pro Logic II: AXCL.c sends no command 7 or 0x11
+  }
   for (u32 i = 0; i < kFrameSamples; ++i) {
     const s32 surround = surround_[i];
     buses_[kLeft][i] = mode == 0 ? surround : -surround;

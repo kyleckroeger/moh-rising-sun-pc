@@ -64,7 +64,7 @@ AXVPB* stackTail[AX_PRIORITY_STACKS];
 void (*auxCallback)(void*, void*);
 void* auxContext;
 pc::ax::Mixer mixer;
-u32 outputMode;  // 0 stereo, 1 Dolby Surround
+u32 outputMode;  // 0 stereo, 1 Dolby Surround, 2 Dolby Pro Logic II
 bool running;
 
 // The effect buses' buffers (AXAux.c): the DSP writes each frame's sends to one,
@@ -75,6 +75,7 @@ std::array<AuxBuffer, 3> auxB;
 u32 auxWrite;
 u32 auxRead;
 u32 auxCpu;
+u32 rearWrite;  // of aux B's first two buffers, in Pro Logic II mode
 
 const pcAXOutput* output;
 
@@ -282,6 +283,7 @@ void resetAux() {
   auxWrite = 0;
   auxRead = 1;
   auxCpu = 2;
+  rearWrite = 0;
 }
 
 // The DSP's output command saturates the 32-bit left and right to 16 bits; the
@@ -306,6 +308,33 @@ void sendAndReturn(std::array<AuxBuffer, 3>& buffers, int from) {
       mixer.bus(b)[i] += back[i];
     }
   }
+}
+
+// The same in Pro Logic II mode (AXCL.c's commands 0x13 and 0x10). Aux A has four buses, the right surround kept with
+// aux B's; what comes back of the surrounds joins the voices' rear, on aux B's left and right. The rear is added to the
+// main left and right a frame late. The microcode isn't in the decomp: any phase shift it gives the rear is missing.
+void mixProLogic2(bool effects) {
+  using namespace pc::ax;
+  const auto add = [](Samples& to, const Samples& from) {
+    for (u32 i = 0; i < kFrameSamples; ++i) {
+      to[i] += from[i];
+    }
+  };
+  if (effects) {
+    for (int b = 0; b < 3; ++b) {
+      auxA[auxWrite][b] = mixer.bus(kAuxALeft + b);
+    }
+    auxB[auxWrite][2] = mixer.bus(kAuxBSurround);
+    add(mixer.bus(kLeft), auxA[auxRead][0]);
+    add(mixer.bus(kRight), auxA[auxRead][1]);
+    add(mixer.bus(kAuxBLeft), auxA[auxRead][2]);
+    add(mixer.bus(kAuxBRight), auxB[auxRead][2]);
+  }
+  for (int b = 0; b < 2; ++b) {
+    auxB[rearWrite][b] = mixer.bus(kAuxBLeft + b);
+    add(mixer.bus(kLeft + b), auxB[1 - rearWrite][b]);
+  }
+  rearWrite = 1 - rearWrite;
 }
 
 void frameHandler(void*) {
@@ -344,7 +373,9 @@ void frameHandler(void*) {
     // Without a callback the SDK drops both effect sends; this SDK tests the aux
     // A callback for aux B too. Aux B, which has no callback, comes back as sent.
     const bool effects = auxCallback != nullptr;
-    if (effects) {
+    if (outputMode == 2) {
+      mixProLogic2(effects);
+    } else if (effects) {
       sendAndReturn(auxA, kAuxALeft);
       sendAndReturn(auxB, kAuxBLeft);
     }
@@ -354,7 +385,8 @@ void frameHandler(void*) {
     mixer.endFrame();
     if (effects) {
       AuxBuffer& work = auxA[auxCpu];
-      s32* buses[3] = {work[0].data(), work[1].data(), work[2].data()};
+      // The fourth is Pro Logic II's right surround (AX_AUX_DATA_DPL2): the game writes it in that mode.
+      s32* buses[4] = {work[0].data(), work[1].data(), work[2].data(), auxB[auxCpu][2].data()};
       auxCallback(buses, auxContext);
     }
     auxWrite = (auxWrite + 1) % 3;

@@ -437,6 +437,28 @@ TEST(ax, surround_folds_into_the_next_frame) {
   CHECK(g_right[580] == 3000);
 }
 
+// In Pro Logic II mode the callback has four buses (AX_AUX_DATA_DPL2). The surrounds come back a frame after the front.
+static void fillFourBuses(void* buses, void*) {
+  static constexpr s32 kLevels[4] = {1, 2, 10, 20};
+  for (int b = 0; b < 4; ++b) {
+    std::fill_n(static_cast<s32**>(buses)[b], 160, kLevels[b]);
+  }
+  ++g_frames;
+  OSWakeupThread(&g_queue);
+}
+
+TEST(ax, pro_logic_2_has_four_effect_buses) {
+  startRecording();
+  AXSetMode(2);
+  AXRegisterAuxACallback(fillFourBuses, nullptr);
+  waitFrames(3);
+  CHECK(g_left[100] == 0);
+  CHECK(g_left[260] == 1);
+  CHECK(g_right[260] == 2);
+  CHECK(g_left[420] == 11);
+  CHECK(g_right[420] == 22);
+}
+
 // A device that plays 80 samples whenever it is asked how many are left.
 static std::atomic<int> g_queuedSamples;
 static std::atomic<int> g_mostQueued;
