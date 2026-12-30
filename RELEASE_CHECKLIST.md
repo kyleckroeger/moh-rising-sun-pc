@@ -37,7 +37,6 @@ Download both zips from the draft.
 - [ ] COMMIT in their names is the tagged commit (`git rev-parse --short=10 v0.2.0`).
 - [ ] The player zip is one folder, `moh-rising-sun-0.2.0-COMMIT-windows-x64`, holding: `moh_rising_sun.exe`; `SDL3.dll`, `webgpu_dawn.dll`, `dxcompiler.dll`, `dxil.dll`, `nod.dll`, `png16.dll`, `zlib1.dll`; `initial_pipeline_cache.db`; `PLAYING.txt` (its first line names `0.2.0 (COMMIT)`); `LICENSE.txt`; `THIRD_PARTY_NOTICES.md`; the `licenses` folder.
 - [ ] Not in it: `moh_rising_sun.debug`, `settings.ini`, `bindings.ini`, any game data. About 21 MB (49 MB unzipped).
-- [ ] Before the first public release: the licence texts of Dawn and `dxil.dll` are in `licenses` (not collected yet).
 - [ ] `THIRD_PARTY_NOTICES.md` names everything shipped; a new or updated library has its license in `licenses`.
 
 ## 6. Smoke test the zip in a fresh folder
