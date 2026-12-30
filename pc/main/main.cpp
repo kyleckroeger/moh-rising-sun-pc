@@ -593,6 +593,8 @@ int main(int argc, char** argv) {
   audio.bufferMs = g_options.audioBufferMs;
   audio.stats = g_options.audioStats;
   audio.probe = g_options.audioProbe;
+  audio.goneFrom = g_options.audioGoneFrom;
+  audio.goneTo = g_options.audioGoneTo;
   {
     const bool given = !g_options.audioOutput.empty();
     const std::string output = given ? g_options.audioOutput : pc::settings().get("audio_output");

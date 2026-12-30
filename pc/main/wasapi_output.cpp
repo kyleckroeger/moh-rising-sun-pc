@@ -128,7 +128,8 @@ std::atomic<u32> s_drops;
 std::atomic<long long> s_marginSum;
 std::atomic<u32> s_marginCount;
 std::atomic<long long> s_marginLeast{LLONG_MAX};
-std::atomic<long long> s_lastMargin{1'000'000'000};  // shared mode only
+constexpr long long kNoMargin = 1'000'000'000;
+std::atomic<long long> s_lastMargin{kNoMargin};  // shared mode only
 std::atomic<long long> s_lateWake;
 std::atomic<u32> s_shortReads;  // the converter gave less than it said it had  // the device thread woke this late for a period, at most
 
@@ -141,9 +142,15 @@ void underrun(long long missingNs) {
   s_lastUnderrun = Clock::now().time_since_epoch().count();
 }
 
+long long g_goneFrom;  // --audio-gone
+long long g_goneTo;
+
 std::wstring defaultDeviceId() {
   IMMDevice* device = nullptr;
   std::wstring id;
+  if (pretendGone()) {
+    return id;
+  }
   if (SUCCEEDED(g_enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &device))) {
     LPWSTR text = nullptr;
     if (SUCCEEDED(device->GetId(&text))) {
@@ -245,7 +252,7 @@ bool openDevice(std::string* why) {
     closeDevice();
     return false;
   };
-  HRESULT hr = g_enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &g_device);
+  HRESULT hr = pretendGone() ? E_NOTFOUND : g_enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &g_device);
   if (FAILED(hr)) {
     return fail("finding the default sound device", hr);
   }
@@ -502,7 +509,8 @@ HRESULT fillExclusive() {
   return g_render->ReleaseBuffer(g_bufferFrames, 0);
 }
 
-void deviceThread(HANDLE ready, std::string* why, bool* opened) {
+// wait: go on without a device, and open the default one when there is one.
+void deviceThread(HANDLE ready, std::string* why, bool* started, bool wait) {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   DWORD task = 0;
   HANDLE avrt = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
@@ -511,13 +519,16 @@ void deviceThread(HANDLE ready, std::string* why, bool* opened) {
   }
   CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                    reinterpret_cast<void**>(&g_enumerator));
-  *opened = g_enumerator != nullptr && openDevice(why);
-  SetEvent(ready);
-  if (!*opened) {
+  const bool opened = g_enumerator != nullptr && openDevice(why);
+  const bool goOn = opened || (wait && g_enumerator != nullptr);
+  *started = goOn;
+  SetEvent(ready);  // from here on `why` and `started` may be gone
+  if (!goOn) {
     release(g_enumerator);
     CoUninitialize();
     return;
   }
+  bool heard = opened;
   auto lastCheck = Clock::now();
   for (;;) {
     const auto now = Clock::now();
@@ -528,6 +539,10 @@ void deviceThread(HANDLE ready, std::string* why, bool* opened) {
         closeDevice();
         if (openDevice(nullptr)) {
           s_reopens.fetch_add(1, std::memory_order_relaxed);
+          if (!heard) {
+            heard = true;
+            std::fprintf(stderr, "sound: found a sound device\n");
+          }
         }
       }
     }
@@ -549,6 +564,11 @@ void deviceThread(HANDLE ready, std::string* why, bool* opened) {
       }
     } else if (which == WAIT_OBJECT_0 + 1 && g_mode == Mode::Shared) {
       hr = copyShared();
+    } else if (which == WAIT_TIMEOUT) {
+      // No period for 100 ms: ask whether the stream is still good. In exclusive mode nothing else would say that the
+      // device went and came back, or changed its format, between two checks.
+      UINT32 padding = 0;
+      hr = g_client->GetCurrentPadding(&padding);
     }
     if (FAILED(hr)) {
       closeDevice();  // reopened on the next check
@@ -558,13 +578,24 @@ void deviceThread(HANDLE ready, std::string* why, bool* opened) {
 
 }  // namespace
 
-bool open(Mode mode, std::string* why) {
+bool pretendGone() {
+  const long long now = nowNs();
+  return now >= g_goneFrom && now < g_goneTo;
+}
+
+void setGone(int from, int to) {
+  const long long now = nowNs();
+  g_goneFrom = now + from * 1'000'000'000LL;
+  g_goneTo = now + to * 1'000'000'000LL;
+}
+
+bool open(Mode mode, std::string* why, bool wait) {
   g_mode = mode;
   g_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   g_dataEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   bool opened = false;
-  g_thread = std::thread(deviceThread, ready, why, &opened);
+  g_thread = std::thread(deviceThread, ready, why, &opened, wait);
   WaitForSingleObject(ready, INFINITE);
   CloseHandle(ready);
   if (!opened) {
@@ -603,7 +634,9 @@ void write(const s16* samples, u32 count) {
   long long buffered = 0;
   long long next = 0;
   long long raw = 0;
-  if (state(now, &buffered, &next, &raw) && g_mode == Mode::Shared) {
+  if (!state(now, &buffered, &next, &raw)) {
+    s_lastMargin = kNoMargin;  // no device to be late for: a near miss just before it went would count again and again
+  } else if (g_mode == Mode::Shared) {
     // A period went by that this frame was for: late, by how long ago that was.
     const long long margin =
         raw < 0 ? next - g_periodNs - now : next + buffered / g_periodFrames * g_periodNs - now;

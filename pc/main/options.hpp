@@ -16,6 +16,8 @@ struct Options {
   bool audioStats = false;   // print the sound's timing every 10 s
   bool playSound = false;    // for tests: play sound even with --headless
   int audioProbe = 0;        // for tests: 1 measure the delay from AX's mix to Windows' mixer's output, 2 gaps
+  int audioGoneFrom = 0;     // for tests: no sound device between these seconds (audio_output.hpp)
+  int audioGoneTo = 0;
   std::string audioOutput;   // shared, exclusive or sdl; empty: settings.ini's, else shared
   std::string restartState;  // the block the last run left (restart.cpp)
   std::string level;         // start here (start_level.hpp)

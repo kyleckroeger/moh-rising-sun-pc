@@ -12,8 +12,13 @@ enum class Mode {
   Exclusive,  // the device to itself, at its shortest period: other programs go quiet while the game runs
 };
 
-// Opens the default output device and starts its thread. False, with the reason, if it can't.
-bool open(Mode mode, std::string* why);
+// Opens the default output device and starts its thread. False, with the reason, if it can't. wait: without a device the
+// thread starts all the same, and opens the default one within half a second of there being one.
+bool open(Mode mode, std::string* why, bool wait = false);
+
+// --audio-gone: from here on, act as if there were no device between these seconds. Before open.
+void setGone(int from, int to);
+bool pretendGone();
 
 // Takes 32 kHz stereo from AX: from any thread.
 void write(const s16* samples, u32 count);

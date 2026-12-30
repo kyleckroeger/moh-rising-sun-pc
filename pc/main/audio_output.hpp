@@ -21,6 +21,8 @@ struct AudioSettings {
   int bufferMs = -1;       // --audio-buffer: the least lead (WASAPI) or queue (SDL); -1: the defaults above
   bool stats = false;      // --audio-stats
   int probe = 0;           // --audio-probe: 1 delay, 2 gaps
+  int goneFrom = 0;        // --audio-gone: act as if there were no device between these seconds; goneTo 0: never
+  int goneTo = 0;
   AudioOutput output = AudioOutput::Shared;
 };
 

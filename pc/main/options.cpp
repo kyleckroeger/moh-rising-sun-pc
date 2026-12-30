@@ -69,6 +69,8 @@ Without either, the game asks once and remembers the image in settings.ini.
                      leaves Windows' mixer (a loopback capture); nothing else may play meanwhile
   --audio-gap-probe  for tests, with --audio-stats: replace the sound with a quiet steady tone and count the
                      gaps in it as it leaves Windows' mixer: the underruns as heard
+  --audio-gone A-B   for tests: act as if there were no sound device from second A to second B (0-10: none at the
+                     start)
   --play-sound       for tests: play sound on the sound device even with --headless
   --exit-after N     stop after N frames
   --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 1_11 on the first disc) without the
@@ -163,6 +165,13 @@ Options parseOptions(int argc, char** argv) {
       o.audioProbe = 1;
     } else if (arg == "--audio-gap-probe") {
       o.audioProbe = 2;
+    } else if (arg == "--audio-gone") {
+      const std::string text = value();
+      char rest = 0;
+      if (std::sscanf(text.c_str(), "%d-%d%c", &o.audioGoneFrom, &o.audioGoneTo, &rest) != 2 || o.audioGoneFrom < 0 ||
+          o.audioGoneTo <= o.audioGoneFrom) {
+        fail("--audio-gone is A-B, in seconds, not %s", text.c_str());
+      }
     } else if (arg == "--audio-output") {
       o.audioOutput = value();
     } else if (arg == "--exit-after") {

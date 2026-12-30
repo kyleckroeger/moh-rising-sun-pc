@@ -283,7 +283,8 @@ After a change to the script or the trace: `record` all levels, then `keep` (dis
 - `tools/soak.py` plays levels and menus at random, headless; `--warp N` moves the player about the level.
 - `tools/package.py` makes the release zips from a build of a committed tree.
 - Sound goes to WASAPI in shared mode (`wasapi_output.cpp`, as in the Frontline port), with SDL's output as the
-  fallback. `--audio-output`, `--audio-buffer` and `--audio-stats` choose and measure it.
+  fallback. `--audio-output`, `--audio-buffer` and `--audio-stats` choose and measure it. If neither finds a device, the
+  WASAPI thread looks for one twice a second (`--audio-gone A-B` pretends there is none for a while).
 
 Script limits the soak test found: a level's guns and soldiers exist only while their area is loaded, and its pool of
 message records (4000) fills when areas pile up. The original then reads and writes address 0, ordinary memory on the
