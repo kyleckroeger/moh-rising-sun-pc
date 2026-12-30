@@ -9,8 +9,12 @@
  }
  
  int BSInitMessage() {
-@@ -97,7 +97,7 @@
-     it = g_message_to_event_map.find(message);
+@@ -94,10 +94,10 @@
+ 
+ void BSUnregisterMessageToEvent(unsigned short event, unsigned short message, BSObject *object) {
+     BSMessageEventMap::iterator it;
+-    it = g_message_to_event_map.find(message);
++    it = g_message_to_event_map.lower_bound(message); // PC: the first of its records, as STLport's find gives; libc++'s gives any
      if (it != g_message_to_event_map.end()) {
          // Preserve the original scan: it does not recheck end() after increment.
 -        while (it->first == message) {
@@ -18,8 +22,12 @@
              if (it->second.event == event && it->second.object == object) {
                  g_message_to_event_map.erase(it);
                  break;
-@@ -112,7 +112,7 @@
-     it = g_message_to_event_map.find(message);
+@@ -109,10 +109,10 @@
+ 
+ int BSSendMessage(unsigned short message, BSObject *sender, TriggerObject *nativeObject, BSObject *target, void *context) {
+     BSMessageEventMap::iterator it;
+-    it = g_message_to_event_map.find(message);
++    it = g_message_to_event_map.lower_bound(message); // PC: the first of its records, as STLport's find gives; libc++'s gives any
      if (it != g_message_to_event_map.end()) {
          // The original loop does not recheck end() after incrementing.
 -        while (it->first == message) {
