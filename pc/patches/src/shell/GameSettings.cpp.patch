@@ -17,7 +17,15 @@
  #define IsCoop() (g_Shell.inCoop || g_bCoopMultiplayer)
  extern KEYMAP g_keymap[64];
  extern KEYMAP g_config_keymap[4][64];
-@@ -208,7 +209,7 @@
+@@ -201,14 +202,14 @@
+         config.AsString("letter_time", letterTime, 64);
+         config.AsString("movie_font", movieFont, 64);
+         config.AsString("movie_back", movieBack, 64);
+-        int mission, level;
++        int mission = g_GameSettings.nextMission, level = g_GameSettings.nextLevel; // PC: were unset if the file has none
+         config.AsInt("next_mission", mission);
+         config.AsInt("next_level", level);
+         g_GameSettings.SetNextMissionAndLevel(mission, level, g_GameSettings.GetCurrentSavePointID());
      }
  }
  CGameSettings::CGameSettings() : profile((SCoreGameSettings *)MohLoader::GameData()), unknown_a8(1) {

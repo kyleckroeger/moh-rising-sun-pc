@@ -1,6 +1,15 @@
 --- a/src/frontend/FEListBox.cpp
 +++ b/src/frontend/FEListBox.cpp
-@@ -278,6 +278,7 @@
+@@ -149,6 +149,8 @@
+     if ((listFlags & 0x60) == 0x60) return;
+     if (listFlags & 0x20) column = 0;
+     if (listFlags & 0x40) row = 0;
++    if (!numColumns) column = 0; // PC: an empty list; x86 traps on the divisions by zero below
++    if (!numRows) row = 0;
+     if (!column && !row) return;
+     if (column && !(listFlags & 0x20)) {
+         int next = currentColumn + column;
+@@ -278,6 +280,7 @@
          rect.top = 0.0f;
          rect.right = 1.0f;
          rect.bottom = 1.0f;

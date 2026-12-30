@@ -151,7 +151,28 @@
          int count = mesh->nodeCount;
          CAttachableObject::AttachMesh::Node *node = mesh->nodes;
          world = mountedGun->transform;
-@@ -1406,7 +1402,7 @@
+@@ -1075,17 +1071,9 @@
+             BSObjectTriggerEvent(script, 141, (void *)&collision, 0, true);
+         }
+     } else if (other->AsStaticObject() || other->AsHierObject()) {
+-        CVector3 up(0.0f, 0.0f, 1.0f);
+-        bool on = false;
+-        // As in the original, this walks the contact records as if contiguous; it does not follow next.
+-        const SClsnContact *contact = collision.contacts;
+-        while (contact) {
+-            if (!(Dot(contact->normal, up) <= 0.8f)) {
+-                on = true;
+-                break;
+-            }
+-            contact++;
+-        }
++        // PC: the original walks the contact records as if contiguous, not following next, until one's normal is up. It
++        // finds one sooner or later, past their end if need be, where a PC may have no memory. So the answer is always yes.
++        bool on = collision.contacts != 0;
+         if (on) {
+             hurtling = 0;
+             BSObjectTriggerEvent(script, 141, (void *)&collision, 0, true);
+@@ -1406,7 +1394,7 @@
          weapon->DoneReloading();
          weapons[index]->AddAmo(20);
      }
@@ -160,7 +181,7 @@
      int n = mesh->nodeCount;
      CAttachableObject::AttachMesh::Node *node = mesh->nodes;
      CMatrix emitter;
-@@ -1586,7 +1582,7 @@
+@@ -1586,7 +1574,7 @@
          return 0;
      }
      if (nodeId) {
@@ -169,7 +190,7 @@
          int count = mesh->nodeCount;
          CAttachableObject::AttachMesh::Node *node = mesh->nodes;
          for (int j = 0; j < count; j++, node++) {
-@@ -1636,9 +1632,8 @@
+@@ -1636,9 +1624,8 @@
  }
  
  void CSoldierObject::SetBulletEmitter(CStaticObject *object, char *name) {
@@ -181,7 +202,7 @@
          return;
      }
      int i = GetAttachPoint(name);
-@@ -1766,7 +1761,7 @@
+@@ -1766,7 +1753,7 @@
  }
  
  float CSoldierObject::GetLipsynchBlendWeight() {
@@ -190,7 +211,7 @@
      MUTEX_lock(mutex);
      float weight = lipsyncBlendWeight;
      MUTEX_unlock(mutex);
-@@ -1774,11 +1769,11 @@
+@@ -1774,11 +1761,11 @@
  }
  
  void CSoldierObject::SetLipsynchBlendWeight(float weight) {
@@ -204,7 +225,7 @@
      MUTEX_lock(mutex);
      lipsyncBlendWeight = weight;
      MUTEX_unlock(mutex);
-@@ -2082,7 +2077,7 @@
+@@ -2082,7 +2069,7 @@
  
  int g_nextLipSyncSoldier = 0;
  
@@ -213,7 +234,7 @@
      if (channel) {
          DebugMsg("<!!!> LIPSYNC: Ignoring channel %d.", channel);
      } else if (filter) {
-@@ -2090,7 +2085,7 @@
+@@ -2090,7 +2077,7 @@
          state->slot = g_nextLipSyncSoldier++;
          if (g_nextLipSyncSoldier > 31)
              g_nextLipSyncSoldier = 0;
@@ -222,7 +243,7 @@
      }
  }
  
-@@ -2114,8 +2109,8 @@
+@@ -2114,8 +2101,8 @@
      CSoldierObject *soldier = (CSoldierObject *)g_lipSyncSoldier[state->slot].GetSubject();
      if (!soldier)
          return count;
@@ -233,7 +254,7 @@
          if (result <= 0) {
              soldier->SetLipsynchBlendWeight(0.0f);
              return result;
-@@ -2146,6 +2141,8 @@
+@@ -2146,6 +2133,8 @@
  
  void CSoldierObject::SetCurrentWeapon(int index, int side, bool detachBoth) {
      CWeapon *current = weapons[currentWeaponSlot];
