@@ -23,10 +23,9 @@
 // blended), the sky (it only turns), tracers (drawn in the world). Nor what didn't move. The vertices that particles,
 // tracers and morphing faces rebuild on the CPU each update are moved by vertex_blend.cpp, in the same redraws.
 //
-// Whole objects or nothing: blocks are grouped by the node that drew them (the tag's object bits), and an object isn't
-// blended at all if one of its matrices moved more than kWorldLimits allow in one update (2 units, 45 degrees: from
-// the --block-log distributions on Omaha Beach, where soldiers' bones move at most 1.7 an update and props 1.5, and
-// one-off jumps past 100 degrees follow scripted cuts), if a matrix isn't rotation and scale, if one of its blocks has
+// Whole objects: blocks are grouped by the node that drew them (the tag's object bits). A part that moved more than the
+// limits allow in one update (a propeller, one quick limb) goes with the object's steadiest part instead (carry). The
+// object isn't blended at all if most of its parts did, as one-off jumps past 100 degrees follow scripted cuts, if a matrix isn't rotation and scale, if one of its blocks has
 // no match in the frame before (it appeared, or changed parts), or if a tag's block count changed. Nor is anything in
 // a frame after a cut, a camera switch or jump, an update that took more than one step, or the first frame after
 // those, when objects the game put somewhere new can still be on their way.
@@ -67,6 +66,10 @@ using blend::Parts;
 
 // Twice Frontline's: this game's updates are twice as long.
 constexpr blend::Limits kWorldLimits{4.0, 75.0};
+// A plane flies 5.7 an update. A longer move than the limit blends if the object moved nearly as far in the update
+// before: it flies, rather than being put somewhere else.
+constexpr double kFlightMove = 12.0;
+constexpr float kFlightGain = 1.25f;
 // In eye space: the weapon's bob and sway, and the hands' quickest moves as it is reloaded (0.58 an update measured).
 // Another weapon, or a part that comes or goes, has no match in the frame before and isn't blended whatever this is.
 constexpr blend::Limits kWeaponLimits{1.5, 120.0};
@@ -85,9 +88,9 @@ struct Thresholds {
   double move;
   double turnHalfCos;
 };
-const Thresholds kWorldThresholds{kWorldLimits.move, std::cos(kWorldLimits.turnDegrees * M_PI / 360.0)};
+const Thresholds kWorldThresholds{kFlightMove, std::cos(kWorldLimits.turnDegrees * M_PI / 360.0)};
 const Thresholds kWeaponThresholds{kWeaponLimits.move, std::cos(kWeaponLimits.turnDegrees * M_PI / 360.0)};
-const Thresholds kSkinnedThresholds{kWorldLimits.move, std::cos(kSkinnedTurnDegrees * M_PI / 360.0)};
+const Thresholds kSkinnedThresholds{kFlightMove, std::cos(kSkinnedTurnDegrees * M_PI / 360.0)};
 const double kStillTurnHalfCos = std::cos(kStillTurnDegrees * M_PI / 360.0);
 
 // One matrix's move between the two updates. Blocks share many: a soldier's bones are loaded again for each of its
@@ -101,6 +104,7 @@ struct Motion {
   float move, turnDegrees;
   int32_t used;        // its place among the moves the plan uses (g_used), or -1
   int32_t lerp;        // its matrices in g_lerps, blended number by number, or -1
+  bool carried;        // too quick itself, so it goes with the rest of its object (carry)
 };
 
 // This game sends the GPU matrices that are weighted sums of several bones, for vertices those bones share. Such a sum
@@ -241,6 +245,11 @@ struct ObjectState {
   uint8_t kind = 0;
   uint64_t tag = 0;
   float move = 0.0f, turn = 0.0f;
+  float limit = static_cast<float>(kWorldLimits.move);  // on its moves in this frame (kFlightMove)
+  float most = 0.0f;                                    // the longest of them
+  int32_t steady = -1;       // the move of the part that turned least, or kStillPart
+  double steadyCos = -1.0;   // the cosine of half its angle
+  uint32_t good = 0, quick = 0;  // its slots within the limits, and those past them
   bool moved = false;
   bool counted = false;
 };
@@ -248,6 +257,16 @@ struct ObjectState {
 std::vector<ObjectState> g_objects;
 std::vector<uint32_t> g_objectIds;
 std::vector<uint32_t> g_blockObject;
+constexpr int32_t kStillPart = -2;
+// The slots past the limits, until their object's other parts are known.
+struct Carry {
+  uint32_t motion, object, block;
+  uint8_t why;
+};
+std::vector<Carry> g_carries;
+// The frame before's objects that moved, in the same order, with ObjectState::most.
+std::vector<std::pair<uint32_t, float>> g_lastMoves;
+u32 g_lastMovesFrame = 0;
 // (object hash, block) of the candidate blocks in this frame and the one before, sorted: each object's blocks in order.
 std::vector<std::pair<uint32_t, uint32_t>> g_now, g_before;
 std::vector<int32_t> g_matches;  // each block's match in the frame before, or -1
@@ -393,6 +412,61 @@ uint8_t planLerp(Motion& m, const double from[3][4], const float (*to)[4], doubl
   return 0;
 }
 
+// A part too quick to blend, such as a propeller, goes with its object's steadiest part: before, it was where that
+// part's move back takes it from where it is now. It steps against the rest, which is still smooth.
+void carry(Motion& m, const MotionOwn& own, const Motion* steady) {
+  double back[3][4] = {{1.0, 0.0, 0.0, 0.0}, {0.0, 1.0, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0}};
+  blend::Quat turn;
+  if (steady != nullptr) {
+    const blend::Quat& to = steady->to.q;
+    turn = blend::multiply(steady->from.q, {to.w, -to.x, -to.y, -to.z});
+    double rotation[3][3];
+    blend::rotationMatrix(turn, rotation);
+    for (int r = 0; r < 3; ++r) {
+      back[r][3] = steady->from.t[r];
+      for (int c = 0; c < 3; ++c) {
+        back[r][c] = rotation[r][c];
+        back[r][3] -= rotation[r][c] * steady->to.t[c];
+      }
+    }
+  }
+  double now[3][4];
+  load(own.x1, now);
+  if (!blend::decompose(now, m.to)) {
+    double was[3][4];
+    blend::multiply(back, now, was);
+    if (m.lerp < 0) {
+      m.lerp = static_cast<int32_t>(g_lerps.size());
+      g_lerps.emplace_back();
+    }
+    Lerp& lerp = g_lerps[m.lerp];
+    for (int r = 0; r < 3; ++r) {
+      for (int c = 0; c < 4; ++c) {
+        lerp.from[r][c] = static_cast<float>(was[r][c]);
+        lerp.to[r][c] = own.x1[r][c];
+      }
+      m.from.t[r] = was[r][3];
+      m.to.t[r] = now[r][3];
+    }
+  } else {
+    m.lerp = -1;
+    m.from = m.to;
+    blend::moveParts(back, turn, m.from);
+    m.turn = blend::prepareSlerp(m.from.q, m.to.q);
+    if (m.normal) {
+      double normal[3][3];
+      for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+          normal[r][c] = own.n1[r][c];
+        }
+      }
+      blend::normalBasis(now, normal, m.basis);
+    }
+  }
+  m.status = 0;
+  m.carried = true;
+}
+
 double norm3(const double v[3]) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
 }  // namespace
@@ -483,7 +557,8 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
   std::sort(g_before.begin(), g_before.end());
   g_matches.assign(frame->count, -1);
   g_blockObject.assign(frame->count, 0);
-  size_t b0 = 0;
+  const bool flying = g_lastMovesFrame + 1 == info.frame;
+  size_t b0 = 0, lastMove = 0;
   for (size_t n0 = 0; n0 < g_now.size();) {
     const uint32_t object = g_now[n0].first;
     size_t n1 = n0;
@@ -503,6 +578,14 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
     const uint32_t index = static_cast<uint32_t>(g_objects.size());
     ObjectState& state = g_objects.emplace_back();
     g_objectIds.push_back(object);
+    if (flying) {
+      while (lastMove < g_lastMoves.size() && g_lastMoves[lastMove].first < object) {
+        ++lastMove;
+      }
+      if (lastMove < g_lastMoves.size() && g_lastMoves[lastMove].first == object) {
+        state.limit = std::max(state.limit, g_lastMoves[lastMove].second * kFlightGain);
+      }
+    }
     for (size_t k = n0; k < n1; ++k) {
       g_blockObject[g_now[k].second] = index;
     }
@@ -530,6 +613,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
   // Every candidate block, its slots' moves worked out; objects rejected as a whole.
   g_motions.clear();
   g_lerps.clear();
+  g_carries.clear();
   g_motionKeys.clear();
   g_motionOwn.clear();
   startTable(g_motionTable, g_lastMotions);
@@ -617,7 +701,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
           if (!locked) {
             blend::multiply(change, x0, x0);
           }
-          m.status = planLerp(m, x0, own.pos[slot], locked ? kWeaponLimits.move : kWorldLimits.move,
+          m.status = planLerp(m, x0, own.pos[slot], locked ? kWeaponLimits.move : kFlightMove,
                               locked    ? kWeaponLimits.turnDegrees
                               : skinned ? kSkinnedTurnDegrees
                                         : kWorldLimits.turnDegrees,
@@ -661,11 +745,26 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
       }
       const Motion& m = g_motions[index];
       if (m.status == kStill) {
+        state.steady = kStillPart;
+        ++state.good;
         continue;
       }
-      if (m.status != 0) {
-        reject(state, static_cast<Reject>(m.status), block, m.move, m.turnDegrees);
+      if (m.status == kShape) {
+        reject(state, kShape, block, m.move, m.turnDegrees);
         break;
+      }
+      if (m.status != 0 || (!locked && m.move > state.limit)) {
+        g_carries.push_back({index, object, i, m.status != 0 ? m.status : static_cast<uint8_t>(kMove)});
+        ++state.quick;
+      } else {
+        ++state.good;
+        state.most = std::max(state.most, m.move);
+        if (state.steady != kStillPart && m.lerp < 0) {
+          if (const double turned = blend::halfAngleCos(m.from.q, m.to.q); turned > state.steadyCos) {
+            state.steady = static_cast<int32_t>(index);
+            state.steadyCos = turned;
+          }
+        }
       }
       g_slots.push_back({index, static_cast<uint8_t>(slot)});
     }
@@ -678,6 +777,31 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
     plan.slotCount = static_cast<uint32_t>(g_slots.size() - first);
     g_blocks.push_back(plan);
     g_candidates.push_back({i, object, locked});
+  }
+
+  // The quick parts go with the rest of their object, unless most of it was as quick: then it was put somewhere else.
+  for (const Carry& c : g_carries) {
+    ObjectState& state = g_objects[c.object];
+    Motion& m = g_motions[c.motion];
+    if (state.reject != 0 || m.carried) {
+      continue;
+    }
+    if (state.steady == -1 || state.quick > state.good) {
+      reject(state, static_cast<Reject>(c.why), frame->blocks[c.block], m.move, m.turnDegrees);
+      state.most = std::max(state.most, m.move);
+      continue;
+    }
+    const Motion steady = state.steady >= 0 ? g_motions[state.steady] : Motion{};
+    carry(m, g_motionOwn[c.motion], state.steady >= 0 ? &steady : nullptr);
+    ++g_counts.follow;
+  }
+
+  g_lastMoves.clear();
+  g_lastMovesFrame = info.frame;
+  for (size_t i = 0; i < g_objects.size(); ++i) {
+    if (g_objects[i].most > kWorldLimits.move / kFlightGain) {
+      g_lastMoves.emplace_back(g_objectIds[i], g_objects[i].most);
+    }
   }
 
   // Drop the blocks of rejected objects; the rest's slots become copies of the moves they use.
@@ -743,7 +867,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
       g_counts.judderHold += hold;
       g_counts.judderNone += none;
       if (g_counts.cameraStep > 1e-3 && norm3(relative) < 0.25 * g_counts.cameraStep) {
-        ++g_counts.carried;
+        ++g_counts.follow;
         g_carriedRefs.emplace_back(g_objectIds[candidate.object], g_slots[g_blocks[b].firstSlot].motion);
         g_counts.carriedHold += hold;
         g_counts.carriedNone += none;

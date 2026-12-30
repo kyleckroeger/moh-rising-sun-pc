@@ -152,9 +152,9 @@ void logFrame(const AuroraBlockFrame* frame) {
   for (int k = 0; k < PC_DRAW_KINDS; ++k) {
     std::fprintf(g_log, ",%u,%u", blocks[k], matched[k]);
   }
-  std::fprintf(g_log, ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", locked, b.cut, b.candidates, b.blocks, b.still,
+  std::fprintf(g_log, ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", locked, b.cut, b.candidates, b.blocks, b.still,
                b.objects, b.rejectMove, b.rejectTurn, b.rejectShape, b.rejectNew, b.rejectCount, v.draws, v.blended,
-               v.vertices);
+               v.vertices, b.follow);
   for (const BlendReject& r : lastBlendRejects()) {
     std::fprintf(g_log, "#reject,%u,%06x,%u,%u,%.4g,%.4g,%016llx\n", info.frame, r.object, r.reason, r.kind, r.move,
                  r.turn, static_cast<unsigned long long>(r.tag));
@@ -180,7 +180,7 @@ void initDrawTags(const std::string& log) {
     } else {
       std::fprintf(g_log, "frame,untagged,_,static,static_m,skinned,skinned_m,sky,sky_m,particles,particles_m,tracer,"
                           "tracer_m,world,world_m,decal,decal_m,locked,cut,candidates,blended,still,objects,move,turn,"
-                          "shape,new,count,particle_draws,particle_blended,vertices\n");
+                          "shape,new,count,particle_draws,particle_blended,vertices,follow\n");
     }
   }
   pcDrawTagsOn = TRUE;

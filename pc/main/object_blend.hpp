@@ -18,6 +18,7 @@ struct BlendCounts {
   uint32_t copies = 0;      // the copies that put them in place, a redraw (aurora_replay_copy)
   uint32_t still = 0;       // candidate blocks that didn't move
   uint32_t objects = 0;     // objects with a blended block
+  uint32_t follow = 0;      // parts too quick to blend, moved with their objects
   uint32_t rematched = 0;   // objects matched as a whole, their tags having changed
   // Objects not blended, by the first reason found: moved or turned too far, a matrix that isn't rotation and scale,
   // a block without a match in the frame before, or a tag whose block count changed.
