@@ -1,5 +1,5 @@
-// The settings overlay: F1 opens it over the game, with the mouse and keyboard. Video, Sound and game,
-// and Controls (the mouse and every key binding, with click-to-rebind). Each change is
+// The settings overlay: F1 opens it over the game, with the mouse and keyboard. Video, Sound,
+// Cheats and Controls (the mouse and every key binding, with click-to-rebind). Each change is
 // checked, applied at once where it can be, and written to settings.ini or bindings.ini at once (user_settings.hpp,
 // bindings.hpp). While it is open, in a level the game's own pause screen opens, and no key or mouse input reaches
 // the game.

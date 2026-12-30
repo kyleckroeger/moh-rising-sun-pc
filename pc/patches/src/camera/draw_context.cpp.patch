@@ -37,16 +37,18 @@
      data.command = command;
      if (modelView)
          data.transform = *modelView;
-@@ -160,7 +181,19 @@
+@@ -160,7 +181,21 @@
          while (!bins[bin].empty()) {
              const DrawCommandData &next = bins[bin].top();
              modelView = const_cast<CMatrix *>(&next.transform);
 +            // PC: whose draws follow, and how frames between updates move them: the sky only turns, the weapon stays
 +            const bool pcShown = pcWideSceneDraw != 2;
 +            if (pcShown) {
-+                pcDrawSetTag(next.pcTag);
++                pcDrawSetTag(next.pcTag & ~PC_DRAW_HELD);
 +                AuroraSetViewRotationOnly(bin < 2);
 +                AuroraSetViewLocked(bin == 11);
++                if (next.pcTag & PC_DRAW_HELD)
++                    AuroraSetViewLockedInWorld(true);
 +            }
              next.command.execute(*this, const_cast<void **>(next.command.parameters));
 +            if (pcShown) {

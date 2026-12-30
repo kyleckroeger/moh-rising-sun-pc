@@ -30,10 +30,10 @@ typedef struct PCInputKeys {
 /* Settings that change how the keyboard plays (pc/main/bindings.cpp). Off, the game is as it was.
  * pcCrouchHold: crouched while the crouch key is held, rather than one press down and one up.
  * pcNoLean: moving while aiming walks, instead of leaning, rising and ducking on the spot.
- * pcCrosshairAlways: the crosshair shown whatever the game's own option says. */
+ * pcCrosshair: 1 shows the crosshair always, 0 only while aiming, -1 as the game's own option says. */
 BOOL pcCrouchHold(void);
 BOOL pcNoLean(void);
-BOOL pcCrosshairAlways(void);
+int pcCrosshair(void);
 
 /* Which bindings apply. */
 #define PC_INPUT_MENU 0  /* the front end */

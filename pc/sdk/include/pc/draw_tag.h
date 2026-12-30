@@ -45,6 +45,13 @@ void pcDrawResume(void);
 static inline void pcDrawBegin(void) { if (pcDrawTagsOn) pcDrawBeginImpl(); }
 /* The scene node whose Draw runs next, or null once the scene loop is done. */
 static inline void pcDrawNode(const void* node) { if (pcDrawTagsOn) pcDrawNodeImpl(node); }
+/* The mounted gun the player holds, or null: it turns with the view, so frames between updates keep it where it is in
+ * the view, as they do the weapon in hand, whatever becomes of the vehicle it is on. Set before the scene is queued. */
+extern const void* pcHeldGun;
+/* Around the draws that gun queues: their tags have PC_DRAW_HELD. */
+#define PC_DRAW_HELD (1ull << 63)
+extern BOOL pcDrawingHeldGun;
+
 /* A tag for a draw the current node queues: object, mesh and part tell its draws apart. */
 static inline u64 pcDrawTag(u32 kind, u32 object, u32 mesh, u32 part) {
   return pcDrawTagsOn ? pcDrawTagImpl(kind, object, mesh, part) : 0;

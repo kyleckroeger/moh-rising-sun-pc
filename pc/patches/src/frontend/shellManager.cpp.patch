@@ -11,24 +11,31 @@
  #include "profile.h"
  #include <map>
  #include "GameObjects.h"
-@@ -37,6 +41,66 @@
+@@ -37,6 +41,68 @@
  extern char *g_LanguageDir[];
  extern int g_bInMultiplayerMode, g_bCoopMultiplayer;
  
-+// PC: "F1 SETTINGS" above the hint for B, with the hints' own font and colour, after the package that has the hints:
-+// on the main menus and the pause screen's pages, where nothing else is drawn there.
++// PC: "F1 SETTINGS" at the end of the line of hints, with their own font and colour, after the package that has them:
++// wherever it shows them. Its right edge is the menus' panel's; the hints for A and B make room (pcMenuHintShift).
++static float sPCHintTextY;  // where the line's first text was drawn
 +static void PCSettingsHint(FEPackage *package, EAGL::Transform &view) {
-+    if (!pcMenuSettingsHint(package->name)) return;
++    if (!pcMenuSettingsHint()) return;
 +    FEString *label = (FEString *)package->FindObjectByName("DPad text");
 +    FEImage *image = (FEImage *)package->FindObjectByName("DPad_blank");
 +    if (!label || !image || label->type != 2 || image->type != 1 || !label->resourceData || !image->resourceData) return;
-+    float x = 146.0f, y = 189.0f;  // the key's middle: a line above B's
++    CFont *font = (CFont *)label->resourceData;
++    FEObjData *data = (FEObjData *)label->data;
++    float width = 0.0f, height = 0.0f;
++    font->SetScale(data->scale.x, data->scale.y);
++    font->SetJustification(0);
++    font->GetRenderedSize("SETTINGS", width, height);
++    float x = 275.0f - width - 14.0f, y = 213.0f;  // the key's middle
 +    COORD4 points[4] = {{x - 12.0f, y - 12.0f, 0.0f, 1.0f}, {x + 12.0f, y - 12.0f, 0.0f, 1.0f},
 +                        {x + 12.0f, y + 12.0f, 0.0f, 1.0f}, {x - 12.0f, y + 12.0f, 0.0f, 1.0f}};
 +    for (int i = 0; i < 4; ++i) view.TransformPoint(points[i], points[i]);
 +    COORD4 pen = {x + 14.0f, y - 12.0f, 0.0f, 1.0f};
 +    view.TransformPoint(pen, pen);
-+    FEObjData *data = (FEObjData *)label->data;
++    pen.y = sPCHintTextY;
 +    FEColor color;
 +    memcpy(&color, data, sizeof(color));
 +    FengColour colors[4];
@@ -37,13 +44,8 @@
 +    if (!pcPromptPicture("F1")) return;
 +    ((CSprite *)image->resourceData)->DrawQuad(points, colors, uv);
 +    pcPromptPictureDone();
-+    CFont *font = (CFont *)label->resourceData;
-+    float width = 0.0f, height = 0.0f;
 +    font->SetColor(CColor(color.r, color.g, color.b, 255));
-+    font->SetScale(data->scale.x, data->scale.y);
-+    font->SetJustification(0);
 +    font->DrawText(pen.x, pen.y, "SETTINGS");
-+    font->GetRenderedSize("SETTINGS", width, height);
 +    pcMenuDrawn(package, "F1", 0, points[0].x, points[0].y, pen.x + width, points[2].y, 1.0f, 0);
 +}
 +// PC: "PC Settings", a line below the Preferences page's last button, in its font and a thin box (pc/pause_settings.h).
@@ -78,7 +80,7 @@
  ShellManager::ShellManager() {
      factory = 0;
      loader = 0;
-@@ -205,7 +269,7 @@
+@@ -205,7 +271,7 @@
      DrawUnplugged();
  }
  void ShellManager::DrawUnplugged() {}
@@ -87,7 +89,7 @@
  int ShellManager::LoadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->LoadResources(package, count, requests); }
  int ShellManager::UnloadResources(FEPackage *package, int count, FEResourceRequest *requests) { return loader->UnloadResources(package, count, requests); }
  
-@@ -229,13 +293,13 @@
+@@ -229,20 +295,20 @@
      }
      return 1;
  }
@@ -103,7 +105,15 @@
      ShellHandlerMap::iterator it = handlers.find((FEPackage *)package);
      if (it != handlers.end()) {
          (*it).second->HandleSoundEvent(message, object);
-@@ -252,7 +316,12 @@
+     }
+ }
+ 
+-void ShellManager::BeginPackageRendering(FEPackage *) {}
++void ShellManager::BeginPackageRendering(FEPackage *package) { pcMenuPackage(package->name); }  // PC
+ 
+ void ShellManager::PerformPostDrawUpdates() {
+     ShellHandlerMap::iterator it = handlers.begin();
+@@ -252,7 +318,12 @@
      }
  }
  
@@ -117,7 +127,7 @@
  
  // The menu compares precomputed FE identifiers, including two runs of numbered cheats.
  int ShellManager::CheckIfValidPassword(char *input) {
-@@ -319,6 +388,7 @@
+@@ -319,6 +390,7 @@
      GenerateXformMatrix(&contexts[index].transform, (FEObjData *)object->data, object->renderContext);
      contexts[index].color = *(FEColor *)object->data;
      contexts[index].color *= contexts[object->renderContext].color;
@@ -125,10 +135,12 @@
  }
  
  int ShellManager::GetContextTransform(unsigned short index, FEMatrix4 &matrix) {
-@@ -420,7 +490,39 @@
+@@ -420,7 +492,41 @@
      ((FengClearMemory)memset)(&corners[3], 0, sizeof(COORD2));
      corners[3].x = data->u0; corners[3].y = data->v1;
      memcpy(uv, corners, sizeof(uv));
++    float pcShift = pcMenuHintShift(image->name);  // PC
++    for (int i = 0; i < 4; ++i) points[i].x += pcShift;
 +    // PC: in a level, a see-through picture over the whole screen is a shade (the pause screen's): it covers a wider
 +    // screen. Artwork keeps its shape.
 +    bool pcShade = !g_GameFlow.levelIsShell && (colors[0].packed & 0xff) < 0xf0 && points[0].x <= 1.0f &&
@@ -165,7 +177,7 @@
  }
  
  // Inferred inline helpers.
-@@ -430,6 +532,7 @@
+@@ -430,6 +536,7 @@
  void ShellManager::RenderString(FEString *label) {
      char buffer[1024];
      label->text.Convert(buffer);
@@ -173,9 +185,11 @@
      FEObjData *data = (FEObjData *)label->data;
      COORD4 point = {data->position.x, data->position.y, data->position.z, 1.0f};
      // The first sixteen bytes hold the integer BGRA channels.
-@@ -444,6 +547,11 @@
+@@ -443,7 +550,13 @@
+         color.a = (int)(contexts[label->renderContext].color.a * color.a);
      }
      viewTransform.TransformPoint(point, point);
++    point.x += pcMenuHintShift(label->name);  // PC
  
 +    { // PC
 +        s32 channels[4] = {ClampChannel(color.r), ClampChannel(color.g), ClampChannel(color.b), ClampChannel(color.a)};
@@ -185,7 +199,7 @@
      CFont *font = (CFont *)label->resourceData;
      font->SetColor(CColor(ClampChannel(color.r), ClampChannel(color.g),
                           ClampChannel(color.b), ClampChannel(color.a)));
-@@ -464,6 +572,11 @@
+@@ -464,6 +577,12 @@
      if (flags & 8) justify |= 4;
      font->SetJustification(justify);
      font->DrawText(point.x, point.y, buffer);
@@ -193,11 +207,12 @@
 +    float pcX = point.x, pcY = point.y, pcWidth = 0.0f, pcHeight = 0.0f;
 +    font->ComputeJustification(pcX, pcY, buffer);
 +    font->GetRenderedSize(buffer, pcWidth, pcHeight);
++    if (!strcmp(label->name, "DPad text")) sPCHintTextY = pcY;
 +    pcMenuDrawn(label, label->name, label->renderContext, pcX, pcY, pcX + pcWidth, pcY + pcHeight, ClampChannel(color.a) / 255.0f, buffer);
  }
  
  void ShellManager::RenderSimpleImage(FESimpleImage *image) {
-@@ -498,6 +611,7 @@
+@@ -498,6 +617,7 @@
      }
  
      renderer.DrawQuadNoTex(points, colors);
@@ -205,7 +220,7 @@
  }
  
  void ShellManager::GetViewTransformation(FEMatrix4 *matrix) { matrix->Identify(); }
-@@ -536,6 +650,13 @@
+@@ -536,6 +656,13 @@
      return 0xffff;
  }
  void ShellManager::GetMouseInfo(FEMouseInfo &) {}

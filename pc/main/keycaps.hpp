@@ -45,6 +45,9 @@ Image drawMouse(int button, int width, int height);
 // image's height allows, placed across it by `align` (0 left, 0.5 centred, 1 right).
 Image drawCaption(const std::string& text, int width, int height, float align, bool outline = true);
 
+// The colour of a picture at a point of it (its first pixel's middle is 0.5, 0.5), smoothly: straight RGBA, 0 to 1.
+void sample(const Image& art, float x, float y, float out[4]);
+
 // The game's key picture for Style::GameKey: a round key centred in a square image (clear around it), the same key
 // lit (the highlighted key, optional), the face's radius as a share of the image's height, and the labels' colours.
 struct GameKeyArt {

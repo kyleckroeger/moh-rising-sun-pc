@@ -20,3 +20,29 @@
  }
  
  static inline void Scale(CVector3 &r, const CVector3 &a, float k) {
+@@ -287,6 +288,7 @@
+     float length = sqrtf(dir.LengthSquared());
+     if (length < 0.01f)
+         return;
++    const CVector3 pcFlown(dir);  // PC: this update's flight
+     dir *= 1.0f / length;
+     float span = bullet->speed * 0.8f;
+     float offset = span * bullet->field_100;
+@@ -341,6 +343,17 @@
+     AddVertices(c, g_TracerColor, uv);
+     g_pTracerRenderer->End();
+     g_pTracerRenderer->InternalFlush();
++    // PC: where the tracer was the update before, if it was drawn then (pc/draw_tag.h)
++    if (pcVertexFromOn && bullet->life + pcParticleStep() < 0.0f) {
++        float pcCorners[12];
++        for (int i = 0; i < 4; ++i) {
++            pcCorners[i * 3] = c[i].pos.x - pcFlown.x;
++            pcCorners[i * 3 + 1] = c[i].pos.y - pcFlown.y;
++            pcCorners[i * 3 + 2] = c[i].pos.z - pcFlown.z;
++        }
++        pcVertexFromQuad(pcCorners);
++        pcVertexFromFlush(4, 0);
++    }
+ }
+ 
+ int CProjectileBullet::IsVisible(CDrawContext &context) const { return worldVolume.CVolFiber::TestVisibility(context); }

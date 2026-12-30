@@ -10,6 +10,7 @@
 #include "log_file.hpp"
 #include "frame_dump.hpp"
 #include "game_constructors.hpp"
+#include "game_keys.hpp"
 #include "game_memory.hpp"
 #include "keyboard.hpp"
 #include "menu_mouse.hpp"
@@ -191,7 +192,7 @@ bool applySetting(const std::string& key, const std::string& value) {
   } else if (key == "crouch_mode") {
     pc::setCrouchHold(value == "hold");
   } else if (key == "crosshair") {
-    pc::setCrosshairAlways(value == "always");
+    pc::setCrosshair(value == "always" ? 1 : value == "aiming" ? 0 : -1);
   } else if (key == "aspect") {
     pc::setAspect(value == "fill");
   } else if (key == "hud") {
@@ -204,6 +205,8 @@ bool applySetting(const std::string& key, const std::string& value) {
     pc::setMotionBlur(value, g_options.headless);
   } else if (pc::isPresentSetting(key)) {
     pc::applyPresentFilter(pc::userSettings());
+  } else if (key == "subtitle_language") {
+    // read where it is used: kept_options.cpp
   } else {
     return false;
   }
@@ -252,7 +255,9 @@ void initSmoothMotion() {
   pc::initDrawTags(g_options.blendLog);
   pc::initObjectBlend(false);
   pc::initVertexBlend();
-  pc::setWideMargin(1.25f);
+  // Frames between updates show a game frame turned by up to two updates of the mouse: at 16:9 this is 33 degrees more
+  // on each side than the picture (1.25 gave 6, and scenery popped in on fast turns).
+  pc::setWideMargin(4.0f);
   pc::initSmoothView(options);
 }
 
@@ -611,6 +616,7 @@ int main(int argc, char** argv) {
                "disc again (Dolphin's Verify checks an image).");
     quit(2);
   }
+  pc::loadGameKeys();  // the keys the prompts draw, cut from the disc's own (game_keys.hpp)
   if (g_options.restartState.empty() && pc::firstStartWanted(!interactive)) {
     runFirstStart();
   }

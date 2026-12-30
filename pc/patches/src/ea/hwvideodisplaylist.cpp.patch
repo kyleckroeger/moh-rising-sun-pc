@@ -1,14 +1,16 @@
 --- a/src/ea/hwvideodisplaylist.cpp
 +++ b/src/ea/hwvideodisplaylist.cpp
-@@ -8,6 +8,7 @@
+@@ -8,7 +8,9 @@
  #include <dolphin/gx/GXGet.h>
  #include <dolphin/gx/GXLighting.h>
  #include <dolphin/gx/GXTransform.h>
 +#include <dolphin/gx/GXVert.h>
  #include <dolphin/os/OSCache.h>
++#include <pc/movie.h> // PC
  
   void *GCHW_VD::operator new(__SIZE_TYPE__ size) { return RCMP::rcmp_sys.Allocate("", size); }
-@@ -68,29 +69,22 @@
+ 
+@@ -68,29 +70,22 @@
          decoder->ReleaseFrame(frame);
  }
  
@@ -46,3 +48,11 @@
      else
          luma = (unsigned char *)(image + 1);
      int w = image->width;
+@@ -125,6 +120,7 @@
+     GXInitTexObjLOD(Texture(textures, 2), GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+     GXInitTexObjCI(Texture(textures, 1), first, w / 2, h / 2, GX_TF_C8, GX_CLAMP, GX_CLAMP, GX_FALSE, 0);
+     GXInitTexObjLOD(Texture(textures, 1), GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
++    if (!pcMoviePicture(luma, first, second, w, h)) // PC: scaled smoothly; else as the game does it
+     tBigYUVSwizzler_DrawSetup(swizzler, Texture(textures, 0), Texture(textures, 2), Texture(textures, 1));
+ 
+     GXClearVtxDesc();

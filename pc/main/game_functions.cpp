@@ -88,5 +88,43 @@ extern "C" BOOL pcSetGameOption(int option, int value) {
   case PC_GAME_SUBTITLES: profile->languageSelected = value; break;
   case PC_GAME_CROSSHAIRS: profile->controllerPrefs.crosshairs = value; break;
   }
+  ++pcGameOptionChanges;
+  if (option < PC_GAME_KEPT) {
+    pcStoreGameOption(option, value);
+  }
   return TRUE;
+}
+
+extern "C" int pcGameOptionChanges = 0;
+
+extern "C" void pcReadGameOptions(int before[PC_GAME_KEPT]) {
+  for (int i = 0; i < PC_GAME_KEPT; ++i) {
+    before[i] = pcGameOption(i);
+  }
+}
+
+extern "C" void pcKeepGameOptions(const int before[PC_GAME_KEPT]) {
+  for (int i = 0; i < PC_GAME_KEPT; ++i) {
+    const int value = pcGameOption(i);
+    if (value != before[i]) {
+      pcStoreGameOption(i, value);
+    }
+  }
+}
+
+// Only the profile: whoever reset or loaded it applies it as the game does.
+extern "C" void pcRestoreGameOptions(void) {
+  SPlayerProfile* profile = playerProfile();
+  for (int i = 0; profile != nullptr && i < PC_GAME_KEPT; ++i) {
+    const int value = pcStoredGameOption(i);
+    if (value < 0 || value == pcGameOption(i)) {
+      continue;
+    }
+    switch (i) {
+    case PC_GAME_EFFECTS_VOLUME: profile->volumeA = value / 100.0f; break;
+    case PC_GAME_MUSIC_VOLUME: profile->volumeB = value / 100.0f; break;
+    case PC_GAME_SOUND_MODE: g_GameSettings.SetSoundModeValue(0, static_cast<ESoundMode>(value)); break;
+    case PC_GAME_SUBTITLES: profile->languageSelected = value; break;
+    }
+  }
 }

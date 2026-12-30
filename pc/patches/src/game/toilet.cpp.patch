@@ -1,6 +1,22 @@
 --- a/src/game/toilet.cpp
 +++ b/src/game/toilet.cpp
-@@ -351,7 +351,7 @@
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction from GR8E69 toilet.cpp, with Medal of Honor: Frontline as a semantic reference: the level file
+ // loader. Names come from the symbol table; inferred ones are marked in Toilet.h and below. See docs/Loading.md.
++#include <pc/game_options.h>  // PC
+ #include "profile.h"
+ #include <map>
+ #include "DwiContainers.h"
+@@ -155,7 +156,7 @@
+             strcat(path, "prompts");
+         } else if (i == 3 || i == 4) {
+             SSaveData &save = g_GameSettings.profile->saveData;
+-            sprintf(level, "%d%s%s%s%d_%d", save.mission, "@", g_LanguageDir[language], "@", save.mission, save.level);
++            sprintf(level, "%d%s%s%s%d_%d", save.mission, "@", g_LanguageDir[pcSubtitleLanguage(language) /* PC */], "@", save.mission, save.level);
+             strcat(path, level);
+         } else if (i == 2) {
+             strcpy(path, szTLT_PromptAliasFileName);
+@@ -351,7 +352,7 @@
      if (!entry)
          name[0] = 0;
      else
@@ -9,7 +25,7 @@
  }
  
  void GetCompartmentCDBNameFromIndex(int index, char *name, int size) {
-@@ -578,7 +578,7 @@
+@@ -578,7 +579,7 @@
      if (!TLT_LoadFile_Async_Load(&buffer, &size)) {
          g_toilet.relocationBufferSize = size;
          g_toilet.relocationBuffer = buffer;
@@ -18,7 +34,7 @@
          g_toilet.rtcFile.Dearchive();
          return 1;
      }
-@@ -780,13 +780,21 @@
+@@ -780,13 +781,21 @@
      int version;                        // +0x00
      int checksum;                       // +0x04
      int entryCount;                     // +0x08
@@ -41,7 +57,7 @@
      if (header->version != 2) {
          DebugMsg("Error: version check failed on level contents file\n");
          DebugMsg("       Engine is version %d.  File is version %d.\n", 2, header->version);
-@@ -796,20 +804,26 @@
+@@ -796,20 +805,26 @@
          DebugMsg("       Engine checksum = %d.  File checksum = %d.\n", 0xa5658, header->checksum);
          DebugMsg("Use Toilet to generate a new tltheader.h for the engine or get a new definition.crd and reprocess your level\n");
      }

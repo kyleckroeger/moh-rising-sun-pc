@@ -1,16 +1,17 @@
 --- a/src/scene/scene.cpp
 +++ b/src/scene/scene.cpp
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,10 @@
  // AI-assisted reconstruction from GR8E69 scene.cpp, with Medal of Honor: Frontline (CC0) as a semantic reference. See
  // docs/SceneNode.md and docs/research/scene-constraints.md.
 +#include "MatrixProduct.h"  // PC
 +#include <pc/view.h>  // PC
 +#include <pc/draw_tag.h>  // PC
 +#include <pc/widescreen.h>  // PC
++#include "PlayerWeaponObject.h"  // PC
  #include "DwiContainers.h"
  #include "profile.h"
  #include <map>
-@@ -25,7 +29,7 @@
+@@ -25,7 +30,7 @@
  static const float MinTimeStep = 1.0f / 64.0f;
  
  CScene::SExclusionEntry::SExclusionEntry(const ISceneNode *a, const ISceneNode *b, float v) {
@@ -19,7 +20,7 @@
          low = a;
          high = b;
      } else {
-@@ -655,7 +659,39 @@
+@@ -655,7 +660,43 @@
      queue.count = 0;
  }
  
@@ -40,6 +41,7 @@
 +    float view[3][4], next[3][4];
 +    PCEyeMatrix(view, camera.localToWorld);
 +    CPlayerObject *player = scene.playerCount == 1 ? scene.GetPlayer(0) : 0;
++    pcHeldGun = player && &camera == &player->camera && player->pathBits.meleeImmune ? (const void *)(ISceneNode *)player->mountedGun : 0;
 +    if (!player || &camera != &player->camera) {
 +        pcReportView(view, view, &camera);
 +        return;
@@ -50,6 +52,9 @@
 +    result.Orthonormalize();
 +    PCEyeMatrix(next, result);
 +    pcReportView(view, next, &camera);
++    CPlayerWeaponObject *weapon = player->GetCurrentPlayerWeapon();
++    const float pcHalf = camera.GetHFOV() * 0.5f;  // a held gun stays as drawn, so what is round it does not glide either
++    pcReportZoom(pcHalf, pcHeldGun ? pcHalf : player->fov * 0.017453294f, weapon ? weapon->fovScale : 0.0f);
 +}
 +
  void CScene::Draw(CDrawContext &context, CFog &sceneFog) {
@@ -59,7 +64,7 @@
      context.camera = camera;
      context.fog = &sceneFog;
      context.lights = &visibleLights;
-@@ -665,21 +701,30 @@
+@@ -665,21 +706,32 @@
      visibleShadows.clear();
      visibleProjectors.clear();
      for (CLight *light = firstLight; light; light = light->nextLight) {
@@ -86,7 +91,9 @@
 -        if (it.node->IsDrawEnabled() && it.node->IsVisible(context))
 +        if (it.node->IsDrawEnabled() && it.node->IsVisible(context)) {
 +            pcDrawNode(it.node);  // PC
++            pcDrawingHeldGun = pcHeldGun && (const void *)it.node == pcHeldGun;  // PC
              it.node->Draw(context);
++            pcDrawingHeldGun = FALSE;  // PC
 +        }
      }
 +    pcDrawNode(0);  // PC

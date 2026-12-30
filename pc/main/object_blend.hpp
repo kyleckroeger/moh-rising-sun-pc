@@ -34,7 +34,7 @@ enum BlendCut : uint8_t {
   kBlendNoView = 1,     // the frame or the one before has no view, or isn't the one before
   kBlendCut = 2,        // a cut, a camera switch or a jump (smooth_view.cpp's cameraMove)
   kBlendAfterCut = 3,   // the first frame after one
-  kBlendSkipped = 4,    // the update took more than one step (g_frameDel)
+  kBlendSkipped = 4,    // the update took no time or more than two steps (g_frameDel)
 };
 
 // Turns blending on: the block hook plans each frame's blend, the replay hooks apply it.

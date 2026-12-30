@@ -1,0 +1,17 @@
+--- a/src/frontend/handlerProfileSelect.cpp
++++ b/src/frontend/handlerProfileSelect.cpp
+@@ -1,5 +1,6 @@
+ // AI-assisted GR8E69 reconstruction. See docs/research/frontend-profile-handlers.md.
+ // HandlerProfileSelect's card scan callback; see docs/Frontend.md.
++#include <pc/game_options.h>  // PC
+ #include "FEString.h"
+ #include "FESimpleImage.h"
+ #include "profile.h"
+@@ -109,6 +110,7 @@
+             char mode = g_GameSettings.GetProfile(0)->soundMode;
+             SProfileScanEntry &entry = profiles[unknown_58 + (i - 5)];
+             if (g_hMemoryCard->Load(entry.name, entry.size, *g_GameSettings.GetProfile(0))) {
++                pcRestoreGameOptions();  // PC: the player's last choices, not the save's
+                 bool changeMode = mode != g_GameSettings.GetProfile(0)->soundMode;
+                 g_GameSettings.GetProfile(0)->device = entry.size;
+                 g_Shell.savedProfilesCRC = g_GameSettings.GetProfilesCRCValue();

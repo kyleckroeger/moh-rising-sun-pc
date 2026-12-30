@@ -12,6 +12,7 @@
 
 #include "menu_mouse.hpp"
 
+#include "mouse.hpp"
 #include "pause_settings.hpp"
 
 #include "settings_overlay.hpp"
@@ -122,6 +123,8 @@ std::unordered_set<std::string> g_seen;
 // Each engine's packages with the pad at its last update, and g_moves when each came up or last looked at the pointer.
 std::unordered_map<const void*, std::unordered_map<const void*, unsigned>> g_pointed;
 int g_sinceButtons = 1000;      // frames drawn since a package reported its buttons
+// The line of hints (pcMenuPackage): its package is being drawn, and has drawn it; B's hint, in this frame and the last.
+bool g_hintsPackage = false, g_hintsDrawn = false, g_backDrawn = false, g_backShown = false;
 
 // Window coordinates to the game's: menus are the largest centred rectangle of 4:3, whatever the picture's shape.
 void toGame(SDL_Window* window, float wx, float wy, float* gx, float* gy) {
@@ -381,6 +384,7 @@ void rebootMenuMouse() {
   g_typeWait = 0;
   g_clicked = g_clickedNow = false;
   g_sinceButtons = 1000;
+  g_hintsPackage = g_hintsDrawn = g_backDrawn = g_backShown = false;
 }
 
 void initMenuMouse(SDL_Window* window) {
@@ -539,22 +543,36 @@ extern "C" void pcMenuDrawn(const void* object, const char* name, u32 context, f
   Box box{std::min(x0, x1), std::min(y0, y1), std::max(x0, x1), std::max(y0, y1), text != nullptr ? text : ""};
   g_drawing[object].add(box);
   g_drawing[object].name = name != nullptr ? name : "";
+  if (g_hintsPackage && name != nullptr) {
+    g_hintsDrawn |= std::strcmp(name, "DPad text") == 0;
+    g_backDrawn |= std::strcmp(name, "Tri button text") == 0;
+  }
   for (int depth = 0; context != 0 && context < kContexts && depth < kContexts; ++depth) {
     g_drawing[g_groups[context].group].add(box);
     context = g_groups[context].parent;
   }
 }
 
-extern "C" BOOL pcMenuSettingsHint(const char* name) {
-  if (name == nullptr || (std::strcmp(name, "Shell.fng") != 0 && std::strcmp(name, "Pause.fng") != 0)) {
-    return FALSE;
+extern "C" void pcMenuPackage(const char* name) {
+  g_hintsPackage = name != nullptr && (std::strcmp(name, "Shell.fng") == 0 || std::strcmp(name, "Pause.fng") == 0);
+  g_hintsDrawn = false;
+  if (g_hintsPackage) {
+    g_backShown = std::exchange(g_backDrawn, false);
   }
-  // Not on the pause screen's Notes, whose score reaches there, nor its Preferences, which have a line for the settings.
-  static const std::unordered_set<std::string> kScreens = {
-      "Single_Multiplayer_selection.fng", "MainMenu.fng", "Option_overlay.fng", "ObjectivesOverlay.fng",
-      "LoadRestart.fng"};
-  return std::any_of(g_packages.begin(), g_packages.end(),
-                     [](const Package& package) { return kScreens.count(package.name) != 0; });
+}
+
+extern "C" BOOL pcMenuSettingsHint(void) { return g_hintsPackage && g_hintsDrawn; }
+
+extern "C" f32 pcMenuHintShift(const char* name) {
+  // The game's line is CHANGE, CONFIRM and BACK, 36 to 149, 246 to 353 and 454 to 526; SETTINGS ends it at 595. With all
+  // four, the two in the middle move so that the gaps are the same.
+  if (!g_hintsPackage || !g_backShown || name == nullptr) {
+    return 0.0f;
+  }
+  const std::string_view hint = name;
+  return hint.rfind("X_button", 0) == 0 || hint.rfind("X button", 0) == 0       ? -44.0f
+         : hint.rfind("Tri_button", 0) == 0 || hint.rfind("Tri button", 0) == 0 ? -92.0f
+                                                                                 : 0.0f;
 }
 
 extern "C" void pcMenuUpdate(const void* engine) {
@@ -577,6 +595,7 @@ extern "C" void pcMenuUpdate(const void* engine) {
 
 extern "C" void pcMenuButtonsBegin(const void* package, const char* name) {
   g_sinceButtons = 0;
+  noteMenuFrame();
   g_packages.push_back({package, name != nullptr ? name : "", {}});
   g_seen.insert(g_packages.back().name);
 }

@@ -35,7 +35,7 @@ namespace {
 
 using namespace theme;  // the colours and fonts: overlay_theme.hpp
 
-const char* const kTabs[] = {"Video", "Sound and game", "Controls", "Cheats"};
+const char* const kTabs[] = {"Video", "Sound", "Controls", "Cheats"};
 constexpr int kTabCount = 4;
 
 // Font sizes built into the atlas (pixels); the overlay picks the one nearest its scale.
@@ -194,7 +194,7 @@ void applyStyle(float scale) {
   style.ItemInnerSpacing = {8, 6};
   style.CellPadding = {8, 5};
   style.ScrollbarSize = 14;
-  style.GrabMinSize = 9;  // narrow, so the cream grab hides little of the value under it
+  style.GrabMinSize = 9;  // narrow, so the gold grab hides little of the value under it
   style.WindowTitleAlign = {0.5f, 0.5f};
   ImVec4* c = style.Colors;
   c[ImGuiCol_Text] = kInk;
@@ -210,7 +210,7 @@ void applyStyle(float scale) {
   c[ImGuiCol_TitleBg] = kBack;
   c[ImGuiCol_TitleBgActive] = kBack;
   c[ImGuiCol_CheckMark] = kCream;
-  c[ImGuiCol_SliderGrab] = kInkDim;
+  c[ImGuiCol_SliderGrab] = kRim;
   c[ImGuiCol_SliderGrabActive] = kCreamBright;
   c[ImGuiCol_Button] = kPanel;
   c[ImGuiCol_ButtonHovered] = kPanelHover;
@@ -221,7 +221,7 @@ void applyStyle(float scale) {
   c[ImGuiCol_Separator] = kLine;
   c[ImGuiCol_SeparatorHovered] = kRimDim;
   c[ImGuiCol_SeparatorActive] = kRim;
-  c[ImGuiCol_Tab] = rgba(0, 0, 0, 0);  // a tab is a typed word; the open one is inverted, cream with black type
+  c[ImGuiCol_Tab] = rgba(0, 0, 0, 0);  // a tab is a typed word; the open one is gold with brown type
   c[ImGuiCol_TabHovered] = kPanelHover;
   c[ImGuiCol_TabSelected] = kCream;
   c[ImGuiCol_TabSelectedOverline] = kCream;
@@ -237,14 +237,15 @@ void applyStyle(float scale) {
   c[ImGuiCol_ScrollbarGrabHovered] = kRim;
   c[ImGuiCol_ScrollbarGrabActive] = kCream;
   c[ImGuiCol_NavCursor] = kCreamBright;
-  c[ImGuiCol_TextSelectedBg] = rgba(222, 214, 192, 0.3f);
+  c[ImGuiCol_TextSelectedBg] = rgba(240, 206, 120, 0.3f);
   c[ImGuiCol_ModalWindowDimBg] = rgba(0, 0, 0, 0.45f);
   style.ScaleAllSizes(scale);
   ImGui::GetStyle() = style;
 }
 
-// A key as the prompts draw the game's typewriter keys: a matte black face, round-ended, in a thin dull metal rim
-// with a dark edge, its label in cream; lit (listened for), the face is cream and the label black.
+// A key as the prompts draw the game's typewriter keys: a gold face, round-ended, in a thin silver rim with a dark
+// edge, its label in brown; lit (listened for), or with nothing on it yet (dim), it is the keyboard's dark key, its
+// label in gold.
 void drawKey(ImDrawList* draw, ImVec2 min, ImVec2 max, const char* label, bool lit, bool hovered, bool dim = false) {
   const float h = max.y - min.y;
   const float edge = std::max(1.0f, h * 0.04f);
@@ -252,11 +253,11 @@ void drawKey(ImDrawList* draw, ImVec2 min, ImVec2 max, const char* label, bool l
   const auto inset = [](ImVec2 a, float d) { return ImVec2{a.x + d, a.y + d}; };
   draw->AddRectFilled({min.x - edge, min.y - edge}, {max.x + edge, max.y + edge}, ImGui::GetColorU32(kKeyOutline),
                       h * 0.5f + edge);
-  draw->AddRectFilled(min, max, ImGui::GetColorU32(lit ? kCreamBright : hovered ? kInkDim : kRim), h * 0.5f);
-  const ImVec4 face = lit ? kCream : hovered ? kPanelHover : kPanel;
+  draw->AddRectFilled(min, max, ImGui::GetColorU32(lit ? kCreamBright : dim && !hovered ? kRimDim : kKeyRim), h * 0.5f);
+  const ImVec4 face = lit ? kKeyDark : dim ? (hovered ? kPanelHover : kPanel) : hovered ? kCreamBright : kKeyFace;
   draw->AddRectFilled(inset(min, ring), inset(max, -ring), ImGui::GetColorU32(face), h * 0.5f - ring);
   const ImVec2 size = ImGui::CalcTextSize(label);
-  const ImVec4 ink = lit ? kInkOnCream : dim ? kInkDim : kInk;
+  const ImVec4 ink = lit ? kCreamBright : dim ? kInkDim : kInkOnCream;
   draw->AddText({std::floor((min.x + max.x - size.x) * 0.5f), std::floor((min.y + max.y - size.y) * 0.5f)},
                 ImGui::GetColorU32(ink), label);
 }
@@ -428,14 +429,12 @@ struct GameSetting {
 };
 const std::vector<GameSetting>& gameSettings() {
   static const std::vector<GameSetting> list = {
-      {PC_GAME_EFFECTS_VOLUME, "Sound effects volume", "The game's own setting. Saved with your profile.", {}},
-      {PC_GAME_MUSIC_VOLUME, "Music volume", "The game's own setting. Saved with your profile.", {}},
+      {PC_GAME_EFFECTS_VOLUME, "Sound effects volume", "The game's own setting, as in its Audio screen.", {}},
+      {PC_GAME_MUSIC_VOLUME, "Music volume", "The game's own setting, as in its Audio screen.", {}},
       {PC_GAME_SOUND_MODE, "Sound format",
        "How the sound reaches your speakers. Surround is carried in two channels, for a receiver that decodes it.",
        {"Mono", "Stereo", "Surround"}},
-      {PC_GAME_SUBTITLES, "Subtitles", "The game's own setting. Saved with your profile.", {"Off", "On"}},
-      {PC_GAME_CROSSHAIRS, "Crosshairs",
-       "The game's own setting, used unless Crosshair on the Controls page is set to Always.", {"Off", "On"}},
+      {PC_GAME_SUBTITLES, "Subtitles", "The game's own setting, as in its Audio screen.", {"Off", "On"}},
   };
   return list;
 }
@@ -464,11 +463,11 @@ void settingsSection(const char* section) {
   }
 }
 
-void gameSection() {
-  const float labelWidth = sectionLabelWidth("Sound");
+void gameSection(bool subtitles) {
+  const float labelWidth = sectionLabelWidth(subtitles ? "Subtitles" : "Sound");
   for (const GameSetting& setting : gameSettings()) {
     const int value = pcGameOption(setting.option);
-    if (value < 0) {
+    if (value < 0 || (setting.option == PC_GAME_SUBTITLES) != subtitles) {
       continue;
     }
     ImGui::PushID(setting.option);
@@ -749,7 +748,7 @@ void drawWindow(float scale) {
   }
   ImGui::Spacing();
   const float footer = ImGui::GetFrameHeightWithSpacing() * 1.6f;
-  // The tabs are typed words; the open one is inverted, black type on cream.
+  // The tabs are typed words; the open one is a gold key's face, with brown type.
   ImGui::PushFont(typeFont());
   const bool tabBar = ImGui::BeginTabBar("tabs");
   ImGui::PopFont();
@@ -774,15 +773,18 @@ void drawWindow(float scale) {
           settingsSection("Video");
           break;
         case 1:
-          theme::heading("All sound");
+          theme::heading("The game's sound (also in its Options screens)");
+          gameSection(false);
+          theme::heading("After the game's mix");
           settingsSection("Sound");
-          theme::heading("The game's own options (also in its Options screens)");
-          gameSection();
+          theme::heading("Subtitles");
+          gameSection(true);
+          settingsSection("Subtitles");
           break;
         case 2:
-          theme::heading("Mouse");
+          theme::heading("Mouse and prompts");
           settingsSection("Controls");
-          theme::heading("Aiming and crouching");
+          theme::heading("Moving and aiming");
           settingsSection("Layout");
           theme::heading("Keys while playing");
           bindingsTable(true);

@@ -75,7 +75,7 @@ int bindingsContext();
 // The settings that change how the keyboard plays (pc/input.h).
 void setCrouchHold(bool on);
 void setNoLean(bool on);
-void setCrosshairAlways(bool on);
+void setCrosshair(int shown);  // -1: as the game's own option says; 1: always; 0: only while aiming
 
 // While the settings overlay is open: no key or mouse button reaches the game, and those held when it closes do
 // nothing until they're let go.

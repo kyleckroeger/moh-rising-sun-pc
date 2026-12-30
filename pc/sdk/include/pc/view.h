@@ -26,6 +26,11 @@ void pcReportLook(f32 mouseYaw, f32 mousePitch, f32 yawScale, f32 pitchScale, co
  * from the player's camera. */
 void pcReportView(const f32 view[3][4], const f32 next[3][4], const void* camera);
 
+/* With pcReportView, on foot: half the width of the frame's view, in radians, and what the next frame's will be, as the
+ * game zooms while you aim; and the weapon in hand's own, for each radian of the player's (it is drawn with the next
+ * one already). */
+void pcReportZoom(f32 half, f32 next, f32 weapon);
+
 /* Called as the game places its cameras: this frame has an update. A paused
  * game draws without one. steps: 1, or more after a slow frame. */
 void pcReportUpdate(f32 steps);

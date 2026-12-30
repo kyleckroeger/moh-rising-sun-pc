@@ -202,7 +202,7 @@ void loadTypeFont() {
   });
 }
 
-// The game keys' label font: the name-entry keyboard's letters are a bold grotesque.
+// The game keys' label font: the name-entry keyboard's letters are a bold old-style serif.
 std::once_flag g_gameOnce;
 std::vector<unsigned char> g_gameData;
 stbtt_fontinfo g_gameFont{};
@@ -213,7 +213,7 @@ void loadGameFont() {
   std::call_once(g_gameOnce, [] {
     const char* windir = std::getenv("WINDIR");
     const std::string fonts = std::string(windir != nullptr ? windir : "C:\\Windows") + "\\Fonts\\";
-    for (const char* name : {"arialbd.ttf", "segoeuib.ttf"}) {
+    for (const char* name : {"palab.ttf", "georgiab.ttf", "timesbd.ttf", "arialbd.ttf"}) {
       std::ifstream file(fonts + name, std::ios::binary);
       if (!file) {
         continue;
@@ -352,8 +352,10 @@ void drawTypewriterKeyIn(Canvas& c, const Face& face, const Rect& box) {
 std::mutex g_artLock;
 GameKeyArt g_art;
 
+}  // namespace
+
 // Catmull-Rom sampling of straight RGBA, premultiplied while filtering.
-void sampleArt(const Image& art, float x, float y, float out[4]) {
+void sample(const Image& art, float x, float y, float out[4]) {
   const auto weights = [](float t, float w[4]) {
     const float t2 = t * t, t3 = t2 * t;
     w[0] = 0.5f * (-t3 + 2 * t2 - t);
@@ -388,6 +390,8 @@ void sampleArt(const Image& art, float x, float y, float out[4]) {
   out[3] = a;
 }
 
+namespace {
+
 void drawGameKeyIn(Canvas& c, const Face& face, const Rect& box) {
   const Image& art = face.lit && !g_art.lit.rgba.empty() ? g_art.lit : g_art.key;
   const float h = box.y1 - box.y0, w = box.x1 - box.x0;
@@ -405,7 +409,7 @@ void drawGameKeyIn(Canvas& c, const Face& face, const Rect& box) {
         ax = art.width * 0.5f;
       }
       float p[4];
-      sampleArt(art, ax, v / scale, p);
+      sample(art, ax, v / scale, p);
       c.blend(x, y, {p[0], p[1], p[2], 1.0f}, p[3]);
     }
   }
@@ -481,10 +485,15 @@ Image drawCluster(const Face keys[4], int width, int height) {
     const float y = y0 + row * (key + gap);
     return Rect{x, y, x + key, y + key};
   };
-  drawKeyIn(c, keys[0], cell(1, 0));
-  drawKeyIn(c, keys[1], cell(0, 1));
-  drawKeyIn(c, keys[2], cell(1, 1));
-  drawKeyIn(c, keys[3], cell(2, 1));
+  // The game's lit key is its dark one: here the keys meant stay gold and the others go dark.
+  const bool turn = g_style.load() == Style::GameKey && !g_art.key.rgba.empty() &&
+                    (keys[0].lit || keys[1].lit || keys[2].lit || keys[3].lit);
+  const Rect cells[4] = {cell(1, 0), cell(0, 1), cell(1, 1), cell(2, 1)};
+  for (int i = 0; i < 4; ++i) {
+    Face face = keys[i];
+    face.lit = face.lit != turn;
+    drawKeyIn(c, face, cells[i]);
+  }
   return c.image();
 }
 

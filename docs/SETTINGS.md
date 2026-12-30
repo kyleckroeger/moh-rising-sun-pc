@@ -34,6 +34,13 @@ first. Command-line options win over the file for that run; `moh_rising_sun.exe 
 | Key | Setting | Values | At first | |
 |---|---|---|---|---|
 | `master_volume` | Master volume | 0 to 100 | `25` | The volume of all the sound, on top of the game's own effects and music volumes. |
+| `effects_volume`, `music_volume` | Sound effects volume, Music volume | 0 to 100 | | The game's own, last chosen here or in its Audio screen. |
+| `sound_mode` | Sound format | `mono`, `stereo`, `surround` | | The same. |
+| `subtitles` | Subtitles | `on`, `off` | | The same. |
+| `subtitle_language` | Subtitle language | `english`, `french`, `spanish`, `italian`, `german`, `dutch`, `swedish`, `danish` | `english` | The language of the subtitles, from the next level or movie. Voices and menus stay English. |
+
+`effects_volume`, `music_volume`, `sound_mode` and `subtitles` aren't there until you change one. The game
+keeps these in its profile; the file's win when a profile is made or loaded.
 
 ## Controls
 
@@ -51,10 +58,29 @@ first. Command-line options win over the file for that run; `moh_rising_sun.exe 
 |---|---|---|---|---|
 | `keyboard_layout` | Lean | `classic`, `nolean` | `classic` | What moving while you aim does. |
 | `crouch_mode` | Crouch | `toggle`, `hold` | `toggle` | How the crouch key works. |
-| `crosshair` | Crosshair | `original`, `always` | `original` | When the crosshair is on screen. |
+| `crosshair` | Crosshair | `original`, `always`, `aiming` | `original` | When the crosshair is on screen. `original` follows the game's own Crosshairs option. |
 
-The first start asks for Modern or Classic, which sets the three above and the picture's shape. Difficulty, the game's
-own sound volumes, subtitles and the like are the game's options, kept in its profile on the memory card.
+The first start asks for Modern or Classic, which sets the three above, the HUD's placement and the picture (`preset`).
+Difficulty and the like are the game's options, kept in its profile on the memory card.
+
+## What is original and what is modern
+
+| | As on the GameCube | Modern |
+|---|---|---|
+| `resolution` | `original` (640x448) | `window` |
+| `aspect` | `original` (4:3) | `fill`: more to see at the sides |
+| `hud` | `center` | `edges` |
+| `msaa`, `aniso` | `1` | `4`, `16` |
+| `deflicker` | `on` | `off` |
+| `smooth_motion` | `off`: the game's 30 frames a second | `on`: frames in between, for the view, the zoom, soldiers, weapons and particles |
+| `crouch_mode` | `toggle` | `hold` |
+| `keyboard_layout` | `classic` | `nolean` |
+| `crosshair` | `original` | `always` |
+
+The game's own rules, speed, damage and enemies are the original's either way. Some things have no switch, because they
+only mend the picture or the PC version needs them: the movies are smoothed as they are enlarged (the disc's are 320
+pixels wide), scenery is made ready further to the sides so that none is missing as you turn, the prompts can show keys,
+and the volumes, the sound format and the subtitles keep what you chose.
 
 ## Keys
 

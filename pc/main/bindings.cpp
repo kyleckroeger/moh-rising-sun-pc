@@ -799,16 +799,17 @@ int bindingsFrame() {
 
 namespace pc {
 namespace {
-std::atomic_bool g_crouchHold{false}, g_noLean{false}, g_crosshairAlways{false};
+std::atomic_bool g_crouchHold{false}, g_noLean{false};
+std::atomic_int g_crosshair{-1};
 }
 void setCrouchHold(bool on) { g_crouchHold = on; }
 void setNoLean(bool on) { g_noLean = on; }
-void setCrosshairAlways(bool on) { g_crosshairAlways = on; }
+void setCrosshair(int shown) { g_crosshair = shown; }
 }  // namespace pc
 
 extern "C" BOOL pcCrouchHold(void) { return pc::g_crouchHold; }
 extern "C" BOOL pcNoLean(void) { return pc::g_noLean; }
-extern "C" BOOL pcCrosshairAlways(void) { return pc::g_crosshairAlways; }
+extern "C" int pcCrosshair(void) { return pc::g_crosshair; }
 
 extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
   using namespace pc;

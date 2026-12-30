@@ -1,4 +1,4 @@
-// Moving particles between game updates. From the Frontline port (bc840d8), without its tracers and faces.
+// Moving particles between game updates. From the Frontline port (bc840d8), without its faces.
 //
 // A particle system draws all its particles anew each update from its emitter's clock: a particle's place is a formula
 // of its age and random numbers drawn in the same order every time (CParticleSystem's draw). So the game's draw also
@@ -6,6 +6,9 @@
 // each generation's draw (AuroraSetVertexFrom). Redraws move every vertex from there to where the update put it, on the
 // GPU. A generation emitted since then has no place before and appears where it is. Particles live in their emitter's
 // space; its matrix is blended as an object's.
+//
+// A tracer (PC_DRAW_TRACER) is a quad along what its bullet flew this update, so the update before it was that much
+// further back: CProjectileBullet's draw hands that over. In the bullet's first update it appears where it is.
 #include "vertex_blend.hpp"
 
 #include "smooth_view.hpp"
@@ -36,7 +39,7 @@ VertexBlendCounts g_counts;
 
 void initVertexBlend() {
   g_on = true;
-  aurora_record_vertex_draws(1u << PC_DRAW_PARTICLES);
+  aurora_record_vertex_draws(1u << PC_DRAW_PARTICLES | 1u << PC_DRAW_TRACER);
   pcVertexFromOn = TRUE;
 }
 

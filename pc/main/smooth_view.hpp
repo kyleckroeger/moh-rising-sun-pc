@@ -41,7 +41,17 @@ struct FrameInfo {
   float view[3][4]{};       // world to eye
   bool continuous = false;  // the camera moved from the frame before's without a cut or a jump
   float step = 1.0f;        // the update's steps
+  // Half the width of the weapon's own view, in radians, the update before and now; 0 if it isn't known.
+  float weaponFrom = 0.0f, weaponTo = 0.0f;
 };
 bool frameInfo(const void* user, FrameInfo& out);
+
+// What to multiply a picture's x and y by, drawn `drawn` wide (half its view, in radians), to show it `shown` wide.
+struct ZoomScale {
+  double x = 1.0, y = 1.0;
+};
+ZoomScale zoomScale(double drawn, double shown);
+// The weapon's: the game takes the tangent of its angles twice (CPlayerWeaponObject::DrawWeapon).
+ZoomScale weaponZoomScale(double drawn, double shown);
 
 }  // namespace pc

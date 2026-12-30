@@ -26,9 +26,13 @@ void pcMenuGroup(u32 index, const void* group, u32 parent);
  * for a picture. */
 void pcMenuDrawn(const void* object, const char* name, u32 context, f32 x0, f32 y0, f32 x1, f32 y1, f32 alpha, const char* text);
 
-/* ShellManager::EndPackageRendering: whether "F1 SETTINGS" goes with this package's hints now. A click on what is
- * reported as "F1" opens the settings. */
-BOOL pcMenuSettingsHint(const char* package);
+/* The line of hints, "CHANGE", "CONFIRM" and "BACK", which the menus' and the pause screen's outer packages draw.
+ * BeginPackageRendering: the package drawn next. EndPackageRendering: whether it drew the line, for "F1 SETTINGS" to end
+ * it; a click on what is reported as "F1" opens the settings. And how far to the right the picture or text `name` goes,
+ * to make room for that: 0 for all but two of the hints. */
+void pcMenuPackage(const char* name);
+BOOL pcMenuSettingsHint(void);
+f32 pcMenuHintShift(const char* name);
 
 /* FEngine::Update: a new update, then for each package that has the pad: its buttons that can be chosen, then what the
  * pointer asks. `accepts` is whether the button answers A. pcMenuButtonBox

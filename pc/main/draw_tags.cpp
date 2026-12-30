@@ -23,6 +23,8 @@
 #include <vector>
 
 extern "C" BOOL pcDrawTagsOn = FALSE;
+extern "C" const void* pcHeldGun = nullptr;
+extern "C" BOOL pcDrawingHeldGun = FALSE;
 
 namespace pc {
 namespace {
@@ -189,6 +191,7 @@ void rebootDrawTags() {
   g_node = nullptr;
   g_draws.nextFrame();
   g_tag = 0;
+  pcHeldGun = nullptr;
 }
 
 }  // namespace pc
@@ -202,13 +205,14 @@ extern "C" void pcDrawNodeImpl(const void* node) { pc::g_node = node; }
 
 extern "C" u64 pcDrawTagImpl(u32 kind, u32 object, u32 mesh, u32 part) {
   using namespace pc;
+  const u64 held = pcDrawingHeldGun ? PC_DRAW_HELD : 0;
   if (kind != PC_DRAW_STATIC && kind != PC_DRAW_SKINNED && kind != PC_DRAW_PARTICLES) {
-    return static_cast<u64>(kind) << 56;  // no object to move
+    return static_cast<u64>(kind) << 56 | held;  // no object to move
   }
-  const uint32_t node = g_node != nullptr ? stableAddr32(g_node) : 0;
+  const uint32_t node = (g_node != nullptr ? stableAddr32(g_node) : 0) ^ (held != 0 ? 1 : 0);  // apart from its vehicle
   const uint32_t what = static_cast<uint32_t>(mix(object)) ^ mesh;
   uint32_t& nth = g_draws.get(DrawKey{kind, node, what, part});
-  return makeTag(kind, node, what, part, nth++);
+  return makeTag(kind, node, what, part, nth++) | held;
 }
 
 extern "C" void pcDrawSetTag(u64 tag) {

@@ -13,8 +13,8 @@
  }
  
  static inline int CrosshairEnabled(IMovingSceneNode *player) {
-+    if (pcCrosshairAlways() && player->GetPlayerIndex() == 0)  // PC (pc/input.h)
-+        return 1;
++    if (pcCrosshair() >= 0 && player->GetPlayerIndex() == 0)  // PC (pc/input.h)
++        return pcCrosshair();
      SPlayerProfile *profile = &g_GameSettings.profile->profiles[g_GameSettings.profile->profileIndex[player->GetPlayerIndex()]];
      return profile->unknown_29;
  }

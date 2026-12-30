@@ -1,6 +1,14 @@
 --- a/src/shell/rcmpplayer.cpp
 +++ b/src/shell/rcmpplayer.cpp
-@@ -46,10 +46,10 @@
+@@ -1,6 +1,7 @@
+ // rcmpplayer.cpp: the movie player over the RCMP decoder: its heap, subtitles and playback loop. Class and method names
+ // come from the symbol table; the member names and their use are inferred from this code.
+ // See docs/research/movie-playback.md.
++#include <pc/game_options.h>  // PC
+ #include <stdio.h>
+ #include <string.h>
+ #include "EAGLGCBuffer.h"
+@@ -46,10 +47,10 @@
  static int s_iMemClass; // The memory class the decoder allocates from while a movie plays.
  
  // The decoder's allocator aligns to 32 bytes and offsets the result by the caller's value.
@@ -13,7 +21,7 @@
      else
          block = (char *)DWI_allocalign("source/shell/rcmpplayer.cpp:79", size, 32, 1024);
      return block + offset;
-@@ -58,7 +58,7 @@
+@@ -58,7 +59,7 @@
  // The original tests s_iMemClass and makes the same call on both paths. The if/else with identical
  // arms is inferred: it is the plain form that keeps the test the binary performs.
  int RCMPFree(void *block) {
@@ -22,7 +30,7 @@
      if (s_iMemClass)
          DWI_free(block);
      else
-@@ -168,7 +168,7 @@
+@@ -168,13 +169,13 @@
          int saved = DWI_setclassid(s_iMemClass);
          subtitleText = TLT_LoadFileNormal(subtitleTextFile, 0, s_iMemClass);
          subtitleFontData = TLT_LoadFileNormal(subtitleFontFile, 0, s_iMemClass);
@@ -31,3 +39,10 @@
          if (subtitleFontData)
              subtitleFont = FONT_create(subtitleFontData);
          if (subtitleText && index) {
+             subtitles = new (RCMP::rcmp_sys) RCMP::AV_SUBTITLE_ARRAY;
+             subtitles->Init(index, size);
+-            int column = WhichLanguageColumn(language);
++            int column = WhichLanguageColumn(pcSubtitleLanguage(language));  // PC
+             LOCALE_create(subtitleText, subtitlesEnabled);
+             LOCALE_setstate(subtitleText, 0, column);
+             subtitleDisplay = new ("source/shell/rcmpplayer.cpp:276", s_iMemClass) RCMP::VD_SUBTITLE;

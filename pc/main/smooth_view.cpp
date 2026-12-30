@@ -16,6 +16,9 @@
 // added in each redraw at once, and the next update takes exactly that. Only the part of a turn that isn't the
 // mouse's (the stick, recoil, scripts) is spread over the update.
 //
+// The zoom. The game narrows the view by 4.67 degrees an update as you aim, in two or three visible steps. Redraws take
+// it from where the frame before ended to the next one's, like the camera, by scaling the picture.
+//
 // The weapon in hand is drawn locked to the view (AuroraSetViewLocked), the sky turns only (AuroraSetViewRotationOnly).
 #include "smooth_view.hpp"
 
@@ -47,6 +50,7 @@ using Clock = std::chrono::steady_clock;
 // One game update: two of NTSC's 1001/60000 s.
 constexpr double kUpdateNs = 1e9 * 1001.0 / 30000.0;
 constexpr double kMaxStep = 4.0;      // a longer camera move in one update is a cut
+constexpr double kMaxZoom = 12.0 * M_PI / 180.0;  // half the view's width: a script's or a scope's, not an aim's
 constexpr double kMaxTurn = 60.0 * M_PI / 180.0;  // and so is a turn like this that isn't the mouse's
 
 int64_t now() { return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count(); }
@@ -59,8 +63,11 @@ struct FrameView {
   View next;      // and where they end: the next frame's camera
   View prevView;  // the frame before's own
   f32 extraYaw, extraPitch;  // the turn from `from` to `next` that isn't the mouse's
+  f32 rest[3];               // what those turns leave out (a boat's roll), about an axis in eye space, in radians
   f32 limits[4];             // how much further than next the mouse can turn: yaw from, to, pitch from, to
   f32 yawScale, pitchScale;  // the mouse's; 0 if it doesn't turn the view
+  f32 zoom, zoomFrom, zoomNext;  // half the view's width: the frame's own, and the redraws' first and last; or 0
+  f32 weaponZoom;                // the weapon's own, for each of those
   f32 step;
   BOOL hasView, continuous;
   MouseTotals mouseTaken;
@@ -138,6 +145,31 @@ void turned(Mat3& out, const View& view, double yaw, double pitch) {
   multiply(out, v, qt);
 }
 
+// The turn from `at` to `start` in eye space, as an axis times an angle, and `left` of it added to a view's rotation.
+void restOf(f32 rest[3], const Mat3& start, const Mat3& at) {
+  Mat3 t, e;
+  transpose(t, at);
+  multiply(e, start, t);
+  const Vec3 v = {e[2][1] - e[1][2], e[0][2] - e[2][0], e[1][0] - e[0][1]};
+  const double angle = std::atan2(std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), e[0][0] + e[1][1] + e[2][2] - 1.0);
+  const Vec3 axis = normalized(v);
+  rest[0] = static_cast<f32>(axis.x * angle);
+  rest[1] = static_cast<f32>(axis.y * angle);
+  rest[2] = static_cast<f32>(axis.z * angle);
+}
+
+void addRest(Mat3& shown, const f32 rest[3], double left) {
+  const Vec3 v = {rest[0], rest[1], rest[2]};
+  const double angle = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+  if (angle < 1e-9) {
+    return;
+  }
+  Mat3 e, m;
+  rotation(e, normalized(v), angle * left);
+  multiply(m, e, shown);
+  std::memcpy(shown, m, sizeof(m));
+}
+
 Vec3 position(const View& view) {  // -R^T * t
   return {-(view[0][0] * view[0][3] + view[1][0] * view[1][3] + view[2][0] * view[2][3]),
           -(view[0][1] * view[0][3] + view[1][1] * view[1][3] + view[2][1] * view[2][3]),
@@ -146,6 +178,20 @@ Vec3 position(const View& view) {  // -R^T * t
 
 double distance(const Vec3& a, const Vec3& b) {
   return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
+}
+
+// Widening is kept to what the frame has drawn beside its own view (setWideMargin, less some for turning).
+void zoomFix(float fix[4][4], const FrameView& frame, double k) {
+  if (frame.zoom <= 0.0f) {
+    return;
+  }
+  ZoomScale s = zoomScale(frame.zoom, frame.zoomFrom + (frame.zoomNext - frame.zoomFrom) * k);
+  s.x = std::max(s.x, 1.0 / 1.2);
+  s.y = std::max(s.y, 1.0 / 1.2);
+  for (int c = 0; c < 4; ++c) {
+    fix[0][c] = static_cast<float>(fix[0][c] * s.x);
+    fix[1][c] = static_cast<float>(fix[1][c] * s.y);
+  }
 }
 
 double angleBetween(const Mat3& a, const Mat3& b) {
@@ -327,10 +373,12 @@ bool replay(const void* user, float fix[4][4], uint32_t* waitMicros) {
       };
       turned(shown, frame.next, limited(yaw * frame.yawScale, frame.limits) - (1.0 - k) * frame.extraYaw,
              limited(pitch * frame.pitchScale, frame.limits + 2) - (1.0 - k) * frame.extraPitch);
+      addRest(shown, frame.rest, 1.0 - k);
     } else {
       slerped(shown, frame.from, frame.next, k);
     }
     eyeFix(fix, frame.view, shown, eye);
+    zoomFix(fix, frame, k);
     if (!newFrame && (!objects || phase == g_lastPhase) && std::memcmp(fix, g_lastFix, sizeof(g_lastFix)) == 0) {
       ++g_same;
       return false;  // it would look the same as what is on screen
@@ -509,6 +557,12 @@ void attachFrameView() {
   const bool same = f.hasView && g_last.hasView && g_camera == g_lastCamera && !g_cut;
   f.continuous = same && distance(position(f.view), position(g_last.view)) <= kMaxStep;
   double offPlace = -1.0, offTurn = -1.0, offMouse = -1.0;
+  if (f.zoom > 0.0f) {
+    if (std::fabs(f.zoomNext - f.zoom) > kMaxZoom || !f.hasView) {
+      f.zoomNext = f.zoom;  // there at once, with the next frame
+    }
+    f.zoomFrom = same && g_last.zoom > 0.0f && std::fabs(g_last.zoomNext - f.zoom) <= 0.01 ? g_last.zoomNext : f.zoom;
+  }
   if (f.hasView) {
     std::memcpy(f.from, g_last.next, sizeof(View));
     const double extraYaw = wrapped(yawOf(f.next) - yawOf(f.from) - g_mouseYaw);
@@ -519,6 +573,10 @@ void attachFrameView() {
     } else {
       f.extraYaw = static_cast<f32>(extraYaw);
       f.extraPitch = static_cast<f32>(extraPitch);
+      Mat3 start, at;
+      turned(start, f.from, g_mouseYaw, g_mousePitch);
+      turned(at, f.next, -extraYaw, -extraPitch);
+      restOf(f.rest, start, at);
       // For the log: where the frame before said this one would be drawn from, and how the angles turn the view against
       // what the game did.
       Mat3 a, b;
@@ -546,6 +604,17 @@ void attachFrameView() {
   g_mouseYaw = g_mousePitch = 0.0f;
 }
 
+ZoomScale zoomScale(double drawn, double shown) {
+  constexpr double kDown = 0.75;  // the game's half height is this much of the angle (CCamera::ASPECT_4x3)
+  return {std::tan(drawn) / std::tan(shown), std::tan(drawn * kDown) / std::tan(shown * kDown)};
+}
+
+ZoomScale weaponZoomScale(double drawn, double shown) {
+  constexpr double kDown = 0.75;
+  const auto side = [](double angle) { return std::tan(std::tan(angle)); };
+  return {side(drawn) / side(shown), side(drawn * kDown) / side(shown * kDown)};
+}
+
 bool frameInfo(const void* user, FrameInfo& out) {
   FrameView frame;
   std::memcpy(&frame, user, sizeof(frame));
@@ -557,6 +626,8 @@ bool frameInfo(const void* user, FrameInfo& out) {
   std::memcpy(out.view, frame.view, sizeof(out.view));
   out.continuous = frame.continuous != FALSE;
   out.step = frame.step;
+  out.weaponFrom = frame.zoomFrom * frame.weaponZoom;
+  out.weaponTo = frame.zoomNext * frame.weaponZoom;
   return true;
 }
 
@@ -580,6 +651,14 @@ extern "C" void pcReportView(const f32 view[3][4], const f32 next[3][4], const v
   std::memcpy(pc::g_pending.next, next, sizeof(pc::g_pending.next));
   pc::g_pending.hasView = TRUE;
   pc::g_camera = reinterpret_cast<uintptr_t>(camera);
+}
+
+extern "C" void pcReportZoom(f32 half, f32 next, f32 weapon) {
+  // Neither can be drawn at 0 or at a right angle.
+  const bool good = half > 0.01f && half < 1.4f && next > 0.01f && next < 1.4f;
+  pc::g_pending.zoom = good ? half : 0.0f;
+  pc::g_pending.zoomNext = good ? next : 0.0f;
+  pc::g_pending.weaponZoom = good && weapon > 0.0f && weapon * std::max(half, next) < 0.9f ? weapon : 0.0f;
 }
 
 extern "C" void pcReportUpdate(f32 steps) {

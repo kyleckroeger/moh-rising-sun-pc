@@ -147,7 +147,7 @@ std::vector<SettingInfo> makeInfos() {
        .fallback = "auto"});
   add({.key = "keyboard_layout", .section = "Layout", .label = "Lean",
        .help = "What moving while you aim does.", .type = SettingType::Choice,
-       .choices = {{"classic", "Lean (classic)",
+       .choices = {{"classic", "Lean (original)",
                     "As on the GameCube: you stay in place. Stepping to the side leans round a corner; forward and "
                     "back rise and duck."},
                    {"nolean", "No lean", "You walk while aiming just as when you don't. Nothing leans or ducks."}},
@@ -157,11 +157,21 @@ std::vector<SettingInfo> makeInfos() {
        .choices = {{"toggle", "Toggle (original)", "One press crouches, the next stands up, as on the GameCube."},
                    {"hold", "Hold", "Crouched while the key is held. Let go and you stand once there's room."}},
        .fallback = "toggle"});
+  // The disc has the text of every level and movie in these.
+  add({.key = "subtitle_language", .section = "Subtitles", .label = "Subtitle language",
+       .help = "The language of the subtitles, when they are on, from the next level or movie. Voices and menus stay "
+               "English.",
+       .type = SettingType::Choice,
+       .choices = {{"english", "English"}, {"french", "Fran\xc3\xa7" "ais"}, {"spanish", "Espa\xc3\xb1ol"},
+                   {"italian", "Italiano"}, {"german", "Deutsch"}, {"dutch", "Nederlands"}, {"swedish", "Svenska"},
+                   {"danish", "Dansk"}},
+       .fallback = "english"});
   add({.key = "crosshair", .section = "Layout", .label = "Crosshair",
        .help = "When the crosshair is on screen.", .type = SettingType::Choice,
-       .choices = {{"original", "The game's option",
-                    "As the game's own Crosshairs option has it (Sound and game page)."},
-                   {"always", "Always", "The crosshair stays on screen, whatever the game's own option says."}},
+       .choices = {{"original", "Original",
+                    "As on the GameCube: the game's own Crosshairs option, in its Options screens, says when."},
+                   {"always", "Always", "The crosshair stays on screen, hidden while you reload."},
+                   {"aiming", "Only while aiming", "No crosshair until you aim."}},
        .fallback = "original"});
   return list;
 }

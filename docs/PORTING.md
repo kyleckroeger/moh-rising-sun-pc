@@ -137,12 +137,15 @@ display (or `fps`) asks, with the camera and what moves placed in between (`--sm
 
 - **The camera** (`smooth_view.cpp`, `pc/view.h`): `UpdateCameras` runs before the scene's update, so on foot a frame's
   camera is an update behind the player and the next one's is already known. Redraws glide from one to the other. The
-  mouse is added at once, inside the game's own limits; stick turns, recoil and scripts are spread over the update.
+  mouse is added at once, inside the game's own limits; stick turns, recoil, a vehicle's roll and scripts are spread over the
+  update, and so is the zoom (`pcReportZoom`).
+- **What the player holds** is drawn locked to the view. A mounted gun (`pcHeldGun`) is a child of its vehicle, so its
+  draws are marked (`PC_DRAW_HELD`) to be locked too; blended in the world it shook against the gliding camera.
 - **Objects** (`object_blend.cpp`): all scene draws go through `CDrawContext`'s queue. `AddCommand` tags each with its
   scene node (`pc/draw_tag.h`), and matrices with the same tag in two frames are blended. A draw in bin 9 must say what
   kind it is. Matrices that are sums of several bones aren't rotations, and are blended number by number.
-- **Particles** (`vertex_blend.cpp`): the draw also works out each corner's place an update ago. Tracers and mesh
-  particles aren't blended.
+- **Particles** (`vertex_blend.cpp`): the draw also works out each corner's place an update ago. A tracer
+  hands over where its corners were itself (`projectilebullet.cpp`). Mesh particles aren't blended.
 - A jump of the camera that isn't motion must call `pcReportViewCut`, as respawning and mounted guns do.
 - To check it: `--view-log` (`off_place`, `off_turn` and `off_mouse` should be 0 on foot), `--blend-log` (what was left
   still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its own).
@@ -154,13 +157,20 @@ F1 opens the settings over the game (`settings_overlay.cpp`, Dear ImGui); `user_
 to `settings.ini` at once and applied by `applySetting` in `main.cpp`. At the first start `first_start.cpp` asks for
 Modern or Classic, which set several.
 
-- The game's own options (volumes, sound format, subtitles, crosshairs) are read and changed in the player's profile, as
-  its Options screens do (`pc/game_options.h`), so both agree.
+- The game's own options (volumes, sound format, subtitles) are read and changed in the player's profile, as
+  its Options screens do (`pc/game_options.h`), so both agree. `settings.ini` keeps the last choice too, as making or
+  loading a profile would undo it (`pcRestoreGameOptions`).
 - Three settings change how the player moves, only in `player.cpp` and `HeadsUpDisplay.cpp` and only when on
   (`pc/input.h`): hold to crouch, walking while aiming, and the crosshair.
+- The pages and their order are the Frontline port's; the colours (`overlay_theme.hpp`) are this game's typewriter's.
 - Opening the settings or switching away owes the game a pause (`focus_pause.cpp`): the pause key is pressed for the
   player while he is in play, so the game's own pause screen opens.
 - To check it without a window: `--ui-dump DIR` with `--press FRAME:ui=ACTION`. `--window-test N` tries full screen.
+
+## Movies
+
+The discs' movies are 320x224 or 320x144. The game draws them pixel by pixel, which shows as squares on a large screen;
+`movie_picture.cpp` scales each frame up smoothly instead (`pc/movie.h`, called by `GCHW_VD::iDraw`).
 
 ## The mouse in the menus
 
@@ -172,6 +182,7 @@ engine's own `SetCurrentButton`; a click is one of the menus' own presses.
 - A button drawn only while it is the current one (the name keyboard's keys, an option's arrows) reports where it would be.
 - The mission map's "Proxy Button NN" is numbered by level, its markers by place in the story.
 - On the name and password keyboards the real keyboard types. The memory card's messages have an engine of their own.
+- The cursor is hidden while a movie plays or a level loads (`nothingToPointAt` in `mouse.cpp`).
 - To check: `PC_MENU_MOUSE_LOG=1` (or `2`) lists buttons and choices. `--press` takes `FRAME:point=X/Y`, and
   `@MENU+N:...` for N frames after a menu appears (the memory card takes real time, so frame numbers drift).
 
@@ -181,7 +192,10 @@ While the keyboard and mouse are in use the menus' hints show keys (`pc/prompts.
 `keycaps.cpp`). A hint is a picture named after another console's button ("X_button" is A): the texture its sprite
 loads is replaced as it is drawn. Texts are changed in `CFont::DrawText`: "Press ACTION to..." names the key bound to
 it. The screens about the controller keep its buttons. `--prompt-texts FILE` prints what a file's lines become.
-"F1 SETTINGS" is drawn by the game with the hints' font (`PCSettingsHint` in `shellManager.cpp`).
+The keys are the gold ones of the game's name keyboard, cut from the player's disc at start (`game_keys.cpp`); if they
+can't be read, the port's own are drawn.
+"F1 SETTINGS" ends the line of hints, drawn by the game with their font (`PCSettingsHint` in `shellManager.cpp`); where
+BACK is shown too, CONFIRM and BACK move left to make room (`pcMenuHintShift`).
 
 The pause screen's list of the controller's layout shows the player's keys instead (`kRows` in `prompts.cpp`, by the
 row's text); the main menu's, with the picture of the controller, stays, as a preset is chosen there. "PC Settings" on the

@@ -1,0 +1,17 @@
+--- a/src/frontend/handlerNameEntry.cpp
++++ b/src/frontend/handlerNameEntry.cpp
+@@ -1,5 +1,6 @@
+ // AI-assisted GR8E69 reconstruction. See docs/research/frontend-online-menus.md.
+ // HandlerNameEntry, the name entry screen: its buffer; see docs/Frontend.md.
++#include <pc/game_options.h>  // PC
+ #include "FEString.h"
+ #include "profile.h"
+ #include <map>
+@@ -48,6 +49,7 @@
+                     }
+                 }
+                 g_GameSettings.GetProfile(player)->TotalReset();
++                if (player == 0) pcRestoreGameOptions();  // PC
+                 g_GameSettings.CopyNameIntoSettings(text, player);
+                 g_GameSettings.InitializeFinishedLevelData(player);
+                 g_GameSettings.profile->profiles[g_GameSettings.profile->profileIndex[player]].saveNamed = 1;

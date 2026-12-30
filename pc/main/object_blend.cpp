@@ -67,7 +67,13 @@ using blend::Parts;
 
 // Twice Frontline's: this game's updates are twice as long.
 constexpr blend::Limits kWorldLimits{4.0, 75.0};
-constexpr blend::Limits kWeaponLimits{0.5, 40.0};  // in eye space: the weapon's bob and sway
+// In eye space: the weapon's bob and sway, and the hands' quickest moves as it is reloaded (0.58 an update measured).
+// Another weapon, or a part that comes or goes, has no match in the frame before and isn't blended whatever this is.
+constexpr blend::Limits kWeaponLimits{1.5, 120.0};
+// Soldiers' bones: a quick limb turns more than other things do, and one bone past the limit stops the whole soldier.
+constexpr double kSkinnedTurnDegrees = 105.0;
+// Updates of up to this many steps blend (a late frame's is 1.5 or 2; slow motion's are below 1).
+constexpr float kMaxBlendStep = 2.0f;
 
 // Below these a matrix didn't move: drawn as it is.
 constexpr double kStillMove = 1e-3;
@@ -81,6 +87,7 @@ struct Thresholds {
 };
 const Thresholds kWorldThresholds{kWorldLimits.move, std::cos(kWorldLimits.turnDegrees * M_PI / 360.0)};
 const Thresholds kWeaponThresholds{kWeaponLimits.move, std::cos(kWeaponLimits.turnDegrees * M_PI / 360.0)};
+const Thresholds kSkinnedThresholds{kWorldLimits.move, std::cos(kSkinnedTurnDegrees * M_PI / 360.0)};
 const double kStillTurnHalfCos = std::cos(kStillTurnDegrees * M_PI / 360.0);
 
 // One matrix's move between the two updates. Blocks share many: a soldier's bones are loaded again for each of its
@@ -129,7 +136,7 @@ std::vector<Motion> g_motions;
 // Motion lookup by the matrices that decide it, by their hashes (AuroraBlockHashes): before, now, and the normal now.
 struct MotionKey {
   uint64_t x0, x1, n1;
-  uint32_t flags;  // 1 locked, 2 normal
+  uint32_t flags;  // 1 locked, 2 normal, 4 skinned
 };
 std::vector<MotionKey> g_motionKeys;
 // Where each motion's own matrices are in the frame, while planning.
@@ -208,6 +215,10 @@ std::vector<AuroraReplayCopy> g_copies;
 uint64_t g_copiesId = 0;
 std::vector<float> g_own, g_blended;
 BlendCounts g_counts;
+// The weapon's own view narrows or widens in this frame (FrameInfo): its matrices are scaled across it, even where the
+// weapon stands still.
+double g_weaponFrom = 0.0, g_weaponTo = 0.0;
+bool g_weaponZooms = false;
 
 // --blend-test checks.
 struct Checks {
@@ -347,7 +358,7 @@ void reject(ObjectState& object, Reject why, const AuroraDrawBlock& block, doubl
 double norm3(const double v[3]);
 
 // A move blended number by number (Lerp): 0, kStill, or why not.
-uint8_t planLerp(Motion& m, const double from[3][4], const float (*to)[4], double maxMove) {
+uint8_t planLerp(Motion& m, const double from[3][4], const float (*to)[4], double maxMove, double maxTurn, bool zooms) {
   Lerp lerp;
   double most = 0.0, column[4]{};
   for (int r = 0; r < 3; ++r) {
@@ -368,12 +379,13 @@ uint8_t planLerp(Motion& m, const double from[3][4], const float (*to)[4], doubl
   if (m.move > maxMove) {
     return kMove;
   }
-  // An axis that turned 60 degrees moved its length.
-  if (std::max({column[0], column[1], column[2]}) > 1.0) {
-    m.turnDegrees = 60.0f;
+  // An axis of length 1 that turned by an angle moved by twice the sine of its half.
+  const double chord = std::sqrt(std::max({column[0], column[1], column[2]}));
+  if (chord > 2.0 * std::sin(maxTurn * M_PI / 360.0)) {
+    m.turnDegrees = static_cast<float>(std::asin(std::min(chord / 2.0, 1.0)) * 360.0 / M_PI);
     return kTurn;
   }
-  if (most < 1e-4) {
+  if (most < 1e-4 && !zooms) {
     return kStill;
   }
   m.lerp = static_cast<int32_t>(g_lerps.size());
@@ -415,6 +427,9 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
     return;
   }
   g_planFrame = info.frame;
+  g_weaponFrom = info.weaponFrom;
+  g_weaponTo = info.weaponTo;
+  g_weaponZooms = g_weaponFrom > 0.0 && g_weaponTo > 0.0 && std::fabs(g_weaponFrom - g_weaponTo) > 1e-5;
   // Frames of two boots (an in-place restart between them) never blend: the new boot's numbers start again.
   if (prev == nullptr || !frameInfo(prev->user, before) || before.frame + 1 != info.frame ||
       !info.hasView || !before.hasView) {
@@ -429,7 +444,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
     g_counts.cut = kBlendAfterCut;
     return;
   }
-  if (info.step != 1.0f) {
+  if (!(info.step > 0.0f && info.step <= kMaxBlendStep)) {
     g_counts.cut = kBlendSkipped;
     return;
   }
@@ -541,6 +556,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
     }
     const AuroraDrawBlock& old = prev->blocks[g_matches[i]];
     const bool locked = (block.flags & AURORA_BLOCK_VIEW_LOCKED) != 0;
+    const bool skinned = (block.tag >> 56) == PC_DRAW_SKINNED;
     const unsigned slots = block.posLoaded & old.posLoaded;
     const AuroraBlockHashes& ownHashes = frame->hashes[block.uniforms];
     const AuroraBlockHashes& wasHashes = prev->hashes[old.uniforms];
@@ -552,7 +568,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
       }
       const bool normal = (block.nrmLoaded & (1u << slot)) != 0;
       const MotionKey key{wasHashes.pos[slot], ownHashes.pos[slot], normal ? ownHashes.nrm[slot] : 0,
-                          static_cast<uint32_t>((locked ? 1 : 0) | (normal ? 2 : 0))};
+                          static_cast<uint32_t>((locked ? 1 : 0) | (normal ? 2 : 0) | (skinned ? 4 : 0))};
       bool found;
       const uint32_t index = findMotion(key, found);
       if (!found) {
@@ -601,13 +617,17 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
           if (!locked) {
             blend::multiply(change, x0, x0);
           }
-          m.status = planLerp(m, x0, own.pos[slot], locked ? kWeaponLimits.move : kWorldLimits.move);
+          m.status = planLerp(m, x0, own.pos[slot], locked ? kWeaponLimits.move : kWorldLimits.move,
+                              locked    ? kWeaponLimits.turnDegrees
+                              : skinned ? kSkinnedTurnDegrees
+                                        : kWorldLimits.turnDegrees,
+                              locked && g_weaponZooms);
         } else {
           // As blend::stepBetween, but turns compared by the cosine of half the angle: no acos for most moves.
           const double d[3] = {m.to.t[0] - m.from.t[0], m.to.t[1] - m.from.t[1], m.to.t[2] - m.from.t[2]};
           const double move = norm3(d);
           const double turnCos = blend::halfAngleCos(m.from.q, m.to.q);
-          const Thresholds& limits = locked ? kWeaponThresholds : kWorldThresholds;
+          const Thresholds& limits = locked ? kWeaponThresholds : skinned ? kSkinnedThresholds : kWorldThresholds;
           const bool flip = (m.from.s[0] < 0.0) != (m.to.s[0] < 0.0);
           m.move = static_cast<float>(move);
           m.status = flip                           ? kShape
@@ -617,7 +637,7 @@ void planObjectBlend(const AuroraBlockFrame* frame, const AuroraBlockFrame* prev
           if (m.status == kTurn) {
             m.turnDegrees = static_cast<float>(blend::angleDegrees(m.from.q, m.to.q));
           }
-          const bool still = move < kStillMove && turnCos > kStillTurnHalfCos &&
+          const bool still = !(locked && g_weaponZooms) && move < kStillMove && turnCos > kStillTurnHalfCos &&
                              std::fabs(m.from.s[0] - m.to.s[0]) < kStillScale &&
                              std::fabs(m.from.s[1] - m.to.s[1]) < kStillScale &&
                              std::fabs(m.from.s[2] - m.to.s[2]) < kStillScale;
@@ -851,6 +871,16 @@ uint32_t writeObjectBlend(unsigned frame, double alpha) {
   const bool own = alpha >= 1.0;
   if (!own) {
     const size_t normals = g_used.size() * kMatrixFloats;
+    const ZoomScale zoom =
+        g_weaponZooms ? weaponZoomScale(g_weaponTo, g_weaponFrom + (g_weaponTo - g_weaponFrom) * alpha) : ZoomScale{};
+    const auto zoomed = [&](size_t u) {  // the weapon's matrices end in its own view
+      if (g_weaponZooms && (g_motionKeys[g_used[u]].flags & 1) != 0) {
+        for (int c = 0; c < 4; ++c) {
+          g_blended[u * kMatrixFloats + c] = static_cast<float>(g_blended[u * kMatrixFloats + c] * zoom.x);
+          g_blended[u * kMatrixFloats + 4 + c] = static_cast<float>(g_blended[u * kMatrixFloats + 4 + c] * zoom.y);
+        }
+      }
+    };
     for (size_t u = 0; u < g_used.size(); ++u) {
       const Motion& m = g_motions[g_used[u]];
       if (m.lerp >= 0) {
@@ -860,6 +890,7 @@ uint32_t writeObjectBlend(unsigned frame, double alpha) {
           g_blended[u * kMatrixFloats + i] = static_cast<float>(a + (b - a) * alpha);
         }
         std::copy_n(&g_own[normals + u * kMatrixFloats], kMatrixFloats, &g_blended[normals + u * kMatrixFloats]);
+        zoomed(u);
         continue;
       }
       Parts parts;
@@ -878,6 +909,7 @@ uint32_t writeObjectBlend(unsigned frame, double alpha) {
       if (g_verify) {
         check(m, pos, nrm, alpha);
       }
+      zoomed(u);
     }
   }
   const std::vector<float>& data = own ? g_own : g_blended;

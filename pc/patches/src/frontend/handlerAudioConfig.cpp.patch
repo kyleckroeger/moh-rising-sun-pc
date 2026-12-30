@@ -1,0 +1,39 @@
+--- a/src/frontend/handlerAudioConfig.cpp
++++ b/src/frontend/handlerAudioConfig.cpp
+@@ -1,4 +1,5 @@
+ // HandlerAudioConfig, the audio settings screen; see docs/Frontend.md.
++#include <pc/game_options.h>  // PC
+ #include "FEString.h"
+ #include "profile.h"
+ #include <map>
+@@ -12,6 +13,13 @@
+ 
+ int HandlerAudioConfig::HandleEvent(unsigned int event, FEObject *, unsigned int) {
+     int direction = 0;
++    // PC: the settings overlay may have changed what this screen copied
++    static int pcSeen = 0;
++    if (pcSeen != pcGameOptionChanges && !g_Shell.inCoop) {
++        soundFormat = g_GameSettings.GetSoundModeValue(0);
++        subtitles = g_GameSettings.GetProfile(0)->languageSelected;
++    }
++    pcSeen = pcGameOptionChanges;
+     if (event == FEHashUpper("Pad_Left")) {
+         direction = -1;
+     } else if (event == FEHashUpper("Pad_Right")) {
+@@ -44,6 +52,8 @@
+             player = g_Shell.coopPausePlayer;
+         if (g_PauseScreen.paused) player = 0;
+         g_Shell.PlayShellSound((EShellSoundType)11);
++        int pcBefore[PC_GAME_KEPT];  // PC
++        pcReadGameOptions(pcBefore);
+         bool changed = false;
+         if (soundFormat != g_GameSettings.GetSoundModeValue(player)) {
+             g_GameSettings.SetSoundModeValue(player, (ESoundMode)soundFormat);
+@@ -55,6 +65,7 @@
+         g_GameSettings.profile->profiles[g_GameSettings.profile->profileIndex[player]].volumeA = sfx;
+         g_GameSettings.profile->profiles[g_GameSettings.profile->profileIndex[player]].volumeB = music;
+         g_GameSettings.InitAudioFromOptions(player, changed);
++        pcKeepGameOptions(pcBefore);  // PC
+         confirmed = 1;
+     } else if (event == FEHashUpper("Audio Config Revert")) {
+         Revert();
