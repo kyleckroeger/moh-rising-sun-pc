@@ -376,7 +376,7 @@ TEST(ax, effect_send_returns_two_frames_late) {
   AXVPB* v = play(10, true, 0x1000, 0x1000, 0x1000 + 1599, 1.0f);
   setVolume(v, 0x8000, 0x8000, 0x8000);
   v->pb.mix.vAuxAL = 0x2000;
-  v->pb.mixerCtrl = 1;
+  v->pb.mixerCtrl = 0x10;
   waitFrames(3);
   CHECK((g_sent == std::vector<s32>{0, 1000, 1000}));
   CHECK(g_left[100] == 4000);
@@ -403,7 +403,7 @@ TEST(ax, cut_off_voice_fades_on_the_effect_buses) {
   AXVPB* v = play(10, true, 0x1000, 0x1000, 0x1000 + 1599, 1.0f);
   setVolume(v, 0x8000, 0x8000, 0x8000);
   v->pb.mix.vAuxAL = 0x8000;
-  v->pb.mixerCtrl = 1;
+  v->pb.mixerCtrl = 0x10;
   waitFrames(1);
   AXSetVoiceState(v, 0);
   waitFrames(5);
