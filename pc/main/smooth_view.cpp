@@ -16,7 +16,7 @@
 // added in each redraw at once, and the next update takes exactly that. Only the part of a turn that isn't the
 // mouse's (the stick, recoil, scripts) is spread over the update.
 //
-// The zoom. The game narrows the view by 4.67 degrees an update as you aim, in two or three visible steps. Redraws take
+// The zoom. The game narrows the view by 4.67 degrees an update as you aim, in two to six visible steps. Redraws take
 // it from where the frame before ended to the next one's, like the camera, by scaling the picture.
 //
 // The weapon in hand is drawn locked to the view (AuroraSetViewLocked), the sky turns only (AuroraSetViewRotationOnly).
@@ -29,6 +29,7 @@
 
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
+#include <pc/draw_tag.h>
 #include <pc/view.h>
 
 #include <algorithm>
@@ -51,6 +52,7 @@ using Clock = std::chrono::steady_clock;
 constexpr double kUpdateNs = 1e9 * 1001.0 / 30000.0;
 constexpr double kMaxStep = 4.0;      // a longer camera move in one update is a cut
 constexpr double kMaxZoom = 12.0 * M_PI / 180.0;  // half the view's width: a script's or a scope's, not an aim's
+constexpr double kMaxWiden = 2.2;     // no wider than this than the frame was drawn: less than the wide pass's margin
 constexpr double kMaxTurn = 60.0 * M_PI / 180.0;  // and so is a turn like this that isn't the mouse's
 
 int64_t now() { return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count(); }
@@ -186,8 +188,8 @@ void zoomFix(float fix[4][4], const FrameView& frame, double k) {
     return;
   }
   ZoomScale s = zoomScale(frame.zoom, frame.zoomFrom + (frame.zoomNext - frame.zoomFrom) * k);
-  s.x = std::max(s.x, 1.0 / 1.2);
-  s.y = std::max(s.y, 1.0 / 1.2);
+  s.x = std::max(s.x, 1.0 / kMaxWiden);
+  s.y = std::max(s.y, 1.0 / kMaxWiden);
   for (int c = 0; c < 4; ++c) {
     fix[0][c] = static_cast<float>(fix[0][c] * s.x);
     fix[1][c] = static_cast<float>(fix[1][c] * s.y);
@@ -561,7 +563,12 @@ void attachFrameView() {
     if (std::fabs(f.zoomNext - f.zoom) > kMaxZoom || !f.hasView) {
       f.zoomNext = f.zoom;  // there at once, with the next frame
     }
-    f.zoomFrom = same && g_last.zoom > 0.0f && std::fabs(g_last.zoomNext - f.zoom) <= 0.01 ? g_last.zoomNext : f.zoom;
+    // From where the last redraw ended. On foot that is this frame's own zoom; riding, the camera isn't an update behind
+    // and the frame has the new one already. A mounted gun stays as drawn (scene.cpp), so the view round it does too.
+    f.zoomFrom = same && g_last.zoom > 0.0f && pcHeldGun == nullptr &&
+                         std::fabs(g_last.zoomNext - f.zoomNext) <= kMaxZoom
+                     ? g_last.zoomNext
+                     : f.zoom;
   }
   if (f.hasView) {
     std::memcpy(f.from, g_last.next, sizeof(View));
