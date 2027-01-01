@@ -122,12 +122,19 @@ def compile_probe(decomp, build, name, defines):
     return name + ".o"
 
 
-def make_program(decomp, build, every, length, vsyncs, draws=False, maths=False, places=()):
+def make_program(decomp, build, every, length, vsyncs, draws=False, maths=False, places=(), tour=0, bot=None, match=None):
     """The original program with the probe in it, before a level is chosen: (header + segments, file offset of address)."""
     build.mkdir(parents=True, exist_ok=True)
-    defines = [f"-DPARITY_EVERY={every}", f"-DPARITY_LENGTH={length}", f"-DPARITY_VSYNCS={vsyncs}",
-               f"-DPARITY_DRAWS={int(draws)}", f"-DPARITY_MATHS={int(maths)}",
+    if bot:  # the same file as the port's --parity-bot
+        rows = [line.split("#")[0].split() for line in Path(bot).read_text().splitlines()]
+        (build / "bot.inc").write_text("".join("{%s},\n" % ", ".join("%ff" % float(n) for n in (r + ["0"] * 6)[:6]) for r in rows if r))
+    defines = [f"-DPARITY_BOT={int(bool(bot))}", f"-DPARITY_EVERY={every}", f"-DPARITY_LENGTH={length}", f"-DPARITY_VSYNCS={vsyncs}",
+               f"-DPARITY_DRAWS={int(draws)}", f"-DPARITY_MATHS={int(maths)}", f"-DPARITY_TOUR={tour}",
                "-DPARITY_GOTO=" + ",".join("{%s}" % ",".join(str(n) + "f" for n in p) for p in places)]
+    if match:
+        defines += ["-DPARITY_MATCH=1", "-DPARITY_MAP=%d" % match[0], "-DPARITY_MATCH_LIST=" + ",".join(map(str, match[1]))]
+    else:
+        defines.append("-DPARITY_MATCH=0")
     objects = [compile_probe(decomp, build, n, defines) for n in ("parity_trace", "original_probe")]
     ld, nm, objcopy = (decomp / "build/tools" / ("powerpc-eabi-" + t) for t in ("ld", "nm", "objcopy"))
     known = symbols(decomp)
@@ -178,10 +185,29 @@ def make_program(decomp, build, every, length, vsyncs, draws=False, maths=False,
     def offset(address):
         return next(s[1] + address - s[2] for s in segments if s[2] <= address < s[2] + s[4])
 
-    for name in re.findall(r"^// replaces%s: (\S+)" % ("(?:-if-draws)?" if draws else ""),
+    for name in re.findall(r"^// replaces%s: (\S+)" % ("(?:-if-bot)?" if bot else "(?:-if-draws)?" if draws else ""),
                            (ROOT / "pc/parity/original_probe.cpp").read_text(), re.M):
         struct.pack_into(">I", out, offset(known[name]), 0x48000000 | (at[name] - known[name]) & 0x3FFFFFC)
+    # A "calls:" line names a function of the original's and one that it calls: its first call of it goes to ours.
+    for where, callee in re.findall(r"^// calls: (\S+) (\S+)", (ROOT / "pc/parity/original_probe.cpp").read_text(), re.M) if match else ():
+        ours = re.search(rf"^// calls: {where} {callee}\nextern \"C\" void (\w+)", (ROOT / "pc/parity/original_probe.cpp").read_text(), re.M)[1]
+        address = known[where]
+        while struct.unpack_from(">I", out, offset(address))[0] != 0x48000001 | (known[callee] - address) & 0x3FFFFFC:
+            address += 4
+        struct.pack_into(">I", out, offset(address), 0x48000001 | (at[ours] - address) & 0x3FFFFFC)
     return out, offset
+
+
+def match_setup(text):
+    """--match as the port takes it: teams, friendly fire, weapons, minutes, kills, bots, the character, the bots' skins."""
+    want = {"teams": 0, "ff": 0, "weapons": 1, "time": 15, "kills": 20, "bots": 1, "character": 0, "skins": ""}
+    for item in text.split(","):
+        name, equals, number = item.partition("=")
+        if name not in want:
+            raise argparse.ArgumentTypeError("teams,ff,weapons=N,time=N,kills=N,bots=N,character=N,skins=N/N/...")
+        want[name] = (number if name == "skins" else int(number)) if equals else 1
+    skins = [int(n) for n in want.pop("skins").split("/") if n]
+    return list(want.values()) + (skins + [25] * 7)[:7]
 
 
 def disc_file(f, name):
@@ -209,7 +235,33 @@ def events(path):
     return {u: h.hexdigest()[:8] for u, h in found.items()}
 
 
+def fight(path):
+    """As events(), for a fight (tests/parity/fight-*.bot): who is hurt and killed by what, each bullet and grenade in
+    flight, the rounds in every weapon, for each half second."""
+    found = {}
+    for line in Path(path).read_text().splitlines():
+        m = re.match(r"PT (\d+) ([HITNJB]) (.*)", line)
+        if m:
+            kept = [f for f in m[3].split() if f.split("=")[0] not in ("at", "pos", "vel", "to", "speed", "next", "kick", "view")]
+            if m[2] == "B" and "target" not in kept:
+                continue
+            found.setdefault(int(m[1]) // 30 * 30, hashlib.sha256()).update((m[2] + " ".join(kept) + "\n").encode())
+    found.pop(max(found, default=0), None)  # cut short by the end
+    return {u: h.hexdigest()[:8] for u, h in found.items()}
+
+
 def keep(args):
+    if args.fight:
+        level, = args.levels
+        steps = sum(bool(line.strip()) for line in open(args.fight))
+        # The two programs stop differently: only what came before the last command.
+        end = min(int(u) for u, step in re.findall(r"^PT (\d+) B (\d+) op=", (args.work / (level + ".txt")).read_text(), re.M)
+                  if int(step) >= steps - 1)
+        rows = sorted((u, h) for u, h in fight(args.work / (level + ".txt")).items() if u + 30 <= end)
+        (EVENTS / f"fight-{level}.txt").write_text("".join("%d %s\n" % row for row in rows))
+        shutil.copyfile(args.fight, EVENTS / f"fight-{level}.bot")
+        print(level, len(rows), "half seconds of the fight kept")
+        return 0
     for level in args.levels:
         lines = ["%d %s\n" % row for row in sorted(events(args.work / (level + ".txt")).items())]
         (EVENTS / (level + ".txt")).write_text("".join(lines))
@@ -221,14 +273,18 @@ def check(args):
     def one(level):
         folder = Path(tempfile.mkdtemp(prefix="mohrs-parity-", dir=args.out))
         trace = folder / "trace.txt"
-        command = [str(args.exe), "--headless", "--lockstep", "--level", level, "--user", winpath(folder), "--parity",
-                   winpath(folder) + "\\trace.txt", args.disc]
+        command = [str(args.exe), "--headless", "--lockstep", "--level", level.split("-")[-1], "--user", winpath(folder), "--parity",
+                   winpath(folder) + "\\trace.txt"]
+        if level.startswith("fight-"):
+            shutil.copyfile(EVENTS / (level + ".bot"), folder / "bot.txt")
+            command += ["--parity-bot", winpath(folder) + "\\bot.txt", "--parity-length", "20000"]
+        command += [args.disc]
         with open(folder / "log.txt", "w") as log:
             subprocess.run(command, cwd=args.exe.parent, stdout=log, stderr=log, timeout=args.seconds)
         want = {int(a): b for a, b in (line.split() for line in open(EVENTS / (level + ".txt")))}
-        got = events(trace) if trace.exists() else {}
+        got = (fight if level.startswith("fight-") else events)(trace) if trace.exists() else {}
         parted = next((u for u in sorted(want) if got.get(u) != want[u]), None)
-        print("%-5s %s" % (level, "as the original throughout" if parted is None
+        print("%-9s %s" % (level, "as the original throughout" if parted is None
                            else f"PARTS from the original at update {parted}: {trace}"))
         return parted is None
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
@@ -370,10 +426,21 @@ def main():
     p.add_argument("--draws", action="store_true", help="also print the callers of every random number")
     p.add_argument("--goto", type=place, action="append", default=[], metavar="UPDATE:X,Y,Z[,YAW,PITCH]",
                    help="instead of playing the script, put the player there at that update (0,0: only turn it); again for more places")
+    p.add_argument("--bot", help="a file of commands for the player to carry out (the port: --parity-bot; "
+                                 "pc/parity/parity_trace.cpp says what they do)")
+    p.add_argument("--match", type=match_setup, help="for a multiplayer map, 2_N, with --bot: the match, as the port's --match has it")
+    p.add_argument("--tour", action="store_true", help="instead of the script, visit every trigger and enemy (enemy_watch.py)")
+    p.add_argument("--tour-onward", action="store_true", help="the same without the first 60 m, where out of order 1_5 crashes")
+    p.add_argument("--rays", action="store_true", help="a tour that fires rays at soldiers and the world from each place")
+    p.add_argument("--shots", action="store_true", help="the same, and fire bullets of every weapon, and record every bullet")
+    p.add_argument("--crouch", action="store_true", help="the tour crouched")
+    p.add_argument("--lean", action="store_true", help="the tour leaning out")
+    p.add_argument("--fight", action="store_true", help="a tour on which the player attacks each enemy")
     p = commands.add_parser("maths")
     p.add_argument("--seconds", type=int, default=120)
     p = commands.add_parser("keep")
     p.add_argument("levels", nargs="*", default=LEVELS)
+    p.add_argument("--fight", help="the level was recorded with this --bot file, a fight: keep both")
     p = commands.add_parser("check")
     p.add_argument("disc", help="disc 1's image, as Windows names it; with disc 2's beside it, its levels too")
     p.add_argument("levels", nargs="*")
@@ -390,6 +457,7 @@ def main():
         args.exe = args.exe.resolve()
         if not args.levels:
             args.levels = LEVELS + (SECOND if golden.second_disc(args.disc) else [])
+            args.levels += [f.stem for f in sorted(EVENTS.glob("fight-*.bot")) if f.stem.split("-")[1] in args.levels]
         return check(args)
     if args.work is None:
         parser.error("--work, a folder on a Windows drive")
@@ -401,7 +469,9 @@ def main():
         args.decomp = args.decomp.resolve()
         return maths(args)
     program, offset = make_program(args.decomp.resolve(), ROOT / "build/original", args.every, args.length, args.vsyncs,
-                                   args.draws, places=args.goto)
+                                   args.draws, places=args.goto, tour=(193 if args.shots else 65 if args.rays else 33 if args.fight else 17 if args.tour_onward else int(args.tour))
+                                   | 2 * args.crouch | 256 * args.lean, bot=args.bot,
+                                   match=(int(args.levels[0].split("_")[1]), args.match) if args.match else None)
     return 0 if all([play(args, program, offset, level) for level in args.levels]) else 1
 
 

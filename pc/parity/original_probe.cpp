@@ -28,6 +28,7 @@ extern "C" unsigned int ParityRandom(void) { return Newlib[0]->_new._reent._rand
 extern "C" void ParityPrint(const char *line) { OSReport("%s", line); }
 extern "C" int ParityEvery(void) { return PARITY_EVERY; }
 extern "C" int ParityLength(void) { return PARITY_LENGTH; }
+extern "C" int ParityTour(void) { return PARITY_TOUR; }
 extern "C" int ParityGoto(int update, float *place) {
     static const float places[][6] = {{-1.0f}, PARITY_GOTO}; // an update, x, y, z, yaw, pitch
     int count = sizeof(places) / sizeof(places[0]);
@@ -35,6 +36,19 @@ extern "C" int ParityGoto(int update, float *place) {
         if ((int)places[i][0] == update)
             for (int k = 0; k < 5; ++k) place[k] = places[i][k + 1];
     return count > 1;
+}
+
+extern "C" int ParityBot(int step, float *command) {
+#if PARITY_BOT
+    static const float commands[][6] = {
+#include "bot.inc"
+    };
+    if (step >= (int)(sizeof(commands) / sizeof(commands[0]))) return 0;
+    for (int k = 0; k < 6; ++k) command[k] = commands[step][k];
+    return 1;
+#else
+    return 0;
+#endif
 }
 
 // replaces: OSSetArenaLo
@@ -127,7 +141,65 @@ int CScreenEAGL::Wait() {
     return PARITY_VSYNCS;
 }
 
-#if PARITY_DRAWS
+// The match for a multiplayer level, as the port's --match sets it up (Moh3.cpp, PCSetUpMatch).
+#if PARITY_MATCH
+#include "GameSettings.h"
+static void SetUpMatch(int map) {
+    static const int want[] = {PARITY_MATCH_LIST}; // teams, friendly fire, weapons, minutes, kills, bots, character, skins
+    SCoreGameSettings *settings = g_GameSettings.profile;
+    SMPSetup &match = settings->mpSetup;
+    match.flags |= 0x40000000;
+    if (want[0]) match.flags |= 0x01000000;
+    else match.flags &= ~0x01000000;
+    if (want[1]) match.flags |= 0x80000000;
+    else match.flags &= 0x7fffffff;
+    match.mission = 2;
+    match.weaponSet = want[2];
+    match.map = map;
+    match.playerCount = 1;
+    match.timeLimit = want[3];
+    match.scoreLimit = want[4];
+    match.bots = want[5];
+    match.players[0].bodyIndex = want[6] % 15;
+    match.players[0].restartIndex = want[6] >= 15;
+    for (int slot = 0; slot < 8; ++slot) {
+        settings->botSlots[slot].human = slot == 0;
+        settings->botSlots[slot].skin = slot == 0 ? 0 : slot > match.bots ? -1 : want[6 + slot];
+    }
+}
+// calls: InitCORE__Fv Init__13CGameSettings
+extern "C" void InitThenMatch(CGameSettings *settings) {
+    settings->Init();
+    settings->SetCurrentMissionAndLevel(2, PARITY_MAP);
+    SetUpMatch(PARITY_MAP);
+}
+// calls: main SetCurrentMissionAndLevel__13CGameSettingsUiUi
+extern "C" void LevelThenMatch(CGameSettings *settings, unsigned int mission, unsigned int level) {
+    settings->SetCurrentMissionAndLevel(mission, level);
+    SetUpMatch(level);
+}
+#endif
+
+#if PARITY_BOT
+#include "ScriptBuiltins.h"
+#include "ScriptRuntime.h"
+extern int *g_piIP;
+extern int *g_piStackTop;
+extern void *g_pObj;
+extern "C" void ParityScript(unsigned int, const int *, int);
+extern "C" const void *ParityPointer(int slot) { return (const void *)slot; }
+// replaces-if-bot: BSOpCodeFunc_BIFNCALL__Fv
+void BSOpCodeFunc_BIFNCALL() {
+    g_iCurrentBIFIndex = (short)(*g_piIP >> 16);
+    int count = g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount;
+    ParityScript(g_pBuiltInFunctions[g_iCurrentBIFIndex].crc, g_piStackTop - (count - 1), count);
+    g_pBuiltInFunctions[g_iCurrentBIFIndex].function(&g_piStackTop, g_pObj);
+    ++g_piIP;
+}
+#else
+extern "C" const void *ParityPointer(int) { return 0; }
+#endif
+#if PARITY_DRAWS && !PARITY_BOT
 #include "ScriptBuiltins.h"
 #include "ScriptRuntime.h"
 extern int *g_piIP;

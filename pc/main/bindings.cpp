@@ -10,6 +10,8 @@
 // runs stay reproducible.
 
 #include "bindings.hpp"
+#include "pad_devices.hpp"
+#include "pad_play.hpp"
 
 #include "menu_mouse.hpp"
 #include "pause_settings.hpp"
@@ -19,6 +21,7 @@
 #include "settings.hpp"
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
@@ -31,6 +34,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <mutex>
 #include <sstream>
 #include <string_view>
@@ -43,7 +47,7 @@ namespace {
 constexpr int kMouse = kInputMouse1;  // + mouseIndex(SDL's button): Mouse1 left, Mouse2 right, Mouse3 middle, 4, 5
 constexpr int kWheelUp = kInputWheelUp;
 constexpr int kWheelDown = kInputWheelDown;
-constexpr int kInputs = kWheelDown + 1;
+constexpr int kInputs = kInputPadEnd;  // the controller's after the wheel
 static_assert(kInputMouse1 == SDL_SCANCODE_COUNT && kOverlayKey == SDL_SCANCODE_F1);
 
 // A wheel notch holds its input for this many input updates, then lets go for one, so a key that acts once per
@@ -84,7 +88,7 @@ constexpr Action kActions[] = {
     {true, "use", "Use", Kind::Key, 12, 0, "E", "open, pick up, use"},
     {true, "reload", "Reload", Kind::Key, 14, 0, "R", "reload"},
     {true, "melee", "Melee", Kind::Key, 19, 0, "Q", "hit with the weapon"},
-    {true, "grenade", "Throw grenade", Kind::Key, 22, 0, "F", "throw a grenade; hold to cook it (Z on the GameCube)"},
+    {true, "grenade", "Throw grenade", Kind::Key, 22, 0, "F", "throw a grenade; hold to throw it farther (Z on the GameCube)"},
     {true, "next_weapon", "Next weapon", Kind::Key, 18, 0, "Wheel Down", "next weapon"},
     {true, "previous_weapon", "Previous weapon", Kind::Pc, PC_ACTION_PREVIOUS, 0, "Wheel Up", "previous weapon"},
     {true, "weapon_1", "Main weapon", Kind::Pc, PC_ACTION_WEAPON(1), 0, "1", "a rifle or submachine gun; again: the next one carried"},
@@ -110,6 +114,49 @@ constexpr Action kActions[] = {
 };
 constexpr int kActionCount = static_cast<int>(sizeof(kActions) / sizeof(kActions[0]));
 
+// The controller's buttons for each action in the Modern layout, named by place (inputFromName's "Pad ..."). Up and
+// Down zoom while a sniper scope is up, when the weapons can't be changed, as the game's own Up and Down do.
+struct PadDefault {
+  bool play;
+  const char* name;
+  const char* defaults;
+};
+constexpr PadDefault kPadDefaults[] = {
+    {true, "fire", "Pad RT"},          {true, "aim", "Pad LT"},
+    {true, "jump", "Pad South"},       {true, "crouch", "Pad East"},
+    {true, "reload", "Pad West"},      {true, "use", "Pad North"},
+    {true, "melee", "Pad RS"},         {true, "center_view", "Pad LS"},
+    {true, "next_weapon", "Pad RB"},   {true, "grenade", "Pad LB"},
+    {true, "weapon_1", "Pad Up"},      {true, "weapon_2", "Pad Down"},
+    {true, "weapon_3", "Pad Right"},   {true, "previous_weapon", "Pad Left"},
+    {true, "zoom_in", "Pad Up"},       {true, "zoom_out", "Pad Down"},
+    {true, "hint", "Pad Back"},        {true, "pause", "Pad Start"},
+    {false, "up", "Pad Up, Pad Stick Up"},          {false, "down", "Pad Down, Pad Stick Down"},
+    {false, "left", "Pad Left, Pad Stick Left"},    {false, "right", "Pad Right, Pad Stick Right"},
+    {false, "accept", "Pad South"},    {false, "back", "Pad East"},
+    {false, "start", "Pad Start"},     {false, "x", "Pad West"},
+    {false, "y", "Pad North"},
+    {false, "l", "Pad LT"},            {false, "r", "Pad RT"},
+};
+constexpr const char* padDefaultsOf(const Action& action) {
+  for (const PadDefault& entry : kPadDefaults) {
+    if (entry.play == action.play && std::string_view{entry.name} == action.name) {
+      return entry.defaults;
+    }
+  }
+  return "";
+}
+
+// The names of a controller's inputs in bindings.ini, from kInputPad0 on: SDL's buttons by place, the triggers, the
+// left stick's ways.
+constexpr const char* kPadNames[] = {
+    "Pad South", "Pad East", "Pad West", "Pad North", "Pad Back", "Pad Guide", "Pad Start", "Pad LS", "Pad RS",
+    "Pad LB", "Pad RB", "Pad Up", "Pad Down", "Pad Left", "Pad Right", "Pad Misc1", "Pad Paddle1", "Pad Paddle2",
+    "Pad Paddle3", "Pad Paddle4", "Pad Touchpad", "Pad Misc2", "Pad Misc3", "Pad Misc4", "Pad Misc5", "Pad Misc6",
+    "Pad LT", "Pad RT", "Pad Stick Up", "Pad Stick Down", "Pad Stick Left", "Pad Stick Right"};
+static_assert(static_cast<int>(std::size(kPadNames)) == kInputPadEnd - kInputPad0);
+static_assert(kInputPadLeftTrigger - kInputPad0 == SDL_GAMEPAD_BUTTON_COUNT);
+
 constexpr int findAction(const char* name, bool play) {
   for (int i = 0; i < kActionCount; ++i) {
     if (kActions[i].play == play && std::string_view{kActions[i].name} == name) {
@@ -128,6 +175,7 @@ constexpr int kAxisKeys[kAxes] = {7, 6, 8, 9, 133};
 constexpr bool kAxisFalls[kAxes] = {false, true, false, true, true};
 
 std::vector<int> g_bound[kActionCount];
+std::vector<int> g_padBound[kActionCount];  // the controller's buttons, in the Modern layout
 std::filesystem::path g_file;   // bindings.ini, once loaded
 std::atomic<unsigned> g_version{1};  // changes with every edit, for prompts that show keys
 
@@ -135,6 +183,7 @@ std::atomic<unsigned> g_version{1};  // changes with every edit, for prompts tha
 std::atomic_bool g_blocked{false};
 // Listening for the key to bind: the next key, mouse button or wheel notch, kept here. Escape cancels.
 std::atomic_bool g_listening{false};
+std::atomic_bool g_listeningPad{false};  // for a controller's button, not a key
 std::atomic_int g_heard{kNoInput};
 bool g_resuppress = false;  // under g_lock: at the next input update, keys held then wait to be let go
 
@@ -241,8 +290,12 @@ bool writeFile(const std::filesystem::path& path) {
             "# settings, where the keys can be changed too; it can't be bound.\n"
             "#\n"
             "# [play] holds while you play; [menu] in the menus and on the pause screen, where the keys stand for\n"
-            "# the controller's buttons the screens name. A controller works too, as its layout in the game's\n"
-            "# options sets it.\n";
+            "# the controller's buttons the screens name.\n"
+            "#\n"
+            "# [pad_play] is a controller's buttons in the Modern controller layout, by place whatever the controller\n"
+            "# calls them: Pad South, East, West, North (A, B, X, Y on an Xbox controller), LB, RB, LT,\n"
+            "# RT, LS, RS (the sticks pressed), Up, Down, Left, Right (the D-pad), Start, Back, Paddle1 to Paddle4,\n"
+            "# Touchpad, Misc1 to Misc6. The sticks move and look; the menus use the buttons they show.\n";
     bool play = false;
     for (int i = 0; i < kActionCount; ++i) {
       const Action& action = kActions[i];
@@ -254,6 +307,12 @@ bool writeFile(const std::filesystem::path& path) {
         file << "# " << action.help << "\n";
       }
       file << action.name << " = " << joinInputs(g_bound[i]) << "\n";
+    }
+    file << "\n[pad_play]\n";
+    for (int i = 0; i < kActionCount; ++i) {
+      if (padBindable(i)) {
+        file << kActions[i].name << " = " << joinInputs(g_padBound[i]) << "\n";
+      }
     }
     if (!file) {
       std::fprintf(stderr, "bindings: can't write %s\n", temp.string().c_str());
@@ -267,6 +326,15 @@ bool writeFile(const std::filesystem::path& path) {
     return false;
   }
   return true;
+}
+
+void setPadDefaults() {
+  for (int i = 0; i < kActionCount; ++i) {
+    std::string bad;
+    if (!parseInputs(padDefaultsOf(kActions[i]), &g_padBound[i], &bad)) {
+      std::fprintf(stderr, "bindings: default for %s names no button: %s\n", kActions[i].name, bad.c_str());
+    }
+  }
 }
 
 void setDefaults() {
@@ -288,7 +356,7 @@ void hold(int input, bool down) {
 
 // Rebinding: a press is the input heard (bindings.hpp), not a press for the game.
 bool heard(int input) {
-  if (!g_listening.load()) {
+  if (!g_listening.load() || (g_listeningPad.load() && input != SDL_SCANCODE_ESCAPE)) {
     return false;
   }
   g_heard = input == SDL_SCANCODE_ESCAPE ? kCancelled : oneKey(input);
@@ -350,7 +418,7 @@ bool SDLCALL watchEvents(void*, SDL_Event* event) {
     }
     break;
   case SDL_EVENT_MOUSE_WHEEL: {
-    if (g_listening.load() && event->wheel.y != 0.0f) {
+    if (g_listening.load() && !g_listeningPad.load() && event->wheel.y != 0.0f) {
       const bool up = (event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event->wheel.y : event->wheel.y) > 0.0f;
       heard(up ? kWheelUp : kWheelDown);
       break;
@@ -396,6 +464,12 @@ void sample(bool now[kInputs], bool take) {
         now[key.input] = true;
       }
     }
+    for (int i = kInputPad0; i < kInputPadEnd; ++i) {  // a test's virtual controller (pad_devices.hpp)
+      now[i] = now[i] || g_down[i] || g_latched[i];
+      if (take) {
+        g_latched[i] = false;
+      }
+    }
     return;
   }
   for (int i = 0; i < kInputs; ++i) {
@@ -423,13 +497,11 @@ void sample(bool now[kInputs], bool take) {
   }
 }
 
-bool held(int action, const bool now[kInputs]) {
-  for (int input : g_bound[action]) {
-    if (now[input] && !g_suppressed[input]) {
-      return true;
-    }
-  }
-  return false;
+bool held(int action, const bool now[kInputs], bool pad) {
+  const auto any = [&](const std::vector<int>& inputs) {
+    return std::any_of(inputs.begin(), inputs.end(), [&](int input) { return now[input] && !g_suppressed[input]; });
+  };
+  return any(g_bound[action]) || (pad && any(g_padBound[action]));
 }
 
 // On the screen for typing a name, the keyboard types: its keys aren't the menus' then. Enter is done, unless the arrows
@@ -500,6 +572,7 @@ bool menuMouse(const Action& action, int clicked, const bool now[kInputs]) {
 
 void loadBindings(const std::string& userDir) {
   setDefaults();
+  setPadDefaults();
   if (userDir.empty()) {
     return;
   }
@@ -520,6 +593,7 @@ void loadBindings(const std::string& userDir) {
   }
   int number = 0;
   int section = -1;  // 1 play, 0 menu
+  bool pad = false;  // the section is a controller's: pad_play
   int reported = 0;
   constexpr int kReportedMost = 20;  // a file of nothing but bad lines doesn't flood the log
   for (std::string line : lines) {
@@ -538,9 +612,10 @@ void loadBindings(const std::string& userDir) {
     };
     if (line.front() == '[' && line.back() == ']') {
       const std::string name = lower(trim(line.substr(1, line.size() - 2)));
-      section = name == "play" ? 1 : name == "menu" ? 0 : -1;
+      pad = name == "pad_play";
+      section = pad || name == "play" ? 1 : name == "menu" ? 0 : -1;
       if (section < 0) {
-        report("no such section (play or menu)");
+        report("no such section (play, menu or pad_play)");
       }
       continue;
     }
@@ -550,7 +625,7 @@ void loadBindings(const std::string& userDir) {
       continue;
     }
     if (section < 0) {
-      report("not in [play] or [menu]");
+      report("not in [play], [menu] or [pad_play]");
       continue;
     }
     const std::string name = lower(trim(line.substr(0, equals)));
@@ -570,6 +645,13 @@ void loadBindings(const std::string& userDir) {
       report("no key named " + bad);
       continue;
     }
+    const bool wrong = std::any_of(inputs.begin(), inputs.end(), [&](int input) { return isPadInput(input) != pad; });
+    if (wrong || (pad && kActions[found].kind == Kind::Axis)) {
+      report(!pad   ? "a controller's button goes in [pad_play]"
+             : wrong ? "a key goes in [play] or [menu]"
+                     : "the sticks do this");
+      continue;
+    }
     if (static_cast<int>(inputs.size()) > kBindingSlots) {
       // An older file could hold three: the first two are kept.
       std::vector<int> dropped(inputs.begin() + kBindingSlots, inputs.end());
@@ -577,12 +659,17 @@ void loadBindings(const std::string& userDir) {
       report("more than " + std::to_string(kBindingSlots) + " keys; kept " + joinInputs(inputs) + ", left out " +
              joinInputs(dropped));
     }
-    g_bound[found] = inputs;
+    (pad ? g_padBound : g_bound)[found] = inputs;
   }
 }
 
 int inputFromName(const std::string& name) {
   const std::string text = lower(name);
+  for (int i = 0; i < static_cast<int>(std::size(kPadNames)); ++i) {
+    if (text == lower(kPadNames[i])) {
+      return kInputPad0 + i;
+    }
+  }
   for (int button = 1; button <= 5; ++button) {
     if (text == "mouse" + std::to_string(button)) {
       return kMouse + button - 1;
@@ -611,6 +698,9 @@ int inputFromName(const std::string& name) {
 }
 
 std::string inputName(int input) {
+  if (isPadInput(input)) {
+    return kPadNames[input - kInputPad0];
+  }
   if (input >= kMouse && input < kWheelUp) {
     return "Mouse" + std::to_string(input - kMouse + 1);
   }
@@ -635,6 +725,9 @@ std::string inputName(int input) {
 }
 
 std::string inputLabel(int input) {
+  if (isPadInput(input)) {
+    return padInputLabel(input);  // as the controller in use calls it
+  }
   if (input >= kMouse && input < kWheelUp) {
     static const char* const kButtons[] = {"Left Mouse Button", "Right Mouse Button", "Middle Mouse Button",
                                            "Mouse Button 4", "Mouse Button 5"};
@@ -702,11 +795,26 @@ std::vector<int> defaultInputs(int action) {
   return inputs;
 }
 
+// The menus get the controller itself, as the GameCube's game did (pad_play.cpp): nothing to bind there.
+bool padBindable(int action) { return kActions[action].play && kActions[action].kind != Kind::Axis; }
+
+std::vector<int> boundPadInputs(int action) {
+  std::lock_guard lock{g_lock};
+  return g_padBound[action];
+}
+
+std::vector<int> defaultPadInputs(int action) {
+  std::vector<int> inputs;
+  std::string bad;
+  parseInputs(padDefaultsOf(kActions[action]), &inputs, &bad);
+  return inputs;
+}
+
 void setBoundInputs(int action, const std::vector<int>& inputs) {
   std::vector<int> kept;
   for (int input : inputs) {
     input = oneKey(input);
-    if (input >= 0 && input < kInputs && input != kOverlayKey &&
+    if (input >= 0 && input < kInputPad0 && input != kOverlayKey &&
         std::find(kept.begin(), kept.end(), input) == kept.end() && static_cast<int>(kept.size()) < kBindingSlots) {
       kept.push_back(input);
     }
@@ -726,6 +834,54 @@ void resetBindings() {
   }
   ++g_version;
   saveBindings();
+}
+
+void setBoundPadInputs(int action, const std::vector<int>& inputs) {
+  if (!padBindable(action)) {
+    return;
+  }
+  std::vector<int> kept;
+  for (int input : inputs) {
+    if (isPadInput(input) && std::find(kept.begin(), kept.end(), input) == kept.end() &&
+        static_cast<int>(kept.size()) < kBindingSlots) {
+      kept.push_back(input);
+    }
+  }
+  {
+    std::lock_guard lock{g_lock};
+    g_padBound[action] = kept;
+  }
+  ++g_version;
+  saveBindings();
+}
+
+void resetPadBindings() {
+  {
+    std::lock_guard lock{g_lock};
+    setPadDefaults();
+  }
+  ++g_version;
+  saveBindings();
+}
+
+bool holdPadInput(int input, bool down) {
+  if (down && g_listening.load() && g_listeningPad.load()) {
+    if (input < kInputPadStickUp) {  // not the stick, which drifts and moves the player
+      g_heard = input;
+    }
+    return true;
+  }
+  const bool blocked = g_blocked.load();
+  if (!down || !blocked) {
+    hold(input, down);
+  }
+  return down && blocked;
+}
+
+void releasePadInputs() {
+  std::lock_guard lock{g_lock};
+  std::fill(g_down + kInputPad0, g_down + kInputPadEnd, false);
+  std::fill(g_latched + kInputPad0, g_latched + kInputPadEnd, false);
 }
 
 bool saveBindings() {
@@ -750,8 +906,9 @@ void setBindingsBlocked(bool blocked) {
   }
 }
 
-void listenForInput(bool on) {
+void listenForInput(bool on, bool pad) {
   g_heard = kNoInput;
+  g_listeningPad = on && pad;
   g_listening = on;
 }
 
@@ -816,6 +973,9 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
   bool now[kInputs];
   sample(now, true);
   std::memset(out, 0, sizeof(*out));
+  const bool pad = pc::padModern();  // in play the controller's buttons drive the game's keys too
+  // And where the port adds to the menus, which the game doesn't know of: "PC Settings", an open list of values.
+  const bool padPage = padMenuThroughKeys(context);
   int axes[kAxes]{};
   bool any = false;
   {
@@ -827,6 +987,13 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
         g_suppressed[i] = now[i];
       }
       g_wheelNotches[0] = g_wheelNotches[1] = 0;
+    }
+    static bool padPageBefore = false;
+    if (padPage != padPageBefore) {
+      padPageBefore = padPage;
+      for (int i = kInputPad0; i < kInputPadEnd; ++i) {  // the press that opened the page isn't one on it
+        g_suppressed[i] = now[i];
+      }
     }
     for (int i = 0; i < kInputs; ++i) {
       if (!now[i]) {
@@ -848,9 +1015,9 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
       const Action& action = kActions[i];
       bool active = false;
       if (context == PC_INPUT_PLAY) {
-        active = action.play && held(i, now);
+        active = action.play && held(i, now, pad);
       } else if (i == kPause) {
-        active = context == PC_INPUT_PAUSE && held(i, now);
+        active = context == PC_INPUT_PAUSE && held(i, now, false);
       } else if (!action.play) {
         for (int input : g_bound[i]) {
           active |= now[input] && !g_suppressed[input] && !pauseKeys[input];
@@ -859,11 +1026,13 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
         // Back does nothing on the first menu, there being nothing before it: it asks about quitting.
         if (std::string_view{action.name} == "back") {
           static bool before = false;
-          if (active && !before && menuOnTop("Single_Multiplayer_selection")) {
+          const bool back = active || held(i, now, true);  // (a controller's too, in either layout)
+          if (back && !before && menuOnTop("Single_Multiplayer_selection")) {
             askQuitGame();
           }
-          before = active;
+          before = back;
         }
+        active |= padPage && held(i, now, true);
       }
       if (!active) {
         continue;
@@ -900,6 +1069,20 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
     if (axes[axis] != 0) {
       out->analog[kAxisKeys[axis]] = (axes[axis] > 0) == kAxisFalls[axis] ? 1 : 255;
     }
+  }
+  // The controller's moving stick, as the game reads the GameCube's (CGcDevice::Update). With keys held as well,
+  // whichever goes further on each axis counts.
+  if (PADStatus stick{}; context == PC_INPUT_PLAY && pad && !g_blocked.load() && padMoveStick(&stick)) {
+    constexpr int kFull = 44;
+    const int ways[2] = {stick.stickX, -stick.stickY};  // strafe, move
+    for (int axis = 0; axis < 2; ++axis) {
+      const int byte = std::max(127 + std::clamp(ways[axis], -kFull, kFull) * 127 / kFull, 1);
+      u8& now = out->analog[kAxisKeys[axis]];
+      if (now == 0 || std::abs(byte - 128) > std::abs(now - 128)) {
+        now = static_cast<u8>(byte);
+      }
+    }
+    any = true;
   }
   if (context != PC_INPUT_PLAY) {
     menuListKeys(out->down);

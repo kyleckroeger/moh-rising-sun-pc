@@ -1,6 +1,13 @@
 --- a/src/weapons/weapon.cpp
 +++ b/src/weapons/weapon.cpp
-@@ -70,7 +70,7 @@
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction from GR8E69 weapon.cpp. FireBullet was compared with the CC0-1.0 Frontline
+ // weapon_bullet.cpp by kyleckroeger and contributors. See docs/Weapons.md.
++#include <pc/view.h>  // PC
+ #include "DwiContainers.h"
+ #include "Sphere.h"
+ #include "profile.h"
+@@ -70,7 +71,7 @@
      muzzleFlashStatus = 0;
      field_36c = 1.0f;
      field_24 = 0;
@@ -9,3 +16,11 @@
      DoneReloading();
      Clear(position);
      if (holder) {
+@@ -370,6 +371,7 @@
+ 
+         CPlayerObject *player = holder->AsPlayerObject();
+         if (player) {
++            pcReportShot(player->GetPlayerIndex(), &start.x, &aim.x);  // PC
+             holder->TriggerScriptEvent(24, 0, false);
+             if (!properties->projectile && IsGrenade(properties)) {
+                 CVector3 vertical(0.0f, 0.0f, 1.0f);

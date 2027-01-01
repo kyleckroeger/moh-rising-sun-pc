@@ -21,6 +21,7 @@
 #include "mouse.hpp"
 
 #include "first_start.hpp"
+#include "pad_devices.hpp"
 
 #include <aurora/input.hpp>
 #include <SDL3/SDL_events.h>
@@ -49,6 +50,7 @@ std::atomic<float> g_pitchSign = 1.0f;
 std::atomic_bool g_freed = false;  // the settings overlay is open
 std::atomic<float> g_aimScale[2] = {1.0f, 1.0f};  // pcAimMouseScale: PC_AIM_SIGHTS, PC_AIM_SCOPE
 std::atomic_bool g_originalAimScaling = false;
+std::atomic_bool g_shownAtOnce = false;
 bool g_scripted = false;
 
 std::mutex g_lock;
@@ -58,6 +60,41 @@ bool g_tookThisFrame = false;
 // When recent motions arrived, by number.
 constexpr uint64_t kArrivals = 4096;
 int64_t g_arrivalNs[kArrivals]{};
+
+// The controller's stick: its rate, and until when its turn has been counted. g_lock.
+StickLook g_stick;
+int64_t g_stickNs = 0;
+bool g_stickLockstep = false;
+MouseTotals g_stickMotion{}, g_stickTaken{};  // the part of g_motion and g_taken that is the stick's
+double g_stickShare = 0.0;                    // of the last turn a player update took: 1 all the stick's, 0 the mouse's
+constexpr double kStickMostSeconds = 0.1;  // a longer gap is a stall: the view doesn't swing round after it
+
+// Counts the stick's turn over `seconds`, as the mouse motion that would make it. g_lock held.
+void turnStick(double seconds) {
+  const double perCount = g_radiansPerCount.load();
+  if (perCount > 0.0) {
+    const double x = g_stick.yawRate * seconds / perCount;
+    const double y = g_stick.pitchRate * seconds / perCount * g_pitchSign.load();  // (the mouse's inversion, undone)
+    g_motion.x += x;
+    g_motion.y += y;
+    g_stickMotion.x += x;
+    g_stickMotion.y += y;
+  }
+}
+
+int64_t now();
+
+// The stick's turn up to now. g_lock held.
+void advanceStick() {
+  if (g_stickLockstep) {
+    return;
+  }
+  const int64_t t = now();
+  if (g_stick.yawRate != 0.0 || g_stick.pitchRate != 0.0) {
+    turnStick(std::min((t - g_stickNs) / 1e9, kStickMostSeconds));
+  }
+  g_stickNs = t;
+}
 
 // Game frames so far, and the last in which a player update took the motion.
 std::atomic_int g_frame = 0;
@@ -144,7 +181,8 @@ void updateMouseCapture() {
   const bool inPlay = g_frame - g_lastTakeFrame.load(std::memory_order_relaxed) <= kInPlayFrames;
   g_wantCapture = focused && inPlay && !g_freed.load();
   // With nothing to point at, a movie, a loading screen or the like, the cursor is hidden over the window.
-  g_hidden = !g_freed.load() && !firstStartOpen() && nothingToPointAt();
+  // While a controller is in use it is hidden too: the menus and the settings are gone about with that.
+  g_hidden = padInUse() || (!g_freed.load() && !firstStartOpen() && nothingToPointAt());
   // Aurora applies the preference when it next polls events; motion counts only once relative mode is on.
   g_captured = g_wantCapture && SDL_GetWindowRelativeMouseMode(g_window);
 }
@@ -162,25 +200,41 @@ void setAimSensitivity(double sights, double scope) {
 
 void setOriginalAimScaling(bool original) { g_originalAimScaling = original; }
 
+void setMouseShownAtOnce(bool shown) { g_shownAtOnce = shown; }
+
 void setMouseFreed(bool freed) { g_freed = freed; }
 
 void noteMenuFrame() { g_lastMenuFrame = g_frame.load(); }
 
 void noteMovieFrame() { g_lastMovieFrame = g_frame.load(); }
 
+void setStickLook(const StickLook& look) {
+  std::lock_guard lock{g_lock};
+  advanceStick();  // the turn so far was at the old rate
+  g_stick = look;
+}
+
+void setStickLockstep(bool on) { g_stickLockstep = on; }
+
 void addScriptedMouseMotion(double x, double y) { add(x, y); }
 
 void endMouseFrame() {
   ++g_frame;
   std::lock_guard lock{g_lock};
+  advanceStick();
   if (!g_tookThisFrame) {
     g_taken = g_motion;
+    g_stickTaken = g_stickMotion;
   }
   g_tookThisFrame = false;
+  if (g_stickLockstep) {
+    turnStick(1.0 / 29.97);  // for the next one
+  }
 }
 
 MouseTotals mouseMotion() {
   std::lock_guard lock{g_lock};
+  advanceStick();
   return g_motion;
 }
 
@@ -211,8 +265,15 @@ extern "C" void pcTakeMouseLook(s32 port, f32* yaw, f32* pitch) {
   pc::MouseTotals motion;
   {
     std::lock_guard lock{pc::g_lock};
+    pc::advanceStick();
     motion = {pc::g_motion.x - pc::g_taken.x, pc::g_motion.y - pc::g_taken.y};
+    const double stickX = pc::g_stickMotion.x - pc::g_stickTaken.x, stickY = pc::g_stickMotion.y - pc::g_stickTaken.y;
+    const double stick = std::hypot(stickX, stickY), mouse = std::hypot(motion.x - stickX, motion.y - stickY);
+    if (stick + mouse > 1e-6) {
+      pc::g_stickShare = stick / (stick + mouse);
+    }
     pc::g_taken = pc::g_motion;
+    pc::g_stickTaken = pc::g_stickMotion;
     pc::g_tookThisFrame = true;
   }
   pc::g_lastTakeFrame = pc::g_frame.load();
@@ -221,9 +282,34 @@ extern "C" void pcTakeMouseLook(s32 port, f32* yaw, f32* pitch) {
   }
 }
 
-extern "C" f32 pcAimMouseScale(s32 kind, f32 gameScale) {
-  if (pc::g_originalAimScaling.load(std::memory_order_relaxed)) {
-    return gameScale;
+extern "C" BOOL pcShotsAsShown(void) {
+  return pc::g_shownAtOnce.load(std::memory_order_relaxed);
+}
+
+extern "C" void pcShownMouseLook(s32 port, f32* yaw, f32* pitch) {
+  *yaw = 0.0f;
+  *pitch = 0.0f;
+  if (port != 0 || !pc::g_shownAtOnce.load(std::memory_order_relaxed)) {
+    return;
   }
-  return pc::g_aimScale[kind == PC_AIM_SCOPE ? PC_AIM_SCOPE : PC_AIM_SIGHTS].load(std::memory_order_relaxed);
+  std::lock_guard lock{pc::g_lock};
+  pc::advanceStick();
+  const double x = pc::g_motion.x - pc::g_taken.x, y = pc::g_motion.y - pc::g_taken.y;
+  if (x != 0.0 || y != 0.0) {
+    pc::mouseLookRadians(x, y, yaw, pitch);
+  }
+}
+
+extern "C" f32 pcAimMouseScale(s32 kind, f32 gameScale) {
+  const float mouse =
+      pc::g_originalAimScaling.load(std::memory_order_relaxed)
+          ? gameScale
+          : pc::g_aimScale[kind == PC_AIM_SCOPE ? PC_AIM_SCOPE : PC_AIM_SIGHTS].load(std::memory_order_relaxed);
+  // Each by its own sensitivity: the mouse and the stick can turn the view in the same update.
+  std::lock_guard lock{pc::g_lock};
+  if (pc::g_stickShare <= 0.0) {
+    return mouse;
+  }
+  const float stick = gameScale * (kind == PC_AIM_SCOPE ? pc::g_stick.scope : pc::g_stick.sights);
+  return static_cast<float>(mouse + (stick - mouse) * pc::g_stickShare);
 }

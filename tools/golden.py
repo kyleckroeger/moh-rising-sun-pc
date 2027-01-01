@@ -13,12 +13,17 @@ variable to a game class or a global to game code, needs `record`, with the reas
 
 Where a level differs, `check` names the first frame, and --dump-state writes that frame's state from both builds to
 compare. Exit code 0 if all are the same.
+
+What is left of a pointer in memory used again can pass for one into the program (pc/main/fingerprint.cpp), at perhaps one
+address in a hundred of those Windows loads it at. So a level that differs is played again from a copy of the program, which
+gets an address of its own, and is the same if that run is.
 """
 
 import argparse
 import concurrent.futures
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -49,7 +54,7 @@ def script():
     return ",".join(presses)
 
 
-def play(args, runs, level):
+def play(exe, disc, runs, level):
     out = os.path.join(runs, level)
     os.makedirs(out, exist_ok=True)
     windows = subprocess.check_output(["wslpath", "-w", out], text=True).strip()
@@ -59,12 +64,22 @@ def play(args, runs, level):
     change = ["--restart-every", "%d:%s" % (CHANGE, after)] if after else []
     with open(os.path.join(out, "log.txt"), "wb") as log:
         code = subprocess.call(
-            [args.exe, "--headless", "--lockstep", "--user", windows + "\\user", "--level", level, "--press", script(),
+            [exe, "--headless", "--lockstep", "--user", windows + "\\user", "--level", level, "--press", script(),
              "--exit-after", str(FRAMES), *change, "--fingerprint",
-             windows + "\\fingerprint.txt", args.disc], stdout=log, stderr=log, timeout=300)
+             windows + "\\fingerprint.txt", disc], stdout=log, stderr=log, timeout=300)
     lines = open(prints).read().splitlines() if os.path.exists(prints) else []
     # frame, everything, game memory, globals
     return code, [" ".join([f[0], f[2], f[3]]) for f in (line.split() for line in lines)]
+
+
+def elsewhere(args, runs, level):
+    """Plays the level from a copy of the program: Windows loads each file at an address of its own."""
+    folder = os.path.join(runs, level + "-again", "program")
+    shutil.copytree(os.path.dirname(args.exe), folder)
+    try:
+        return play(os.path.join(folder, os.path.basename(args.exe)), args.disc, os.path.join(runs, level + "-again"), level)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def main():
@@ -81,7 +96,7 @@ def main():
     runs = os.path.join(temp, "mohrs", "golden-%s-%d" % (time.strftime("%H%M%S"), os.getpid()))
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        for level, future in [(v, pool.submit(play, args, runs, v)) for v in args.levels.split(",")]:
+        for level, future in [(v, pool.submit(play, args.exe, args.disc, runs, v)) for v in args.levels.split(",")]:
             code, got = future.result()
             path = os.path.join(GOLDEN, level + ".txt")
             if code != 0 or len(got) != FRAMES // 50:
@@ -96,6 +111,9 @@ def main():
                 at = next((i for i in range(max(len(got), len(want))) if got[i:i + 1] != want[i:i + 1]), None)
                 if at is None:
                     print("%-5s the same" % level)
+                elif elsewhere(args, runs, level) == (0, want):
+                    print("%-5s the same in a second run, loaded at another address; the first differed from frame %s"
+                          % (level, got[at].split()[0]))
                 else:
                     failed += 1
                     a, b = (x[at].split() if at < len(x) else ["", "", ""] for x in (want, got))

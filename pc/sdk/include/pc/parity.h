@@ -25,10 +25,18 @@ void pcParityDraw(void);
 /* With --parity-draws, from BSOpCodeFunc_BIFNCALL: a function a script calls (its CRC, the object, its thread's
  * state), and what is on the stack after it. */
 BOOL pcParityDraws(void);
+/* With --parity-bot: a function a script calls, before it does. */
+void pcParityScript(unsigned int crc, const int *args, int count);
 void pcParityCall(int crc, int object, int state);
 void pcParityValue(int value);
 /* The same for the sounds looked for: the name's CRC and the sound zone. */
 void pcParitySound(unsigned int crc, int zone);
+
+/* One of the game's fixed pools has run out, which the game never says: the log names it, once a run. */
+void pcPoolEmpty(const char *pool);
+
+/* --parity-difficulty: the level's, or 0 to leave it. */
+int pcParityDifficulty(void);
 
 /* What the trace asks of either side; ParityPad is its once-an-update call. */
 unsigned int ParityRandom(void);
@@ -36,6 +44,9 @@ void ParityPrint(const char *line);
 int ParityEvery(void);
 int ParityLength(void);
 int ParityGoto(int update, float *place);
+int ParityBot(int step, float *command);
+void ParityScript(unsigned int crc, const int *args, int count);
+const void *ParityPointer(int slot);
 void ParityPad(struct PADStatus *pads);
 
 #ifdef __cplusplus

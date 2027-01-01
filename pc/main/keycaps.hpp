@@ -28,6 +28,8 @@ Style style();
 // One key's face: a label, or an arrow, lit (pressed) or not.
 struct Face {
   std::string label;
+  bool tinted = false;  // the label in `tint` (a controller's coloured letters), not the style's own colour
+  uint8_t tint[3]{};
   int arrow = kNoArrow;
   bool lit = false;
 };

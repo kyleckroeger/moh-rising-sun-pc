@@ -72,3 +72,15 @@
      unsigned char unknown_14[0x20 - 0x14];
      SoundBankTable bankTable;  // +0x20
      unsigned char unknown_a4[4];
+@@ -295,7 +297,10 @@
+     int SearchForAlias(unsigned int);
+     char GetMultSettings(unsigned char *, int &, int &, int &);
+     int GetSound(SoundEntryBank &, unsigned int);
+-    int GetSoundEntries(SoundEntryPool &, unsigned int);
++    // PC: pcLast: the caller has no other sound to fall back on, so one of a replaced bank will do (pc/old_banks.h)
++    int GetSoundEntries(SoundEntryPool &, unsigned int, bool pcLast = true);
++    int pcGetReplaced(SoundEntryPool &, unsigned int); // PC: looks only in the replaced banks that are kept
++    int pcFindSoundEntries(SoundEntryPool &, unsigned int); // PC: what GetSoundEntries is in the original
+     int SelectGroupEntry(int *, int);
+     int InitStreams(unsigned char *, int, int);
+     void ShutdownStreams();

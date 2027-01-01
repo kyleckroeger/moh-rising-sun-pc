@@ -1,0 +1,11 @@
+--- a/include/game/Moh3SoundEvents.h
++++ b/include/game/Moh3SoundEvents.h
+@@ -136,7 +136,7 @@
+     virtual ~AiVocalsSoundEvent() {}
+     virtual int SendEvent();
+     virtual int EndEvent(unsigned int);
+-    int GetSoundEntries(bool &);
++    int GetSoundEntries(bool &, bool pcLast = true); // PC: pcLast: as in cSoundMan
+     static void NotifyCallback(SoundEntry *, SoundCBEventCode);
+ };
+ 

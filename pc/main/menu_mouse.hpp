@@ -20,6 +20,8 @@ int menuMouseKey(bool down);
 
 // The open list of an option's values takes the keys: up, down, left, right, accept and back. `down` is by the game's.
 void menuListKeys(unsigned char* down);
+// Whether one is open: a controller's buttons come through pcInputKeys then, as keys do.
+bool menuListOpen();
 
 // Moves the pointer over every button of the menu on top, one after another, and prints for each whether that chose it
 // and nothing else, with one sound at most.

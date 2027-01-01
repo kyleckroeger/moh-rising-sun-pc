@@ -9,7 +9,15 @@
  #include "profile.h"
  #include <map>
  #include "DwiContainers.h"
-@@ -689,7 +691,7 @@
+@@ -88,6 +90,7 @@
+ #include "LoadingScreenDrawing.h"
+ #include "Scene.h"
+ #include "ScriptSystem.h"
++#include <pc/old_banks.h> // PC
+ 
+ void SetupSpecificHeap(void *, int);
+ void ReleaseSpecificHeap();
+@@ -689,7 +692,7 @@
      for (int i = 0; i < g_NumPlayers; ++i) {
          if (g_pPlayers[i]) {
              // The constructor installs the BSGO_Player vtable at +0x10e0.
@@ -18,7 +26,7 @@
              delete (ISceneNode *)g_pPlayers[i];
              g_pPlayers[i] = 0;
          }
-@@ -798,6 +800,7 @@
+@@ -798,6 +801,7 @@
  }
  
  void UpdateCameras(float dt) {
@@ -26,7 +34,7 @@
      for (int i = 0; i < g_NumPlayers; ++i) {
          CPlayerObject *player = g_scene.GetPlayer(i);
          CCamera *camera = &player->camera;
-@@ -834,6 +837,7 @@
+@@ -834,6 +838,7 @@
  void Gameloop_Restart() {
      LevelAllocationScope scope("Gameloop_Restart");
      g_LoopState = 4;
@@ -34,7 +42,15 @@
      CLight::ResetClass();
      g_scene.Reset();
      ClearLinks(&g_camera);
-@@ -936,7 +940,17 @@
+@@ -919,6 +924,7 @@
+         ((ISceneNode *)g_pWorld)->BeginUpdate(1.0f);
+         WaitScreen();
+     }
++    pcOldBanksDrop(); // PC: the script begins again
+     SoundSetMasterVolume(127);
+     g_GameSettings.RestoreSerializedData();
+     if (!g_GameFlow.levelIsShell)
+@@ -936,7 +942,17 @@
  }
  
  static inline void PrepareView(CCamera &camera, CViewport &vp) {
@@ -52,8 +68,22 @@
      camera.frustum.Transform(camera.localToWorld);
      g_pDrawContext->SetCamera(camera);
      g_pDrawContext->SetViewport(vp);
-@@ -997,10 +1011,18 @@
+@@ -972,6 +988,8 @@
+     g_bGameLoopDrawNeedsWait = 1;
+     g_fog.Enable(true);
+     if (g_bInMultiplayerMode) {
++        // PC: twice, as below: first the picture shown, with its sides complete (pc/widescreen.h)
++        for (int pcPass = pcWidePassBegin() ? 0 : 1; pcPass < 2; ++pcPass) {
+         if (g_bCoopFullscreen || IsPaused(g_PauseScreen)) {
+             g_viewport = g_mpViewports[6];
+             g_viewport.SetRect(g_viewport.left, g_viewport.top, g_viewport.right, g_viewport.bottom);
+@@ -995,12 +1013,23 @@
+                 g_pDrawContext->EndDraw();
+             }
          }
++        if (pcPass == 0)  // PC
++            pcWidePassEnd();
++        }
      } else {
          CPlayerObject *player = g_scene.GetPlayer(0);
 +        if (pcWidePassBegin()) {  // PC: the picture shown, with its sides complete (pc/widescreen.h)

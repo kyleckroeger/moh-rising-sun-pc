@@ -1,6 +1,21 @@
 --- a/src/geometry/box.cpp
 +++ b/src/geometry/box.cpp
-@@ -902,7 +902,7 @@
+@@ -1,4 +1,5 @@
+ // AI-assisted reconstruction from GR8E69 box.cpp.
++#include <pc/widescreen.h>  // PC
+ #include "DwiContainers.h"
+ #define GAME_BOX_STAND_INS // See Box.h.
+ #include "Sphere.h"
+@@ -836,6 +837,8 @@
+     const CPlane *plane = context.camera->frustum.planes;
+     context.clipFlags = 0;
+     for (int i = 0; i < 6; ++i, ++plane) {
++        if (pcWideAllRound() && i != PC_WIDE_FAR_PLANE)  // PC
++            continue;
+         float d = VisibilityDot(plane->normal, center) - plane->distance;
+         d -= (float)fabs(halfWidth * VisibilityDot(axisX, plane->normal));
+         d -= (float)fabs(halfDepth * VisibilityDot(axisY, plane->normal));
+@@ -902,7 +905,7 @@
  // standard point/line-box distance formulation and are descriptive.
  static inline float &At(CVector3 &v, int i) { return (&v.x)[i]; }
  

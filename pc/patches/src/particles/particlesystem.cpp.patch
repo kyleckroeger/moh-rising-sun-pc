@@ -1,14 +1,15 @@
 --- a/src/particles/particlesystem.cpp
 +++ b/src/particles/particlesystem.cpp
-@@ -2,6 +2,7 @@
+@@ -2,6 +2,8 @@
  // docs/research/particle-drawing.md. The bounds are adapted from kyleckroeger and contributors' CC0 Frontline
  // particlesystem.cpp.
  #pragma implementation "ParticleSystem.h"
++#include <pc/widescreen.h>  // PC
 +#include <pc/draw_tag.h>  // PC
  #include "profile.h"
  #include <map>
  #include <math.h>
-@@ -292,30 +293,23 @@
+@@ -292,30 +294,23 @@
      }
  }
  
@@ -49,7 +50,7 @@
  }
  
  static inline void Difference(CVector3 &out, const CVector3 &a, const CVector3 &b) {
-@@ -578,6 +572,12 @@
+@@ -578,6 +573,12 @@
              fade = 1.0f;
          }
  
@@ -62,7 +63,7 @@
          GXBegin(GX_QUADS, GX_VTXFMT0, rate * 4);
          for (int i = 0; i < rate; ++i) {
              CVector3 pos, vel;
-@@ -603,7 +603,8 @@
+@@ -603,7 +604,8 @@
              center.x = (vel.x * ageSeconds + offset.x) + pos.x + origin.x;
              center.y = (vel.y * ageSeconds + offset.y) + pos.y + origin.y;
              center.z = (vel.z * ageSeconds + offset.z) + pos.z + origin.z;
@@ -72,7 +73,7 @@
              CVector3 side, top;
              if (!IsRotating()) {
                  Scale(side, right, halfSize * size.x);
-@@ -616,6 +617,31 @@
+@@ -616,6 +618,31 @@
                  side *= halfSize * size.x;
                  top *= halfSize * size.y;
              }
@@ -104,7 +105,7 @@
              unsigned char red = (unsigned char)tint.r;
              unsigned char green = (unsigned char)tint.g;
              unsigned char blue = (unsigned char)tint.b;
-@@ -642,6 +668,8 @@
+@@ -642,6 +669,8 @@
              TexCoord(m_PVerts[3].u, m_PVerts[3].v);
          }
          GXEnd();
@@ -113,7 +114,7 @@
          ageSeconds += ageStep;
          age += fractionStep;
          birthSeconds += birthStep;
-@@ -847,8 +875,9 @@
+@@ -847,8 +876,9 @@
          float start = unknown_154;
          if (!(unknown_158 - start <= lifetime)) {
              int delay = GetEmmisionDelay();
@@ -125,7 +126,7 @@
              unsigned int oldSeed = GetSeed();
              SetSeed(IncrementSeed(oldSeed, count * GetEmmisionRate()));
          }
-@@ -876,11 +905,11 @@
+@@ -876,11 +906,11 @@
          DrawCommand command;
          CVector3 offset;
          SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
@@ -139,3 +140,12 @@
      }
  }
  
+@@ -928,6 +958,8 @@
+     const CPlane *plane = context.camera->frustum.planes;
+     CVector3 c = box.center;
+     for (int i = 0; i < 6; ++i, ++plane) {
++        if (pcWideAllRound() && i != PC_WIDE_FAR_PLANE)  // PC
++            continue;
+         float r = (float)fabs(VisibilityDot(a0, plane->normal))
+                 + (float)fabs(VisibilityDot(a1, plane->normal))
+                 + (float)fabs(VisibilityDot(a2, plane->normal));

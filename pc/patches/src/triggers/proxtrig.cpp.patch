@@ -1,42 +1,6 @@
 --- a/src/triggers/proxtrig.cpp
 +++ b/src/triggers/proxtrig.cpp
-@@ -24,6 +24,35 @@
- int IsPointInLightVolume(const CVector3 &, const BPDLightVolume *);
- int IsPointInTrigger(const CVector3 &, const MOH_core_Struct *);
- 
-+#include <pc/allies.h>
-+// PC: for the allies_stay setting. The triggers that send an ally away for good as the player walks in on a room of enemies:
-+// while one of them lives in the trigger's box, the trigger doesn't see the player, until he is on the way out of it. So it
-+// isn't used up, and the ally's own behaviour fights and follows till then. Nothing else waits for these exits: the next
-+// scene has an ally of its own, and takes this one away.
-+static const struct AllyExit {
-+    float x, y, z;               // where the trigger is
-+    float outY, outZ;            // the way out: beyond the one and above the other
-+} s_allyExits[] = {
-+    {-121.79f, 80.76f, -13.66f, 88.0f, -12.4f}, // 1_5: Bromley, in the underground base
-+};
-+
-+static bool AllyStays(FlexProp &prop, const CVector3 &player) {
-+    CVector3 at;
-+    prop.GetPosition(at);
-+    for (unsigned int i = 0; i < sizeof(s_allyExits) / sizeof(s_allyExits[0]); ++i) {
-+        const AllyExit &exit = s_allyExits[i];
-+        if (at.DistanceSquared(CVector3(exit.x, exit.y, exit.z)) > 0.01f || !prop.IsA("GagTrigger")) continue;
-+        if (!pcAlliesStay() || (player.y > exit.outY && player.z > exit.outZ)) return false;
-+        for (CAIObject *ai = CAIObject::GetGlobalListStart(); ai; ai = ai->nextGlobal) {
-+            CAISoldierObject *soldier = ai->AsAISoldierObject();
-+            if (soldier && soldier->team == 2 && soldier->health > 0.0f &&
-+                IsPointInFlexTrigger(soldier->physics.position, &prop))
-+                return true;
-+        }
-+    }
-+    return false;
-+}
-+
- static int g_PopUpMsgTimer = 0;
- static inline int Moving(const CStaticObject *object) {
-     const CStaticObject::Flags &flags = object->flags;
-@@ -46,7 +75,7 @@
+@@ -46,7 +46,7 @@
          do {
              CPlayerObject *player = g_scene.GetPlayer(i);
              if (player && player->flags.triggerChecks)
@@ -45,12 +9,3 @@
              ++i;
          } while (i < g_scene.playerCount);
      }
-@@ -133,7 +162,7 @@
-                     FlexProp prop;
-                     int first = g_pNumTriggers - FlexPropDatabase::GetNumProperties();
-                     FlexPropDatabase::GetPropertyByIndex(id - first, prop);
--                    if (IsPointInFlexTrigger(point, &prop))
-+                    if (IsPointInFlexTrigger(point, &prop) && (other || !AllyStays(prop, point))) // PC
-                         current |= mask;
-                 }
-             } else {

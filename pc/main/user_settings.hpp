@@ -26,7 +26,8 @@ struct SettingChoice {
 
 struct SettingInfo {
   const char* key;      // settings.ini's key
-  const char* section;  // Video, Sound, Controls or Layout (shown in Controls)
+  const char* section;  // Video, Sound, Subtitles (in Sound), Controls (Keyboard and mouse), Layout (above both tabs of Controls),
+                        // Controller or ControllerModern (Controller)
   const char* label;
   const char* help;  // what the setting is, in a sentence or two; each choice's own is in `choices`
   SettingType type;
@@ -94,9 +95,8 @@ class SettingsModel {
 SettingsModel& userSettings();
 
 // The first start's choice (first_start.hpp), kept as settings.ini's experience (modern or classic): asked while it's
-// missing. Modern: the Modern picture preset, the HUD at the screen's edges, hold to crouch, no lean, allies who stay to
-// fight. Classic: the GameCube preset, the HUD as in 4:3, toggle crouch, lean and allies as on the GameCube. One of these
-// settings that isn't in the file counts as the choice has it.
+// missing. Modern: the Modern picture preset, the HUD at the screen's edges, hold to crouch, no lean. Classic: the
+// GameCube preset, the HUD as in 4:3, toggle crouch, lean as on the GameCube.
 enum class Experience { Modern, Classic };
 bool experienceChosen(const Settings& ini);
 const std::vector<std::pair<const char*, const char*>>& experienceSettings(Experience experience);

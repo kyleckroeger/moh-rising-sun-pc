@@ -13,9 +13,12 @@
 #include "game_keys.hpp"
 #include "game_memory.hpp"
 #include "journal.hpp"
+#include "old_banks.hpp"
 #include "keyboard.hpp"
 #include "menu_mouse.hpp"
 #include "mouse.hpp"
+#include "pad_devices.hpp"
+#include "pad_play.hpp"
 #include "disc.hpp"
 #include "disc_check.hpp"
 #include "first_start.hpp"
@@ -157,6 +160,20 @@ void setAimSensitivity() {
   pc::setAimSensitivity(model.number("aim_sensitivity"), model.number("scope_sensitivity"));
 }
 
+void applyPadSettings() {
+  const pc::SettingsModel& model = pc::userSettings();
+  pc::PadSettings pad;
+  pad.modern = model.get("pad_layout") == "modern";
+  pad.sensitivity = model.number("pad_sensitivity");
+  pad.aimSensitivity = model.number("pad_aim_sensitivity");
+  pad.scopeSensitivity = model.number("pad_scope_sensitivity");
+  pad.deadZone = model.number("pad_deadzone") / 100.0;
+  pad.invert = model.on("pad_invert");
+  pad.southpaw = model.get("pad_sticks") == "southpaw";
+  pad.vibration = static_cast<int>(model.number("pad_vibration"));
+  pc::setPadSettings(pad);
+}
+
 // A setting changed in the settings overlay, applied to the running game: false if it can't be until a restart.
 bool applySetting(const std::string& key, const std::string& value) {
   const bool on = value == "on";
@@ -189,7 +206,13 @@ bool applySetting(const std::string& key, const std::string& value) {
   } else if (key == "keyboard_layout") {
     pc::setNoLean(value == "nolean");
   } else if (key == "button_prompts") {
-    pc::setPromptStyle(value);
+    pc::setPromptHints(on);
+  } else if (key.rfind("pad_", 0) == 0) {
+    applyPadSettings();
+  } else if (key == "controller_buttons") {
+    pc::PadButtons buttons = pc::PadButtons::Automatic;
+    pc::parsePadButtons(value, &buttons);
+    pc::setPadButtons(buttons);
   } else if (key == "crouch_mode") {
     pc::setCrouchHold(value == "hold");
   } else if (key == "crosshair") {
@@ -206,8 +229,8 @@ bool applySetting(const std::string& key, const std::string& value) {
     pc::setMotionBlur(value, g_options.headless);
   } else if (pc::isPresentSetting(key)) {
     pc::applyPresentFilter(pc::userSettings());
-  } else if (key == "subtitle_language" || key == "allies_stay") {
-    // read where they are used: kept_options.cpp, allies.cpp
+  } else if (key == "subtitle_language") {
+    // read where it is used: kept_options.cpp
   } else {
     return false;
   }
@@ -224,7 +247,7 @@ void applySettings() {
   }
   applySetting("aspect", aspect);
   for (const char* key : {"hud", "master_volume", "mouse_sensitivity", "aim_sensitivity", "invert_mouse",
-                          "keyboard_layout", "button_prompts", "crouch_mode", "crosshair", "pause_on_focus_loss"}) {
+                          "keyboard_layout", "button_prompts", "controller_buttons", "pad_layout", "crouch_mode", "crosshair", "pause_on_focus_loss"}) {
     applySetting(key, model.get(key));
   }
   if (!g_options.headless) {
@@ -249,6 +272,7 @@ void initSmoothMotion() {
                 : g_options.fps >= 0 ? g_options.fps
                                      : presentRate(pc::userSettings().get("fps"));
   options.latency = g_options.latency;
+  options.lockstep = g_options.lockstep;
   options.testAlphas = g_options.blendTest;
   options.testDir = g_options.dumpDir;
   options.testEvery = g_options.dumpEvery;
@@ -256,10 +280,10 @@ void initSmoothMotion() {
   pc::initDrawTags(g_options.blendLog);
   pc::initObjectBlend(false);
   pc::initVertexBlend();
-  // Frames between updates show a game frame turned by up to two updates of the mouse: at 16:9 this is 33 degrees more
-  // on each side than the picture (1.25 gave 6, and scenery popped in on fast turns).
+  // For the lights and shadows, whose lists are short: everything else is drawn all round (pcWideAllRound).
   pc::setWideMargin(4.0f);
   pc::initSmoothView(options);
+  pc::setMouseShownAtOnce(true);
 }
 
 // While the game waits for its next update: fresh input, for its next read and for frames drawn between updates.
@@ -309,6 +333,7 @@ void pumpEvents() {
   if (closing && !pcCARDBusy()) {
     quit(0);
   }
+  pc::updatePadDevices(g_frames);
   pc::updateKeyboardPad(g_frames);
   pc::updateMouseCapture();
   pc::updateWindow();
@@ -359,6 +384,10 @@ void onFrame(void*, BOOL black) {
   }
   if (!g_black) {
     pcGXDrawDone();  // aurora_end_frame waits for the same, but with the game's sound stopped
+    // So does beginFrame for the frame before, which may still be waiting for a shader to compile.
+    if (!aurora_wait_for_next_frame(0)) {
+      pcOSWaitHost([](void*) { aurora_wait_for_next_frame(1000); }, nullptr);
+    }
   }
   pc::overlayFrame(g_frames);
   pc::endMouseFrame();
@@ -417,6 +446,7 @@ void rebootHost() {
   pc::rebootCheats();
   pc::rebootStartLevel();
   pc::rebootJournal();
+  pc::rebootOldBanks();
   pc::rebootWidescreen();
 }
 
@@ -472,8 +502,18 @@ int main(int argc, char** argv) {
     return 2;
   }
 
+  if (!g_options.match.empty() && !pc::setMatch(g_options.match)) {
+    std::fprintf(stderr, "--match: not teams,ff,weapons=N,time=N,kills=N,bots=0 to 7,character=N,skins=N/N/...: %s\n",
+                 g_options.match.c_str());
+    return 2;
+  }
+
   if (!g_options.healthLog.empty() && !pc::setHealthLog(g_options.healthLog)) {
     std::fprintf(stderr, "--health-log: can't write %s\n", g_options.healthLog.c_str());
+    return 2;
+  }
+  if (!g_options.playerLog.empty() && !pc::setPlayerLog(g_options.playerLog)) {
+    std::fprintf(stderr, "--player-log: can't write %s\n", g_options.playerLog.c_str());
     return 2;
   }
   if (!pc::setGoto(g_options.places)) {
@@ -580,7 +620,6 @@ int main(int argc, char** argv) {
                                               nullptr));
   }
   pc::initMouse(g_window, model.number("mouse_sensitivity"), model.on("invert_mouse"), pc::scriptedInput());
-  pc::initPrompts(g_window != nullptr && !pc::scriptedInput());
   pc::initMenuMouse(pc::scriptedInput() ? nullptr : g_window);
   pc::loadBindings(userPath);
   if (!g_options.promptTexts.empty()) {
@@ -596,8 +635,14 @@ int main(int argc, char** argv) {
   pc::initWidePass(g_options.widePass);
   pc::initWideStats(g_options.wideStats, g_options.dumpMemory, !g_options.restartState.empty());
   if (!g_options.parity.empty()) {
+    if (!g_options.parityBot.empty()) {
+      pc::setParityBot(g_options.parityBot);
+    }
     pc::initParity(g_options.parity, g_options.parityEvery, g_options.parityLength, g_options.parityDraws,
-                   g_options.parityGoto);
+                   g_options.parityGoto, g_options.parityTour, g_options.parityFree, g_options.parityCrouch, g_options.parityDifficulty,
+                   g_options.restartEvery > 0, !g_options.presses.empty(), g_options.parityMortal,
+                   g_options.parityOnward, g_options.parityFight, g_options.parityRays, g_options.parityShots,
+                   g_options.parityLean);
   }
   pc::initFingerprint(g_options.fingerprint, !g_options.restartState.empty(), g_options.dumpState);
   model.setApplier(applySetting);
@@ -615,6 +660,10 @@ int main(int argc, char** argv) {
     pc::initFrameDump(g_options.dumpDir, g_options.dumpEvery);
   }
   initSmoothMotion();
+  pc::setStickLockstep(g_options.lockstep);
+  pc::loadPadMappings(userPath);
+  // A test run's inputs are the keyboard's, unless its script plugs in a virtual controller.
+  pc::initPadDevices((g_window != nullptr && !pc::scriptedInput()) || pc::padScripted(), pc::toggleOverlay);
   if (g_options.lockstep) {
     pcOSSetLockstep();
   }
@@ -648,6 +697,7 @@ int main(int argc, char** argv) {
                "disc again (Dolphin's Verify checks an image).");
     quit(2);
   }
+  pc::setPromptStyle(g_options.prompts);
   pc::loadGameKeys();  // the keys the prompts draw, cut from the disc's own (game_keys.hpp)
   if (g_options.restartState.empty() && pc::firstStartWanted(!interactive)) {
     runFirstStart();

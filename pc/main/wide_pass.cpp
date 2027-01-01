@@ -202,6 +202,7 @@ using namespace pc;
 extern "C" {
 
 s32 pcWideSceneDraw = 0;
+BOOL pcWideTestSides = FALSE;
 
 void pcWideCullScales(f32* x, f32* y) {
   // The window's shape against the game's 640x448: wider sees more to the sides, narrower more above and below.
@@ -259,6 +260,7 @@ BOOL pcWidePassBegin(void) {
   AuroraGXSandboxBegin();
   gxTexturesKeep();
   pcWideSceneDraw = 1;
+  pcWideTestSides = FALSE;
   QueryPerformanceCounter(&g_drawStart);
   return TRUE;
 }

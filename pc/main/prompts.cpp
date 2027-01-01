@@ -3,8 +3,10 @@
 #include "bindings.hpp"
 #include "keycaps.hpp"
 #include "menu_mouse.hpp"
+#include "pad_devices.hpp"
+#include "pad_glyphs.hpp"
+#include "pad_play.hpp"
 
-#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_scancode.h>
 #include <dolphin/gx.h>
 #include <pc/prompts.h>
@@ -15,6 +17,7 @@
 #include <cctype>
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <cstring>
 #include <memory>
@@ -38,8 +41,8 @@ constexpr struct {
                  {"DPad_updown", kPadUpDown}, {"DPad_leftright", kPadLeftRight}, {"F1", kF1}};
 constexpr const char* kActions[] = {"accept", "back", "x", "y", "l", "r", "start"};  // [menu], by kind
 
+std::atomic_bool g_hints{true};
 std::atomic<int> g_style{0};               // 0 automatic, 1 keyboard, 2 GameCube
-std::atomic_bool g_controllerUsed{false};  // the last device used was a controller
 
 // A prompt's picture as a GX texture, kept for good once made: GX reads the data when the frame is drawn, later.
 struct Texture {
@@ -51,6 +54,7 @@ struct Texture {
 std::vector<std::unique_ptr<Texture>> g_madeTextures;
 std::array<Texture*, kKinds> g_textures{};
 unsigned g_version = 0;
+std::atomic_bool g_restyled{false};  // the style changed: the pictures are made again
 std::unordered_map<std::string, std::string> g_texts;
 bool g_buttonsMeant = false;     // a screen about the controller is being drawn
 Texture* g_replacing = nullptr;  // for the picture being drawn
@@ -67,34 +71,9 @@ constexpr struct {
              {"Grenade Throw", {"grenade"}}, {"Aim Mode", {"aim"}},                {"Jump", {"jump"}},
              {"Crouch", {"crouch"}},       {"Melee Attack", {"melee"}},          {"Sniper Zoom", {"zoom_in", "zoom_out"}}};
 
-bool SDLCALL watchDevices(void*, SDL_Event* event) {
-  switch (event->type) {
-  case SDL_EVENT_KEY_DOWN:
-  case SDL_EVENT_MOUSE_BUTTON_DOWN:
-  case SDL_EVENT_MOUSE_WHEEL:
-    g_controllerUsed = false;
-    break;
-  case SDL_EVENT_MOUSE_MOTION:
-    if (std::abs(event->motion.xrel) + std::abs(event->motion.yrel) > 4.0f) {
-      g_controllerUsed = false;
-    }
-    break;
-  case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-    g_controllerUsed = true;
-    break;
-  case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-    if (std::abs(event->gaxis.value) > 16000) {  // a stick pushed half way, or a trigger pulled
-      g_controllerUsed = true;
-    }
-    break;
-  case SDL_EVENT_GAMEPAD_REMOVED:
-    g_controllerUsed = false;
-    break;
-  default:
-    break;
-  }
-  return true;
-}
+// Whether the prompts are the controller's own buttons (an Xbox, PlayStation or Nintendo one in use), drawn by the port
+// (pad_glyphs.hpp), and not the game's GameCube pictures.
+bool padPrompts() { return !keyboardPrompts() && g_style.load() != 2 && padFamily() != PadFamily::GameCube; }
 
 // A key's label on a keycap: short, in capitals as the menus' legends are.
 std::string capLabel(int input) {
@@ -188,8 +167,43 @@ keycaps::Image inputPicture(int input, int width, int height) {
   return keycaps::drawKey(faceFor(input, false), width, height);
 }
 
-// The keyboard or mouse picture for a button.
+// The controller's button in the GameCube button's place.
+keycaps::Image padPicture(int kind) {
+  using namespace padglyphs;
+  constexpr Glyph kGlyphOf[] = {kSouth, kEast, kWest, kNorth, kLeftTrigger, kRightTrigger, padglyphs::kStart};
+  if (kind < kPad) {
+    return draw(padFamily(), kGlyphOf[kind], 128, 128);
+  }
+  if (kind == kF1) {  // the button that opens the settings
+    return draw(padFamily(), kBack, 128, 128);
+  }
+  const int lit = kind == kPadUp     ? keycaps::kUp
+                  : kind == kPadLeft  ? keycaps::kLeft
+                  : kind == kPadDown  ? keycaps::kDown
+                  : kind == kPadRight ? keycaps::kRight
+                                      : keycaps::kNoArrow;
+  return draw(padFamily(), kDPad, 128, 128, lit);
+}
+
+// The picture of a button bound in the Modern layout, or its name on a key if it has none (a paddle).
+keycaps::Image padInputPicture(int input) {
+  const padglyphs::PadPicture picture = padglyphs::pictureOf(input);
+  if (picture.glyph >= 0) {
+    return padglyphs::draw(padFamily(), static_cast<padglyphs::Glyph>(picture.glyph), 128, 128, picture.lit);
+  }
+  return keycaps::drawKey({.label = input == kNoInput ? "-" : padInputLabel(input)}, 128, 128);
+}
+
+int firstPadInput(const char* action) {
+  const std::vector<int> inputs = boundPadInputs(findBinding(action, true));
+  return inputs.empty() ? kNoInput : inputs.front();
+}
+
+// The keyboard or mouse picture for a button, or the controller's.
 keycaps::Image pictureFor(int kind) {
+  if (padPrompts()) {
+    return padPicture(kind);
+  }
   if (kind == kF1) {
     return keycaps::drawKey({.label = "F1"}, 128, 128);
   }
@@ -279,6 +293,9 @@ std::unique_ptr<Texture> textureOf(keycaps::Image image) {
   return texture;
 }
 
+// Whether the keys or buttons are the port's, not one of the game's layouts.
+bool ownLayout() { return keyboardPrompts() || (padPrompts() && padModern()); }
+
 // Whether `text` has `word` at `at`, in any case, as a whole word.
 bool wordAt(const std::string& text, size_t at, std::string_view word) {
   if (at + word.size() > text.size()) {
@@ -292,7 +309,24 @@ bool wordAt(const std::string& text, size_t at, std::string_view word) {
   return at + word.size() == text.size() || !std::isalnum(static_cast<unsigned char>(text[at + word.size()]));
 }
 
+// What the prompts call an action: its key, or with a controller in the Modern layout its button. In the game's own
+// layouts its jobs (ACTION, FIRE) keep the names the layouts' screens give them: empty. START and the menus' A and B are
+// the controller's buttons in any.
 std::string label(const char* action, bool play) {
+  if (padPrompts()) {
+    using namespace padglyphs;
+    const std::string_view name{action};
+    if (!play) {
+      return padglyphs::name(padFamily(), name == "accept" ? kSouth : kEast);
+    }
+    if (padModern()) {
+      const int input = firstPadInput(action);
+      return input == kNoInput ? std::string("(no button)") : padInputLabel(input);
+    }
+    return name == "pause"  ? padglyphs::name(padFamily(), padglyphs::kStart)
+           : name == "hint" ? padglyphs::name(padFamily(), kDPad) + " Right"
+                            : std::string();
+  }
   const int input = firstInput(action, play);
   return input == kNoInput ? std::string("(no key)") : inputLabel(input);
 }
@@ -310,7 +344,7 @@ constexpr struct {
 
 // The text with the controls named as the keys bound to them: after "press" or "hit", then maybe "and hold", "the" and
 // quotes, and before a "button" that goes too. "Press the `ACTION' button to mount the gun." -> "Press E to mount the gun."
-std::string substitute(const std::string& text) {
+std::string substitute(const std::string& text, bool mark = false) {  // mark: whatever the button is bound to
   std::string out;
   size_t from = 0;
   for (size_t at = 0; at < text.size(); ++at) {
@@ -353,7 +387,11 @@ std::string substitute(const std::string& text) {
       if (word.word.size() == 1 && !button && !the) {
         break;  // "press a ..."
       }
-      out += text.substr(from, kept - from) + " " + label(word.action, word.play);
+      const std::string shown = mark ? "\x01" : label(word.action, word.play);
+      if (shown.empty()) {
+        break;
+      }
+      out += text.substr(from, kept - from) + " " + shown;
       from = end;
       at = end;
       break;
@@ -362,10 +400,11 @@ std::string substitute(const std::string& text) {
   return out + text.substr(from);
 }
 
-// What the prompts show depends on the bindings.
+// What the prompts show depends on the bindings and the device in use.
 void refresh() {
-  if (g_version != bindingsVersion()) {
-    g_version = bindingsVersion();
+  const unsigned now = (bindingsVersion() * 4099u + padDevicesVersion()) * 4u + (padModern() ? 2u : 0u) + 1u;
+  if (g_restyled.exchange(false) || g_version != now) {
+    g_version = now;
     g_textures.fill(nullptr);
     g_layoutKeys.clear();
     g_texts.clear();
@@ -374,13 +413,12 @@ void refresh() {
 
 }  // namespace
 
-void initPrompts(bool watch) {
-  if (watch) {
-    SDL_AddEventWatch(watchDevices, nullptr);
-  }
-}
+void setPromptHints(bool on) { g_hints = on; }
 
-void setPromptStyle(const std::string& style) { g_style = style == "keyboard" ? 1 : style == "gamecube" ? 2 : 0; }
+void setPromptStyle(const std::string& style) {
+  g_style = style == "keyboard" ? 1 : style == "gamecube" ? 2 : 0;
+  g_restyled = true;
+}
 
 // The pictures are made again: Aurora's numbers for textures start again too, so the old ones would show other pictures.
 void rebootPrompts() {
@@ -395,7 +433,7 @@ void rebootPrompts() {
 
 bool keyboardPrompts() {
   const int style = g_style.load();
-  return style == 1 || (style == 0 && !g_controllerUsed.load());
+  return style == 1 || (style == 0 && !padInUse());
 }
 
 void printPromptTexts(const std::string& file) {
@@ -423,7 +461,7 @@ extern "C" void pcPromptPackage(const char* name) {
 
 extern "C" BOOL pcPromptPicture(const char* name) {
   g_replacing = nullptr;
-  if (name == nullptr || (std::strcmp(name, "F1") != 0 && (g_buttonsMeant || !keyboardPrompts()))) {
+  if (name == nullptr || (std::strcmp(name, "F1") != 0 && !padPrompts() && (g_buttonsMeant || !keyboardPrompts()))) {
     return FALSE;
   }
   for (const auto& picture : kPictures) {
@@ -442,7 +480,7 @@ extern "C" BOOL pcPromptPicture(const char* name) {
 }
 
 extern "C" int pcPromptLayoutRow(const char* name, f32 y) {
-  if (!g_layoutPage || name == nullptr || !keyboardPrompts()) {
+  if (!g_layoutPage || name == nullptr || !ownLayout()) {
     return -1;
   }
   const std::string_view picture = name;
@@ -474,7 +512,12 @@ extern "C" void pcPromptLayoutPicture(int key) {
   Texture*& texture = g_layoutKeys[action];
   if (texture == nullptr) {
     keycaps::Image image;
-    if (std::strcmp(action, "move") == 0) {
+    if (padPrompts()) {
+      const bool move = std::strcmp(action, "move") == 0, look = std::strcmp(action, "look") == 0;
+      image = move || look ? padglyphs::draw(padFamily(), move != padSettings().southpaw ? padglyphs::kLeftStick
+                                                                                         : padglyphs::kRightStick, 128, 128)
+                           : padInputPicture(firstPadInput(action));
+    } else if (std::strcmp(action, "move") == 0) {
       constexpr const char* kDirections[4] = {"forward", "strafe_left", "back", "strafe_right"};
       keycaps::Face faces[4];
       for (int i = 0; i < 4; ++i) {
@@ -493,8 +536,8 @@ extern "C" void pcPromptLayoutPicture(int key) {
 }
 
 extern "C" const char* pcPromptLayoutText(const char* name, const char* text) {
-  return g_layoutPage && name != nullptr && std::strcmp(name, "Config name text") == 0 && keyboardPrompts()
-             ? "Keyboard and Mouse"
+  return g_layoutPage && name != nullptr && std::strcmp(name, "Config name text") == 0 && ownLayout()
+             ? (keyboardPrompts() ? "Keyboard and Mouse" : "Modern (Controller)")
              : text;
 }
 
@@ -506,8 +549,19 @@ extern "C" void pcPromptTexture(u32 unit) {
   }
 }
 
+extern "C" BOOL pcPromptHidden(const char* text) {
+  // Only one that starts with the button: "Press ACTION to Open Door". "Get topside. Press START to see your objectives."
+  // and "At the radio, press ACTION to save your game." say what to do too.
+  // Nor one that goes on in the next message: the game splits a long one after a space (BIFunc_DisplayPrompt).
+  if (g_hints.load() || text == nullptr || *text == '\0' || std::string_view{text}.back() == ' ') {
+    return FALSE;
+  }
+  return (wordAt(text, 0, "PRESS") || wordAt(text, 0, "HIT")) &&
+         substitute(text, true).find('\x01') != std::string::npos;
+}
+
 extern "C" const char* pcPromptText(const char* text) {
-  if (text == nullptr || g_buttonsMeant || !keyboardPrompts()) {
+  if (text == nullptr || g_buttonsMeant || (!keyboardPrompts() && !padPrompts())) {
     return text;
   }
   refresh();

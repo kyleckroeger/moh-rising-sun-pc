@@ -29,6 +29,8 @@ void pcJournalStreamsPaused(BOOL paused);
 /* A sound that can't be played, and why; for each sound and number (the bank that is in, the
  * error) at most one line a minute. */
 void pcJournalRefused(u32 alias, const char* why, int number);
+/* One that plays from a bank that has been replaced (pc/old_banks.h); as often. */
+void pcJournalOldBank(u32 alias, int bank, int current);
 
 #ifdef __cplusplus
 }

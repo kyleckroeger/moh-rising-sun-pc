@@ -61,6 +61,13 @@ void pcWideCullScales(f32* x, f32* y);
 /* In the wide pass only: true, to stop at the end of a list of fixed size that
  * the wider view could overfill (the game's own pass never does). */
 static inline BOOL pcWideGuard(void) { return pcWideSceneDraw == 1; }
+/* In the wide pass everything within the far plane is drawn, whichever way it lies: frames between updates show the pass
+ * turned by up to two updates of the mouse, which a quick flick takes beyond any margin. Only what goes into the lists of
+ * fixed size (lights, projectors, shadows) is still tested against the sides, with pcWideCullScales: TRUE around those
+ * tests. */
+extern BOOL pcWideTestSides;
+static inline BOOL pcWideAllRound(void) { return pcWideSceneDraw == 1 && !pcWideTestSides; }
+#define PC_WIDE_FAR_PLANE 1 /* in CFrustum's planes */
 
 #ifdef __cplusplus
 }

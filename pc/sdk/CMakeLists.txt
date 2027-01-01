@@ -51,10 +51,13 @@ if (PC_BUILD_TESTS)
   add_executable(pc_sdk_tests tests/main.cpp tests/os_tests.cpp tests/vi_tests.cpp tests/dvd_tests.cpp
     tests/system_tests.cpp tests/card_tests.cpp tests/game_types_tests.cpp tests/ax_tests.cpp tests/gfx_tests.cpp
     tests/lockstep_tests.cpp tests/fake_dvd.cpp tests/fake_card.cpp tests/fake_game_heap.cpp tests/fake_aram.cpp
-    tests/blend_tests.cpp ../main/blend_math.cpp tests/usage_tests.cpp ../main/process_usage.cpp tests/newlib_math_tests.cpp)
+    tests/blend_tests.cpp ../main/blend_math.cpp tests/old_banks_tests.cpp ../main/old_banks.cpp tests/usage_tests.cpp ../main/process_usage.cpp tests/newlib_math_tests.cpp)
   target_link_libraries(pc_sdk_tests PRIVATE pc_sdk)
   target_compile_options(pc_sdk_tests PRIVATE -UNDEBUG)  # the 32-bit pointer checks
   set(PC_SDK_TESTS
+    old_banks.the_latest_stay_and_the_oldest_goes old_banks.one_that_is_still_here_comes_back
+    old_banks.a_header_never_lands_on_a_kept_one old_banks.no_room_drops_the_oldest
+    old_banks.only_the_bank_of_the_mask_is_found old_banks.a_parity_run_keeps_none
     os.resume_higher_priority_preempts os.resume_lower_priority_waits os.yield_round_robin
     os.suspend_counts os.self_suspend os.thread_return_terminates os.cancel_waiting_thread
     os.exit_thread_ends_it_mid_call os.raising_a_priority_preempts

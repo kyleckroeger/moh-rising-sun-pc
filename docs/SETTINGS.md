@@ -15,7 +15,7 @@ first. Command-line options win over the file for that run; `moh_rising_sun.exe 
 | `fullscreen` | Full screen | `on`, `off` | `on` | On: fills the monitor the window is on, with no border. Alt+Enter switches too. |
 | `vsync` | VSync | `on`, `off` | `on` | On: each frame waits for the display, so the picture never tears. |
 | `fps` | Frame limit | `display`, `30`, `60`, `120`, `144`, `165`, `240`, `360`, `max`, or a number from 30 to 1000 | `display` | The most frames drawn each second. Above 30, turning with the mouse is smoother too. |
-| `smooth_motion` | Smooth motion | `on`, `off` | `on` | On: the view, soldiers and objects move smoothly between the game's 30 updates a second. Takes effect at the next start. |
+| `smooth_motion` | Smooth motion | `on`, `off` | `on` | On: the view, soldiers and objects move smoothly between the game's 30 updates a second, and your shots hit what you see. Takes effect at the next start. |
 | `motion_blur` | Motion blur | `off`, `low`, `high` | `off` | Blurs the view as you turn and move, as a film camera would. Your weapon and the HUD stay sharp. |
 | `fps_counter` | Show frame rate | `on`, `off` | `on` | On: frames a second, in the top right corner. |
 | `msaa` | Anti-aliasing (MSAA) | `1`, `4` | `4` | Smooths jagged edges. Off draws them as the GameCube did. Takes effect at the next start. |
@@ -50,19 +50,31 @@ keeps these in its profile; the file's win when a profile is made or loaded.
 | `aim_sensitivity` | Aim sensitivity | 0.05 to 2 | `0.75` | How far the mouse turns while you aim. 1x turns as far as when you don't. |
 | `scope_sensitivity` | Scope sensitivity | 0.05 to 2 | `0.75` | How far the mouse turns through a sniper scope, at any zoom. 1x turns as far as when you don't aim. |
 | `invert_mouse` | Invert mouse | `on`, `off` | `off` | On: pushing the mouse forward looks down. The game's own look option does this too, so with both on they cancel out. |
-| `button_prompts` | Button prompts | `auto`, `keyboard`, `gamecube` | `auto` | Which buttons the menus and hints show. |
+
+### Controller
+
+| Key | Setting | Values | At first | |
+|---|---|---|---|---|
+| `pad_layout` | Layout | `modern`, `original` | `modern` | What the controller's buttons do: see [Controllers](#controllers). |
+| `pad_sensitivity` | Look sensitivity | 0.25 to 4 | `1.5` | How fast the stick turns the view. 1x is the GameCube's top speed. |
+| `pad_aim_sensitivity` | Aim sensitivity | 0.1 to 2 | `0.75` | The same while you aim, on top of the game's own slowing. |
+| `pad_scope_sensitivity` | Scope sensitivity | 0.1 to 4 | `1` | The same through a sniper scope. The game slows it further as you zoom in. |
+| `pad_deadzone` | Stick dead zone | 0 to 40 | `12` | How far a stick moves before it counts, in percent. Raise it if the view drifts by itself. |
+| `pad_invert` | Invert look | `on`, `off` | `off` | On: pushing the stick up looks down. The game's own look option does this too, so with both on they cancel out. |
+| `pad_sticks` | Sticks | `default`, `southpaw` | `default` | Left moves and right looks, or the other way round. |
+| `pad_vibration` | Vibration | 0 to 100 | `50` | How hard it shakes, with the game's own Rumble Feature on. |
+| `controller_buttons` | Button pictures | `auto`, `xbox`, `playstation`, `nintendo`, `gamecube` | `auto` | The buttons the screens show while you use a controller. `auto` follows the controller. |
 
 ## Modern or Classic
 
 | Key | Setting | Values | At first | |
 |---|---|---|---|---|
 | `keyboard_layout` | Lean | `classic`, `nolean` | `classic` | What moving while you aim does. |
-| `crouch_mode` | Crouch | `toggle`, `hold` | `toggle` | How the crouch key works. |
+| `crouch_mode` | Crouch | `toggle`, `hold` | `toggle` | How the crouch key or button works. |
 | `crosshair` | Crosshair | `original`, `always`, `aiming` | `original` | When the crosshair is on screen. `original` follows the game's own Crosshairs option. |
-| `allies_stay` | Allies stay to fight | `on`, `off` | `off` | On: in Singapore's underground base Bromley fights beside you until the room is clear, or you go on, and then leaves. Off: he runs out as you walk in, as on the GameCube. |
+| `button_prompts` | Button prompts | `on`, `off` | `on` | Hints such as "Press E to Use Machine Gun" while you play. Off hides them; objectives, and a hint you call HQ for, still show. |
 
-The first start asks for Modern or Classic, which sets the four above, the HUD's placement and the picture (`preset`).
-One of them that isn't in the file counts as that choice has it.
+The first start asks for Modern or Classic, which sets the first three above, the controller's layout, the HUD's placement and the picture (`preset`).
 Difficulty and the like are the game's options, kept in its profile on the memory card.
 
 ## What is original and what is modern
@@ -78,16 +90,57 @@ Difficulty and the like are the game's options, kept in its profile on the memor
 | `crouch_mode` | `toggle` | `hold` |
 | `keyboard_layout` | `classic` | `nolean` |
 | `crosshair` | `original` | `always` |
-| `allies_stay` | `off` | `on` |
+| `pad_layout` | `original` | `modern` |
 
-Otherwise the game's own rules, speed, damage and enemies are the original's either way. Some things have no switch, because they
+The game's own rules, speed, damage and enemies are the original's either way. Some things have no switch, because they
 only mend the picture or the PC version needs them: the movies are smoothed as they are enlarged (the disc's are 320
 pixels wide), scenery is made ready further to the sides so that none is missing as you turn, the prompts can show keys,
 and the volumes, the sound format and the subtitles keep what you chose.
 
+## Controllers
+
+Plug a controller in, or pair it with Windows, at any time. Xbox, PlayStation and Nintendo controllers work, and several
+hundred others that SDL knows. The keyboard, the mouse and the controller all work all the time, together too: what you
+used last only decides whether the menus and hints show keys or the controller's buttons. If the controller in use is
+unplugged or its battery runs out while you play, the game pauses.
+
+In the menus, on the pause screen and in the movies the game reads the controller itself, as the GameCube's: control pad
+or left stick to move, the bottom button accepts and the right one goes back, whatever they are called. View (Create,
+Share, -) opens the settings there, where the control pad moves, LB and RB change the page and B closes. B on the first menu
+asks about quitting.
+
+While you play, `pad_layout` has two:
+
+- `modern`, whose buttons can all be changed (F1, Controls, Controller), two for each action:
+
+  | Action | Xbox | PlayStation |
+  |---|---|---|
+  | Move, look | Left stick, right stick | the same |
+  | Fire, aim | RT, LT | R2, L2 |
+  | Jump, crouch | A, B | Cross, Circle |
+  | Reload, use | X, Y | Square, Triangle |
+  | Throw a grenade, next weapon | LB, RB | L1, R1 |
+  | Melee, level the view | Right stick pressed, left stick pressed | R3, L3 |
+  | Main weapon, pistol, special weapon | Control pad up, down, right | the same |
+  | Previous weapon | Control pad left | the same |
+  | Zoom a sniper scope | Control pad up, down | the same |
+  | Hint from HQ, pause | View, Menu | Create, Options |
+
+  The sticks have a round dead zone and are fine near the middle, and the view turns evenly at any frame rate. There is no
+  aim assist: the original has none.
+- `original`: the game's own layouts and turning, picked in its Options, Controller Options. Picking a layout there with a
+  controller sets this. A GameCube controller always plays this way.
+
+If a controller isn't recognised, the settings' Controller page names it, and the log gives its GUID. Put a
+`gamecontrollerdb.txt` with a line for it in the user folder: the community's
+[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) has many. It is read when the game starts.
+
+These are checked with virtual controllers (`tools/pad_check.py`), which shows that sticks, buttons, pictures and menus are
+right, not how a real one's vibration or sticks feel.
+
 ## Keys
 
-`bindings.ini`, beside `settings.ini`, holds the keys; the settings' Controls page changes them. The file lists every
-action, and its comments name the keys. The defaults are in [PLAYING.txt](../pc/release/PLAYING.txt).
+`bindings.ini`, beside `settings.ini`, holds the keys, and the controller's buttons under `[pad_play]`; the settings'
+Controls page changes them. The file lists every action, and its comments name the keys and buttons. The defaults are in [PLAYING.txt](../pc/release/PLAYING.txt).
 
 How these are built is in [PORTING.md](PORTING.md#settings).

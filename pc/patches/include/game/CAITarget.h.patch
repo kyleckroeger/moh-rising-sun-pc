@@ -1,0 +1,10 @@
+--- a/include/game/CAITarget.h
++++ b/include/game/CAITarget.h
+@@ -10,6 +10,7 @@
+ class CAITarget {
+   public:
+     int nonAI; // Four-byte selector: setters write zero for AI and one for script.
++    int pcGap = 0; // PC: 64-bit pointers leave a gap here; what was left in it differed from build to build (golden.py)
+     CAIObject *aiObject;
+     BSObject *scriptObject;
+     CAITarget();

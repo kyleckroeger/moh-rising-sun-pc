@@ -13,6 +13,13 @@ extern "C" {
  * the game restarted itself (a level ended). */
 BOOL pcStartLevel(unsigned int* mission, unsigned int* level);
 
+/* --match: what the multiplayer match of --level 2_N is to be, where given (else -1); skins are of the bots' places. */
+typedef struct {
+  int teams, friendlyFire, weaponSet, timeLimit, scoreLimit, bots, character;
+  int skins[7];
+} PCMatch;
+const PCMatch* pcMatch(void);
+
 /* Called after each update of a level that isn't the shell: whether --win-after says to win it now. */
 BOOL pcWinLevelNow(unsigned int mission, unsigned int level);
 
@@ -30,6 +37,10 @@ BOOL pcGotoNow(f32 position[3], f32* heading);
  * has been out for a while: the level's script brings the first one out. Then the one in hand. */
 BOOL pcAllWeapons(BOOL weaponOut);
 void pcWeaponInHand(int crc);
+
+/* --player-log, once an update of a level: the player's place, where he looks, whether he crouches, the rounds in his weapon, its crc. */
+BOOL pcPlayerLog(void);
+void pcPlayerLogWrite(const f32* place, f32 yaw, f32 pitch, int crouched, int clip, int weapon);
 
 /* --health-log, once an update of a level: whether it was asked for; then the player, then each soldier there is, by
  * its place in the AI's list. */

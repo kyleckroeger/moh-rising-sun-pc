@@ -26,9 +26,8 @@ image in the same folder, named the same but with "Disc 2" for "Disc 1"; or choo
 
 The .exe isn't signed, so Windows may warn about it (SmartScreen: More info, Run anyway).
 
-The first start asks how to play: Modern (widescreen, hold to crouch, no lean, crosshair always shown, allies who
-stay to fight) or Classic (as on the GameCube: 4:3, toggle crouch, lean, the crosshair as the game shows it). F1 changes
-any of it later.
+The first start asks how to play: Modern (widescreen, hold to crouch, no lean, crosshair always shown) or Classic (as
+on the GameCube: 4:3, toggle crouch, lean, the crosshair as the game shows it). F1 changes any of it later.
 
 Keys
 ----
@@ -41,8 +40,8 @@ In the menus: arrow keys or W A S D to move, Enter or Space to accept, Esc or Ba
 at an item, left-click to accept, right-click to go back. A click on a map, a time limit or another long choice opens a
 list of them all. Where a name or a password is asked for, type it.
 
-F1 opens the settings in any menu or while playing: video, sound, controls with every key, and cheats with a level
-select. Alt+Enter switches between a window and full screen. To quit: Esc on the first
+F1 opens the settings in any menu or while playing: video, sound, controls with every key and button, and cheats with a
+level select. Alt+Enter switches between a window and full screen. To quit: Esc on the first
 menu, or Quit game at the bottom right of the settings.
 
 The game runs 30 updates a second, as on the GameCube, but the port draws as many frames as your display shows, with
@@ -50,13 +49,29 @@ the view, soldiers and vehicles moving smoothly between updates (Smooth motion, 
 
 Not in this version: the two-player campaign, split screen and online play.
 
+Controllers
+-----------
+
+Plug one in, or pair it with Windows, and use it at any time, with the keyboard and mouse or instead of them. The
+screens show the buttons of what you used last. On an Xbox controller: left stick move, right stick look, RT fire, LT
+aim, A jump, B crouch, X reload, Y use, LB throw a grenade, RB next weapon, right stick pressed melee, left stick
+pressed level the view, control pad up main weapon, down pistol, right special weapon, left previous weapon (up and down
+zoom a sniper scope), View hint from HQ, Menu pause. In the menus and while paused, View opens the settings.
+
+Change the buttons in the settings (F1, Controls, Controller), with the sensitivity, dead zone, inverted look, swapped
+sticks and vibration. Layout there, or picking a layout in the game's own Controller Options, gives the GameCube's
+layouts; a GameCube controller always has them.
+
+If a controller isn't recognised, put a file named gamecontrollerdb.txt with a line for it in the folder below:
+https://github.com/mdqinc/SDL_GameControllerDB has them for many controllers.
+
 Where your files are
 --------------------
 
 %APPDATA%\Medal of Honor Rising Sun (paste it into Explorer's address bar) holds:
 
 - USA\Card A: your profiles and saved games, as Dolphin's GCI files.
-- settings.ini and bindings.ini: the settings and keys.
+- settings.ini and bindings.ini: the settings, and the keys and buttons.
 - logs\moh_rising_sun.log: the log of the last run (.1.log to .4.log are the runs before), and logs\crash-DATE-TIME.dmp
   if the game crashed. Send these with a report of a problem, and say what you were doing.
 

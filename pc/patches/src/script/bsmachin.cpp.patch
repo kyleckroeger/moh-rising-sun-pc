@@ -106,13 +106,16 @@
      g_piFrame = previousTop - argumentCount + 1;
      unsigned int target = g_piIP[1];
      g_piIP = g_piCodeBase[target >> 24] + (target & 0x00ffffff);
-@@ -614,22 +624,26 @@
+@@ -614,22 +624,29 @@
  
  void BSOpCodeFunc_BIFNCALL() {
      g_iCurrentBIFIndex = BSInstructionArgument();
 -    g_pBuiltInFunctions[g_iCurrentBIFIndex].function(&g_piStackTop, g_pObj);
 +    if (pcParityDraws()) // PC
 +        pcParityCall(g_pBuiltInFunctions[g_iCurrentBIFIndex].crc, g_pObj ? ((BSObject *)g_pObj)->queueIdentity : -1, g_pbmtThread->stateId);
++    pcParityScript(g_pBuiltInFunctions[g_iCurrentBIFIndex].crc,
++                   g_piStackTop - (g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount - 1),
++                   g_pBuiltInFunctions[g_iCurrentBIFIndex].argumentCount); // PC
 +    GAME_BIF_FUNCTION(g_pBuiltInFunctions[g_iCurrentBIFIndex])(&g_piStackTop, g_pObj);
 +    if (pcParityDraws()) // PC
 +        pcParityValue(*g_piStackTop);
@@ -138,7 +141,7 @@
  }
  
  void BSOpCodeFunc_BREAK() {
-@@ -649,7 +663,7 @@
+@@ -649,7 +666,7 @@
      int foundExit = 0;
      int leaveStates = depth <= g_ppsteStateEntries[thread->stateId]->depth;
      BSCode_EventHandlerEntry_struct *event = 0;
@@ -147,7 +150,7 @@
      if (!(thread->flags & 1) && leaveStates) {
          int state = thread->stateId;
          BSCode_StateTableEntry_struct *stateEntry;
-@@ -702,9 +716,10 @@
+@@ -702,9 +719,10 @@
                  int count = thread->state->messageCount;
                  for (int i = 0; i < count; ++i) {
                      BSMessageRegistration_struct *registration;
@@ -159,7 +162,7 @@
                      entry->next = thread->messages;
                      entry->registration = registration;
                      entry->handler = handler;
-@@ -722,7 +737,7 @@
+@@ -722,7 +740,7 @@
          g_piStackTop = g_piFrame + 1;
          unsigned int code = event->code;
          *reinterpret_cast<unsigned int *>(g_piStackTop - 1) = nextState;

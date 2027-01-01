@@ -64,9 +64,11 @@
      context.camera = camera;
      context.fog = &sceneFog;
      context.lights = &visibleLights;
-@@ -665,21 +706,32 @@
+@@ -664,22 +705,35 @@
+     visibleLights.clear();
      visibleShadows.clear();
      visibleProjectors.clear();
++    pcWideTestSides = TRUE;  // PC
      for (CLight *light = firstLight; light; light = light->nextLight) {
 -        if (light->IsVisible(context))
 +        if (light->IsVisible(context)) {
@@ -83,6 +85,7 @@
              visibleProjectors.push_back(projector);
 +        }
      }
++    pcWideTestSides = FALSE;  // PC
      Lock();
      context.InitCommands();
      if (skyBox)

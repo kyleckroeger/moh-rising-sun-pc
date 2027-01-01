@@ -1,0 +1,37 @@
+--- a/src/geometry/animated_volume.cpp
++++ b/src/geometry/animated_volume.cpp
+@@ -15,6 +15,8 @@
+ #include "LocationCollision.h"
+ #include "SceneObjects.h"
+ #include "WorldVolume.h"
++#include "Bullet.h"
++#include <pc/view.h>  // PC
+ 
+ inline void *operator new[](__SIZE_TYPE__ n, const char *label) {
+     return DWI_alloc(label, n, 1024);
+@@ -174,8 +176,25 @@
+     return CVolSphere::TestCollision(other, collision, flag);
+ }
+ 
++// PC: whether this is a player's bullet, with smooth motion on (pc/view.h). Frames drawn between updates show
++// him where he was up to one update ago, so his step in this update is what the player can't have seen.
++static bool PCShotAsShown(const CCollision &collision, const CAnimObject *target, CVector3 &step) {
++    if (!collision.first || !collision.second || !target || !pcShotsAsShown()) return false;
++    const CBullet *bullet = collision.first->AsBullet() ? collision.first->AsBullet() : collision.second->AsBullet();
++    if (!bullet || !bullet->GetFiredBy() || !bullet->GetFiredBy()->AsPlayerObject()) return false;
++    step.Set(target->velocity.x * collision.unknown_08, target->velocity.y * collision.unknown_08, 0.0f);
++    return true;
++}
++
+ EClsnState CAnimatedVolume::TestCollision(const CVolFiber &other, CCollision &collision, bool flag) const {
+     collision.lineTest = 1;
++    CVector3 pcStep;
++    if (PCShotAsShown(collision, unknown_30, pcStep)) {  // PC
++        CVector3 start = other.GetStart(), end = other.GetEnd();
++        start += pcStep;
++        end += pcStep;
++        return TestCollision(CLine3(start, end), collision, flag);
++    }
+     return TestCollision(other.GetLine(), collision, flag);
+ }
+ 

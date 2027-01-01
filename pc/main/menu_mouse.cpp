@@ -864,6 +864,8 @@ int menuMouseKey(bool down) {
   return held;
 }
 
+bool menuListOpen() { return g_list.open; }
+
 void menuListKeys(unsigned char* down) {
   static bool before[256]{};
   for (const int key : {kKeyUp, kKeyDown, kKeyLeft, kKeyRight, kKeyAccept, kKeyBack}) {

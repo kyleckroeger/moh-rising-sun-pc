@@ -41,7 +41,14 @@ bool overlayOpen();
 void askQuitGame();
 
 // Opens the overlay at the next game frame, as F1 does.
+// A controller's button (SDL_GamepadButton) pressed while it is open: B closes it (or what is open in it), the
+// shoulders change the tab. ImGui does the rest: the D-pad and the left stick move, A presses. Any thread.
+void overlayPadButton(int button);
+// Sets the controller's layout to Original at the next frame (a layout was chosen in the game's own screen). Any thread.
+void pickOriginalPadLayout();
 void openOverlay();
+// Opens or closes it: a controller's Back button (pad_devices.hpp).
+void toggleOverlay();
 // Closes it at the next one.
 void closeOverlay();
 

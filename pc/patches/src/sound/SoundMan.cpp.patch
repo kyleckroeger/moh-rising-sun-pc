@@ -1,16 +1,17 @@
 --- a/src/sound/SoundMan.cpp
 +++ b/src/sound/SoundMan.cpp
-@@ -11,6 +11,9 @@
+@@ -11,6 +11,10 @@
  #include <stdio.h>
  #include "MathFun.h"
  #include "Toilet.h"
++#include <pc/old_banks.h> // PC
 +#include <pc/journal.h> // PC
 +#include <pc/parity.h> // PC
 +void SoundGetOneShotBankID(int &id); // PC: sound.cpp
  
  
  cSoundMan::cSoundMan()
-@@ -70,7 +73,7 @@
+@@ -70,7 +74,7 @@
      rowCount = file->rowCount;
      rowSize = file->rowSize;
      rows = (unsigned char *)file + offset;
@@ -19,7 +20,7 @@
      if (file->hasBankTable) {
          int skip = file->slotCount * sizeof(short);
          SoundBankTable *table = (SoundBankTable *)((unsigned char *)slotMap + skip);
-@@ -120,7 +123,7 @@
+@@ -120,7 +124,7 @@
      }
      unsigned int crc = 0;
      if (task == SoundUberTask_Sound)
@@ -28,7 +29,7 @@
      return crc;
  }
  
-@@ -132,7 +135,7 @@
+@@ -132,7 +136,7 @@
      }
      unsigned int crc = 0;
      if (task == SoundUberTask_Buss)
@@ -37,7 +38,7 @@
      return crc;
  }
  
-@@ -151,6 +154,8 @@
+@@ -151,6 +155,8 @@
  }
  
  int cSoundMan::SearchForAlias(unsigned int crc) {
@@ -46,7 +47,7 @@
      short low = 0;
      short high = rowCount - 1;
      short middle = 0;
-@@ -178,7 +183,7 @@
+@@ -178,7 +184,7 @@
          switch ((unsigned int)columns[i].type) {
          case 0:
          case 1: byteValue = *(signed char *)field; break;
@@ -55,8 +56,38 @@
          }
          switch (columns[i].nameCRC) {
          case 0xc016bada:
-@@ -218,7 +223,11 @@
- int cSoundMan::GetSoundEntries(SoundEntryPool &pool, unsigned int crc) {
+@@ -215,16 +221,46 @@
+     return group;
+ }
+ 
+-int cSoundMan::GetSoundEntries(SoundEntryPool &pool, unsigned int crc) {
++// PC: a sound that the original would refuse, as the script has replaced its bank, plays from that one while it is kept.
++int cSoundMan::GetSoundEntries(SoundEntryPool &pool, unsigned int crc, bool pcLast) {
++    int status = pcFindSoundEntries(pool, crc);
++    if (status == -2 && pcLast)
++        status = pcGetReplaced(pool, crc);
++    if (status == -2) {
++        int current;
++        SoundGetOneShotBankID(current);
++        pcJournalRefused(crc, "its bank isn't loaded; one-shot bank", current);
++    }
++    return status;
++}
++
++int cSoundMan::pcGetReplaced(SoundEntryPool &pool, unsigned int crc) {
++    int status = -2;
++    int current;
++    SoundGetOneShotBankID(current);
++    for (int age = 0; status == -2 && pcOldBanksLook(age); age++) {
++        status = pcFindSoundEntries(pool, crc);
++        if (status == 1)
++            pcJournalOldBank(crc, pcOldBanksId(), current);
++    }
++    pcOldBanksLook(-1);
++    return status;
++}
++
++int cSoundMan::pcFindSoundEntries(SoundEntryPool &pool, unsigned int crc) {
      pool.Clear();
      int added = 0;
 -    int weights[10], indices[10];
@@ -68,15 +99,10 @@
      int stream = -1;
      int percent = 100;
      int row = SearchForAlias(crc);
-@@ -288,6 +297,11 @@
-             count = 0;
-         }
-     }
-+    if (status == -2) { // PC: the journal
-+        int pcBank;
-+        SoundGetOneShotBankID(pcBank);
-+        pcJournalRefused(crc, "its bank isn't loaded; one-shot bank", pcBank);
-+    }
-     return status;
- }
- 
+     int count = 0;
+     int firstStream = -1;
+-    int status = -1;
++    int status = pcOldBanksLooking() ? -2 : -1; // PC: -2: the draw for its percentage is done
+     if (row != -1) {
+         if (row > 0) {
+             for (int i = row; i >= 0; i--) {

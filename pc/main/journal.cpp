@@ -12,6 +12,7 @@ namespace {
 
 constexpr int kSecond = 30;       // updates
 constexpr int kAgain = 60 * kSecond;  // before the same sound is told refused again
+constexpr int kOldBank = 1000;    // set apart from the numbers of refusals
 constexpr int kEndLeft = 250;     // ms: a stream that stops with no more left has ended by itself
 constexpr float kSilent = 0.02f;  // volume
 
@@ -32,6 +33,17 @@ std::unordered_map<u32, Stream> g_streams;
 std::unordered_map<unsigned long long, int> g_refused;  // alias and number: the update of its last line
 
 float seconds(int updates) { return static_cast<float>(updates) / kSecond; }
+
+// Whether a line about this sound and number is due: at most one a minute.
+bool isDue(u32 alias, int number) {
+  const auto [it, isNew] =
+      g_refused.try_emplace((static_cast<unsigned long long>(alias) << 32) | static_cast<u32>(number), g_updates);
+  if (!isNew && g_updates - it->second < kAgain) {
+    return false;
+  }
+  it->second = g_updates;
+  return true;
+}
 
 void over(u32 event, const Stream& s, const char* how) {
   pcJournal("stream %u (%08x) in slot %d %s after %.1f s, %.1f s left, loudest %.2f", event, s.alias, s.slot, how,
@@ -114,14 +126,15 @@ extern "C" void pcJournalStreamsDropped(void) {
 extern "C" void pcJournalStreamsPaused(BOOL paused) { g_paused = paused != FALSE; }
 
 extern "C" void pcJournalRefused(u32 alias, const char* why, int number) {
-  const auto [it, isNew] = g_refused.try_emplace((static_cast<unsigned long long>(alias) << 32) | static_cast<u32>(number), g_updates);
-  if (!isNew) {
-    if (g_updates - it->second < kAgain) {
-      return;
-    }
-    it->second = g_updates;
+  if (isDue(alias, number)) {
+    pcJournal("sound %08x REFUSED: %s (%d)", alias, why, number);
   }
-  pcJournal("sound %08x REFUSED: %s (%d)", alias, why, number);
+}
+
+extern "C" void pcJournalOldBank(u32 alias, int bank, int current) {
+  if (isDue(alias, kOldBank + bank)) {
+    pcJournal("sound %08x plays from bank %d, which bank %d has replaced", alias, bank, current);
+  }
 }
 
 void pc::rebootJournal() {

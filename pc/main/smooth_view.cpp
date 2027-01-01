@@ -88,6 +88,7 @@ FrameView g_last{};
 uint64_t g_camera = 0, g_lastCamera = 0;
 u32 g_frameCount = 0;
 std::FILE* g_viewLog = nullptr;
+bool g_lockstep = false;
 
 struct Vec3 {
   double x, y, z;
@@ -341,6 +342,24 @@ void noteShown(const Mat3& shown, const Vec3& eye, bool cut, bool newFrame, cons
   }
 }
 
+// The rotation and the eye a frame is shown with, k of the way from the update before to its own.
+Vec3 shownView(const FrameView& frame, double k, const MouseTotals& motion, Mat3& shown) {
+  const Vec3 from = position(frame.from), to = position(frame.next);
+  if (frame.yawScale != 0.0f || frame.pitchScale != 0.0f) {
+    float yaw, pitch;
+    mouseLookRadians(motion.x - frame.mouseTaken.x, motion.y - frame.mouseTaken.y, &yaw, &pitch);
+    const auto limited = [&](double turn, const f32* limits) {
+      return std::clamp(turn, static_cast<double>(limits[0]), static_cast<double>(limits[1]));
+    };
+    turned(shown, frame.next, limited(yaw * frame.yawScale, frame.limits) - (1.0 - k) * frame.extraYaw,
+           limited(pitch * frame.pitchScale, frame.limits + 2) - (1.0 - k) * frame.extraPitch);
+    addRest(shown, frame.rest, 1.0 - k);
+  } else {
+    slerped(shown, frame.from, frame.next, k);
+  }
+  return {from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k};
+}
+
 // Whether to draw the frame on hand again now, and from where. A new frame is presented here too, by the first call
 // after it is finished (aurora_set_replay_presents).
 bool replay(const void* user, float fix[4][4], uint32_t* waitMicros) {
@@ -373,24 +392,11 @@ bool replay(const void* user, float fix[4][4], uint32_t* waitMicros) {
   const double phase = blend::alphaAt(static_cast<double>(t - frame.frameNs), kUpdateNs);
   const bool objects = objectBlendPending(frame.frame) || vertexBlendPending(frame.frame);
   if (frame.hasView) {
-    MouseTotals motion{};
+    const bool looks = frame.yawScale != 0.0f || frame.pitchScale != 0.0f;
+    const MouseTotals motion = looks ? mouseMotion() : MouseTotals{};
     Mat3 shown;
-    const Vec3 from = position(frame.from), to = position(frame.next);
     const double k = phase;
-    const Vec3 eye = {from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k};
-    if (frame.yawScale != 0.0f || frame.pitchScale != 0.0f) {
-      motion = mouseMotion();
-      float yaw, pitch;
-      mouseLookRadians(motion.x - frame.mouseTaken.x, motion.y - frame.mouseTaken.y, &yaw, &pitch);
-      const auto limited = [&](double turn, const f32* limits) {
-        return std::clamp(turn, static_cast<double>(limits[0]), static_cast<double>(limits[1]));
-      };
-      turned(shown, frame.next, limited(yaw * frame.yawScale, frame.limits) - (1.0 - k) * frame.extraYaw,
-             limited(pitch * frame.pitchScale, frame.limits + 2) - (1.0 - k) * frame.extraPitch);
-      addRest(shown, frame.rest, 1.0 - k);
-    } else {
-      slerped(shown, frame.from, frame.next, k);
-    }
+    const Vec3 eye = shownView(frame, k, motion, shown);
     eyeFix(fix, frame.view, shown, eye);
     zoomFix(fix, frame, k);
     if (!newFrame && (!objects || phase == g_lastPhase) && std::memcmp(fix, g_lastFix, sizeof(g_lastFix)) == 0) {
@@ -506,6 +512,7 @@ void testCapture(const void* user, int index, const uint8_t* rgba, uint32_t widt
 }  // namespace
 
 void initSmoothView(const SmoothOptions& options) {
+  g_lockstep = options.lockstep;
   g_latency = options.latency;
   g_statsNs = now();
   if (!options.testAlphas.empty()) {
@@ -687,3 +694,50 @@ extern "C" void pcReportUpdate(f32 steps) {
 }
 
 extern "C" void pcReportViewCut(void) { pc::g_cut = true; }
+
+namespace pc {
+
+// The eye, the yaw and the pitch a redraw would show at this moment. In lockstep no time passes: as an update begins, which
+// in play is right after the frame before it is shown.
+static Vec3 shownNow(double& yaw, double& pitch) {
+  Mat3 shown;
+  const double k = g_lockstep ? 0.0 : blend::alphaAt(static_cast<double>(now() - g_last.frameNs), kUpdateNs);
+  const Vec3 eye = shownView(g_last, k, mouseMotion(), shown);
+  yaw = std::atan2(-shown[2][1], -shown[2][0]);
+  pitch = std::asin(std::clamp(shown[2][2], -1.0, 1.0));
+  return eye;
+}
+
+}  // namespace pc
+
+extern "C" void pcShownAim(s32 port, f32 eye[3], f32 direction[3]) {
+  using namespace pc;
+  if (port != 0 || !pcShotsAsShown() || !g_last.continuous) {
+    return;
+  }
+  double yaw, pitch;
+  const Vec3 at = shownNow(yaw, pitch);
+  if (distance(at, {eye[0], eye[1], eye[2]}) > kMaxStep) {
+    return;
+  }
+  eye[0] = static_cast<f32>(at.x);
+  eye[1] = static_cast<f32>(at.y);
+  eye[2] = static_cast<f32>(at.z);
+  direction[0] = static_cast<f32>(std::cos(yaw) * std::cos(pitch));
+  direction[1] = static_cast<f32>(std::sin(yaw) * std::cos(pitch));
+  direction[2] = static_cast<f32>(-std::sin(pitch));
+}
+
+// The shot, then the view a redraw would show at this moment. Turned as the camera's rows are: yaw left as it grows, pitch
+// down.
+extern "C" void pcReportShot(s32 port, const f32 start[3], const f32 direction[3]) {
+  using namespace pc;
+  if (g_viewLog == nullptr || port != 0) {
+    return;
+  }
+  double yaw, pitch;
+  const Vec3 eye = shownNow(yaw, pitch);
+  std::fprintf(g_viewLog, "shot,%u,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n", g_frameCount + 1, start[0], start[1],
+               start[2], std::atan2(direction[1], direction[0]), -std::asin(std::clamp(direction[2], -1.0f, 1.0f)), eye.x, eye.y,
+               eye.z, yaw, pitch, g_last.zoomNext);
+}

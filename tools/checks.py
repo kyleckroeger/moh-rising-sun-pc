@@ -23,7 +23,7 @@ DISC is disc 1's image as Windows names it. The checks (all of them by default, 
   pause_multiplayer  the same in a match
   saving     a level's save point, over an earlier save too, and loading from the pause screen
   ends       the screens after a mission and after a match
-  allies     1_5's underground base with allies_stay on and off: Bromley stays till the player goes on, or runs out at once
+  aim        shots while the mouse turns the view, with frames between updates: they must go where the crosshair was shown
   badinput   a disc image cut short, one that isn't one, one another program holds, a missing one; a window too large;
              folders that can't be written; a damaged pipeline cache: a message, never a crash
 
@@ -32,6 +32,7 @@ the game's output. Exit code 0 if all pass.
 """
 import argparse
 import concurrent.futures
+import math
 import os
 import re
 import shutil
@@ -394,24 +395,36 @@ def saving(args):
         "200", "--restart-every", "2500:1,1", frames=3600)
 
 
-def allies(args):
-    """The player is taken into the room, stays and takes the stairs out; the soldiers in it live on."""
-    places = """32:-74.2,55.7,-3.2 93:-70.1,56.7,-3.4 171:-75.9,59.5,-3.2 520:-90,55.8,-3.2 649:-99,57,-5 723:-101.4,62,-7
-                1150:-101.5,63.2,-7 1197:-101.8,69,-9.5 1601:-102.2,76.3,-13.2 1630:-106,75.5,-13.2 1658:-109.6,74.5,-13.3
-                1700:-111.5,73.7,-13.3 2200:-120,91,-13.3 2230:-112,93,-11""".split()
-    for setting, stays in ("on", True), ("off", False):
-        run = Run(args, "allies_" + setting, "--level", "1_5", "--parity", winpath(args.out / ("allies_%s.txt" % setting)),
-                  "--parity-length", "2400", *(o for p in places for o in ("--parity-goto", p)), frames=3600,
-                  prepare=lambda run: (run.user / "settings.ini").write_text("allies_stay = %s\n" % setting))
-        states = {}  # his own, by update: 0 is led by the script
-        for line in (args.out / ("allies_%s.txt" % setting)).read_text().splitlines():
-            if found := re.match(r"PT (\d+) G \d+ team=1 state=(\d) hp=700 does=\S+ at=(-\d+),", line):
-                if int(found[3]) < -10300:  # not the one in the next scene
-                    states[int(found[1])] = int(found[2])
-        stayed = sum(state != 0 for update, state in states.items() if 1700 < update < 2200)
-        left = bool(states) and states[max(states)] == 0
-        yield setting, run.code == 0 and left and (stayed > 50 if stays else not stayed), \
-            f"{stayed} records of him in the room on his own, then {'leaves' if left else 'does not leave'}"
+def aim(args):
+    """Clicks in 1_4 while the mouse turns, each shot against the view that the last redraw before it showed."""
+    keys = [f"{f}:a" for f in range(30, 440, 40)] + [f"{f}:key=Mouse1" for f in range(520, 800, 40)]
+    keys += [f"{f}:mouse{axis}={step if f // 50 % 2 else -step}" for f in range(500, 800) for axis, step in (("x", 60), ("y", 10))]
+    log = args.out / "aim.csv"
+    run = Run(args, "aim", "--level", "1_4", "--smooth-motion", "on", "--blend-test", "0.5", "--blend-test-from", "999999",
+              "--dump-frames", winpath(args.out), "--dump-every", "100000", "--view-log", winpath(log),
+              "--press", ",".join(keys), frames=820)
+    views, off = {}, []
+    for cells in (line.split(",") for line in log.read_text().splitlines()[1:]):
+        if cells[0] != "shot":
+            views[int(cells[0])] = [float(cell) for cell in cells[8:12]]  # the next frame's yaw and pitch; the mouse's turn
+    for cells in (line.split(",") for line in log.read_text().splitlines()[1:]):
+        if cells[0] == "shot" and int(cells[1]) in views and int(cells[1]) - 1 in views:
+            before, mouse = views[int(cells[1]) - 1], views[int(cells[1])][2:]
+            off += [abs(math.remainder(float(cells[5 + i]) - before[i] - mouse[i], math.tau)) for i in (0, 1)]
+    worst = math.degrees(max(off, default=9))
+    yield "mouse", run.code == 0 and len(off) >= 10 and worst < 0.02, f"{len(off) // 2} shots, {worst:.3f} degrees off at most"
+    # Turning with the stick while walking sideways, each shot against the view on screen at that moment.
+    keys = [f"{f}:a" for f in range(30, 440, 40)] + ["500-800:lookright", "500-800:strafeleft"]
+    keys += [f"{f}-{f + 6}:r" for f in range(520, 800, 40)]
+    log = args.out / "aim_stick.csv"
+    run = Run(args, "aim_stick", "--level", "1_4", "--smooth-motion", "on", "--blend-test", "0.5", "--blend-test-from", "999999",
+              "--dump-frames", winpath(args.out), "--dump-every", "100000", "--view-log", winpath(log),
+              "--press", ",".join(keys), frames=820)
+    shots = [[float(cell) for cell in line.split(",")[2:12]] for line in log.read_text().splitlines() if line[:5] == "shot,"]
+    turn = math.degrees(max((abs(math.remainder(s[3] - s[8], math.tau)) for s in shots), default=0))
+    step = max((math.dist(s[:3], s[5:8]) for s in shots), default=0)
+    yield "stick, walking sideways", run.code == 0 and len(shots) >= 7 and turn < 0.02 and step < 0.001, \
+        f"{len(shots)} shots, {turn:.2f} degrees and {step * 100:.1f} cm off at most"
 
 
 def ends(args):
@@ -486,7 +499,7 @@ def badinput(args):
 
 CHECKS = {check.__name__: check for check in (
     campaign, disc2, multiplayer, restarts, menus, menus_options, menus_missions, menus_multiplayer, pause,
-    pause_multiplayer, saving, ends, allies, badinput)}
+    pause_multiplayer, saving, ends, aim, badinput)}
 
 
 def main():

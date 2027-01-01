@@ -277,7 +277,7 @@ index ac91e99..33646b1 100644
  void aurora_set_timescale(float scale);
  
 diff --git a/include/aurora/gfx.h b/include/aurora/gfx.h
-index 94504b1..995aa0a 100644
+index 94504b1..127b232 100644
 --- a/include/aurora/gfx.h
 +++ b/include/aurora/gfx.h
 @@ -6,6 +6,7 @@
@@ -288,7 +288,7 @@ index 94504b1..995aa0a 100644
  #include "stdint.h"
  #endif
  
-@@ -29,9 +30,30 @@ typedef struct {
+@@ -29,9 +30,33 @@ typedef struct {
  } AuroraStats;
  
  const AuroraStats* aurora_get_stats();
@@ -310,6 +310,9 @@ index 94504b1..995aa0a 100644
 +// Waits until every pipeline queued so far has compiled (at start: every one in the pipeline cache), or timeoutMs
 +// passes. True if they all have.
 +bool aurora_wait_for_pipelines(uint32_t timeoutMs);
++// Inside a frame: waits until the next one could begin at once, as aurora_begin_frame otherwise waits for the graphics
++// card to be done with an earlier one, or until timeoutMs have passed. True if it could. On any thread.
++bool aurora_wait_for_next_frame(uint32_t timeoutMs);
  float aurora_get_fps();
  
  void aurora_enable_vsync(bool enabled);
@@ -1165,7 +1168,7 @@ index 1920bc8..63160c2 100644
  void encode_op(wgpu::CommandEncoder& encoder, FramePacket& frame, const FrameOp& op);
  }
 diff --git a/lib/gfx/frame.cpp b/lib/gfx/frame.cpp
-index 82e25ea..b57623d 100644
+index 82e25ea..bbed488 100644
 --- a/lib/gfx/frame.cpp
 +++ b/lib/gfx/frame.cpp
 @@ -1,5 +1,6 @@
@@ -2353,6 +2356,22 @@ index 82e25ea..b57623d 100644
    std::lock_guard lock{g_presentStatsMutex};
    g_presentTimes.push_back(now);
    prune_present_times(now);
+@@ -751,3 +1850,15 @@ float calculate_fps() noexcept {
+ 
+ const AuroraStats* aurora_get_stats() { return &aurora::gfx::detail::resources().stats; }
+ float aurora_get_fps() { return aurora::gfx::calculate_fps(); }
++
++bool aurora_wait_for_next_frame(uint32_t timeoutMs) {
++  using namespace aurora::gfx;
++  const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds{timeoutMs};
++  while (g_frameSlots.free_count() == 0 || g_stagingSlots.free_count() == 0) {
++    if (std::chrono::steady_clock::now() >= end) {
++      return false;
++    }
++    wait_for_gpu_progress(std::chrono::microseconds{100});
++  }
++  return true;
++}
 diff --git a/lib/gfx/frame.hpp b/lib/gfx/frame.hpp
 index 9e1152c..a1830eb 100644
 --- a/lib/gfx/frame.hpp
@@ -2476,7 +2495,7 @@ index a49f144..7a6f99f 100644
  
  } // namespace aurora::gfx::detail
 diff --git a/lib/gfx/pipeline_cache.cpp b/lib/gfx/pipeline_cache.cpp
-index 46a9903..b0b6107 100644
+index 46a9903..356ef71 100644
 --- a/lib/gfx/pipeline_cache.cpp
 +++ b/lib/gfx/pipeline_cache.cpp
 @@ -13,6 +13,7 @@
@@ -2506,7 +2525,16 @@ index 46a9903..b0b6107 100644
  static std::atomic_bool g_pipelineThreadEnd = false;
  static std::condition_variable g_pipelineQueueCv;
  static std::condition_variable g_pipelineReadyCv;
-@@ -103,6 +107,36 @@ static std::deque<PipelineCacheWrite> g_pipelineCacheWriteQueue;
+@@ -90,6 +94,8 @@ static std::optional<uint64_t> g_pipelineLayoutKey;
+ static std::deque<PendingPipeline> g_pipelineQueue;
+ static std::deque<PendingPipeline> g_backgroundPipelineQueue;
+ static absl::flat_hash_set<PipelineRef> g_pendingPipelines;
++// Of those, or just done, what a draw that must not be left out has been recorded with (get_pipeline)
++static absl::flat_hash_set<PipelineRef> g_awaitedPipelines;
+ static std::atomic_bool g_gpuCachePrunePending = false;
+ 
+ static sqlite3* g_pipelineCacheDb = nullptr;
+@@ -103,6 +109,36 @@ static std::deque<PipelineCacheWrite> g_pipelineCacheWriteQueue;
  static bool g_pipelineCacheWriterStop = false;
  static int g_sdlVfsRegisterResult = SQLITE_ERROR;
  
@@ -2543,15 +2571,7 @@ index 46a9903..b0b6107 100644
  static SdlVfsSqliteFile* sdl_vfs_file(sqlite3_file* file) { return reinterpret_cast<SdlVfsSqliteFile*>(file); }
  
  static sqlite3_vfs* default_vfs(sqlite3_vfs* vfs) { return static_cast<sqlite3_vfs*>(vfs->pAppData); }
-@@ -460,16 +494,40 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
-   bool createdPipeline = false;
-   uint32_t pipelineCount = 0;
-   bool queued = false;
-+  // A draw that waits compiles its pipeline itself, at once, rather than waiting for the compile threads to get to
-+  // it behind what they're doing (the whole cache, at start).
-+  std::optional<NewPipelineCallback> compileHere;
-   {
-     std::scoped_lock guard{g_pipelineMutex};
+@@ -465,11 +501,27 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
      auto pipelineIt = g_pipelines.find(runtimeKey);
      if (pipelineIt != g_pipelines.end()) {
        pipelineReady = true;
@@ -2560,22 +2580,17 @@ index 46a9903..b0b6107 100644
 +    }
 +    if (pipelineReady) {
 +    } else if (blocking && g_hasPipelineThread) {
++      // Compiled first, by a compile thread or by get_pipeline, whichever gets to it: the draw is only recorded here,
++      // and doesn't need its pipeline until it is encoded. Waiting here would hold up whoever waits for the recording.
++      g_awaitedPipelines.insert(runtimeKey);
 +      if (g_pendingPipelines.contains(runtimeKey)) {
-+        // Still queued: take it (it stays pending, so nothing queues it again meanwhile). Otherwise a compile
-+        // thread has it already, and the wait below is for that.
-+        for (auto* queue : {&g_pipelineQueue, &g_backgroundPipelineQueue}) {
-+          auto it = find_pending_pipeline(*queue, runtimeKey);
-+          if (it != queue->end()) {
-+            compileHere = std::move(it->create);
-+            queue->erase(it);
-+            queued = true;
-+            break;
-+          }
-+        }
++        promote_pending_pipeline(runtimeKey, priority);
 +      } else {
-+        compileHere = std::move(cb);
++        g_pipelineQueue.emplace_front(PendingPipeline{.hash = runtimeKey, .create = std::move(cb)});
 +        g_pendingPipelines.insert(runtimeKey);
++        ++queuedPipelines;
 +      }
++      notifyWorker = true;
      } else if (g_pendingPipelines.contains(runtimeKey)) {
        if (blocking && !g_hasPipelineThread) {
          auto pending = take_pending_pipeline(runtimeKey);
@@ -2585,7 +2600,7 @@ index 46a9903..b0b6107 100644
            pipelineCount = result.pipeline_count();
            g_pipelines.try_emplace(runtimeKey, std::move(result));
            pipelineReady = true;
-@@ -482,7 +540,7 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
+@@ -482,7 +534,7 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
          notifyWorker = priority != PipelinePriority::Background;
        }
      } else if (!g_hasPipelineThread && (blocking || g_pipelinesPerFrame < BuildPipelinesPerFrame)) {
@@ -2594,43 +2609,18 @@ index 46a9903..b0b6107 100644
        pipelineCount = result.pipeline_count();
        g_pipelines.try_emplace(runtimeKey, std::move(result));
        pipelineReady = true;
-@@ -510,6 +568,22 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
-     }
+@@ -518,10 +570,6 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
+     g_pipelineQueueCv.notify_one();
    }
  
-+  if (compileHere) {
-+    const auto start = std::chrono::steady_clock::now();
-+    auto result = compile_pipeline(*compileHere);
-+    pipelineCount = result.pipeline_count();
-+    {
-+      std::lock_guard lock{g_pipelineMutex};
-+      g_pipelines.try_emplace(runtimeKey, std::move(result));
-+      g_pendingPipelines.erase(runtimeKey);
-+    }
-+    pipelineReady = true;
-+    createdPipeline = true;
-+    const uint64_t us = elapsed_us(start);
-+    g_statWaitUs.fetch_add(us, std::memory_order_relaxed);
-+    stat_max(g_statMaxWaitUs, us);
-+  }
-+
-   if (createdPipeline) {
-     notify_pipeline_ready(queued, pipelineCount);
-   }
-@@ -519,8 +593,12 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, NewPipelineCallbac
-   }
- 
-   if (blocking && !pipelineReady) {
-+    const auto start = std::chrono::steady_clock::now();
-     std::unique_lock lock{g_pipelineMutex};
-     g_pipelineReadyCv.wait(lock, [=] { return g_pipelines.contains(runtimeKey) || g_pipelineThreadEnd; });
-+    const uint64_t us = elapsed_us(start);
-+    g_statWaitUs.fetch_add(us, std::memory_order_relaxed);
-+    stat_max(g_statMaxWaitUs, us);
-   }
+-  if (blocking && !pipelineReady) {
+-    std::unique_lock lock{g_pipelineMutex};
+-    g_pipelineReadyCv.wait(lock, [=] { return g_pipelines.contains(runtimeKey) || g_pipelineThreadEnd; });
+-  }
    return runtimeKey;
  }
-@@ -727,6 +805,9 @@ static bool prepare_pipeline_cache_db() {
+ 
+@@ -727,6 +775,9 @@ static bool prepare_pipeline_cache_db() {
      return false;
    }
  
@@ -2640,7 +2630,7 @@ index 46a9903..b0b6107 100644
    ret = sqlite::exec(g_pipelineCacheDb, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
    if (ret != SQLITE_OK) {
      Log.error("Failed to set pipeline cache pragmas: {}", sqlite3_errmsg(g_pipelineCacheDb));
-@@ -794,7 +875,7 @@ INSERT INTO aurora_schema VALUES ({});)",
+@@ -794,7 +845,7 @@ INSERT INTO aurora_schema VALUES ({});)",
    }
  
    ret = sqlite3_prepare_v3(g_pipelineCacheDb,
@@ -2649,7 +2639,7 @@ index 46a9903..b0b6107 100644
                             "WHERE type = ? AND config_version = ? "
                             "ORDER BY first_frame_used ASC, rowid ASC",
                             -1, SQLITE_PREPARE_PERSISTENT, &g_pipelineCacheLoadStmt, nullptr);
-@@ -960,17 +1041,16 @@ static void pipeline_worker() {
+@@ -960,17 +1011,16 @@ static void pipeline_worker() {
    tracy::SetThreadName("Pipeline compilation thread");
  #endif
  
@@ -2672,7 +2662,7 @@ index 46a9903..b0b6107 100644
        } else if (g_pipelineQueue.empty() && g_backgroundPipelineQueue.empty()) {
          return;
        }
-@@ -981,13 +1061,12 @@ static void pipeline_worker() {
+@@ -981,13 +1031,12 @@ static void pipeline_worker() {
        pending = std::move(source.front());
        source.pop_front();
      }
@@ -2687,7 +2677,7 @@ index 46a9903..b0b6107 100644
      }
      if (!g_hasPipelineThread) {
        g_pipelinesPerFrame += std::max(1u, pipelineCount);
-@@ -1016,6 +1095,7 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
+@@ -1016,6 +1065,7 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
    }
  
    size_t acceptedRows = 0;
@@ -2695,7 +2685,7 @@ index 46a9903..b0b6107 100644
    while ((ret = sqlite3_step(g_pipelineCacheLoadStmt)) == SQLITE_ROW) {
      const auto* configBlob = static_cast<const uint8_t*>(sqlite3_column_blob(g_pipelineCacheLoadStmt, 0));
      const auto configSize = sqlite3_column_bytes(g_pipelineCacheLoadStmt, 0);
-@@ -1029,6 +1109,13 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
+@@ -1029,6 +1079,13 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
      if (config.version != configVersion) {
        continue;
      }
@@ -2709,7 +2699,7 @@ index 46a9903..b0b6107 100644
  
      remember_pipeline_config(type, config, firstFrameUsed, false);
      ++acceptedRows;
-@@ -1039,6 +1126,9 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
+@@ -1039,6 +1096,9 @@ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersio
      pipeline_cache_abort();
    }
  
@@ -2719,7 +2709,7 @@ index 46a9903..b0b6107 100644
    sqlite3_reset(g_pipelineCacheLoadStmt);
    sqlite3_clear_bindings(g_pipelineCacheLoadStmt);
    return acceptedRows;
-@@ -1146,7 +1236,11 @@ void initialize_pipeline_cache() {
+@@ -1146,7 +1206,11 @@ void initialize_pipeline_cache() {
      g_hasPipelineThread = false;
    } else {
      g_hasPipelineThread = true;
@@ -2732,7 +2722,7 @@ index 46a9903..b0b6107 100644
    }
  
    const size_t loadedCount = load_pipeline_cache();
-@@ -1165,7 +1259,10 @@ void shutdown_pipeline_cache() {
+@@ -1165,7 +1229,10 @@ void shutdown_pipeline_cache() {
      g_pipelineThreadEnd = true;
      g_pipelineQueueCv.notify_all();
      g_pipelineReadyCv.notify_all();
@@ -2744,7 +2734,54 @@ index 46a9903..b0b6107 100644
    }
    g_hasPipelineThread = false;
  
-@@ -1204,6 +1301,7 @@ bool get_pipeline(PipelineRef ref, CompiledPipeline& pipeline) {
+@@ -1180,6 +1247,7 @@ void shutdown_pipeline_cache() {
+   g_pipelineQueue.clear();
+   g_backgroundPipelineQueue.clear();
+   g_pendingPipelines.clear();
++  g_awaitedPipelines.clear();
+ 
+   queuedPipelines = 0;
+   createdPipelines = 0;
+@@ -1200,10 +1268,46 @@ void end_pipeline_frame() {
+   }
+ }
+ 
++// Waits for a pipeline that a draw asked for with Blocking: compiles it here if no compile thread has taken it yet, as
++// they may be busy with the whole cache (at start).
++static void await_pipeline(PipelineRef ref) {
++  std::unique_lock lock{g_pipelineMutex};
++  if (g_awaitedPipelines.erase(ref) == 0 || g_pipelines.contains(ref)) {
++    return;
++  }
++  const auto start = std::chrono::steady_clock::now();
++  std::optional<NewPipelineCallback> compileHere;
++  for (auto* queue : {&g_pipelineQueue, &g_backgroundPipelineQueue}) {
++    auto it = find_pending_pipeline(*queue, ref);
++    if (it != queue->end()) {
++      compileHere = std::move(it->create);
++      queue->erase(it);  // it stays pending, so nothing queues it again meanwhile
++      break;
++    }
++  }
++  if (compileHere) {
++    lock.unlock();
++    auto result = compile_pipeline(*compileHere);
++    const uint32_t pipelineCount = result.pipeline_count();
++    lock.lock();
++    g_pipelines.try_emplace(ref, std::move(result));
++    g_pendingPipelines.erase(ref);
++    lock.unlock();
++    notify_pipeline_ready(true, pipelineCount);
++  } else {
++    g_pipelineReadyCv.wait(lock, [=] { return g_pipelines.contains(ref) || g_pipelineThreadEnd; });
++  }
++  const uint64_t us = elapsed_us(start);
++  g_statWaitUs.fetch_add(us, std::memory_order_relaxed);
++  stat_max(g_statMaxWaitUs, us);
++}
++
+ bool get_pipeline(PipelineRef ref, CompiledPipeline& pipeline) {
++  await_pipeline(ref);
    std::lock_guard guard{g_pipelineMutex};
    const auto it = g_pipelines.find(ref);
    if (it == g_pipelines.end() || !it->second.main) {
@@ -2752,7 +2789,7 @@ index 46a9903..b0b6107 100644
      return false;
    }
    pipeline = it->second;
-@@ -1211,3 +1309,30 @@ bool get_pipeline(PipelineRef ref, CompiledPipeline& pipeline) {
+@@ -1211,3 +1315,30 @@ bool get_pipeline(PipelineRef ref, CompiledPipeline& pipeline) {
  }
  
  } // namespace aurora::gfx
@@ -4236,6 +4273,21 @@ index 67f7252..5a74017 100644
 +void render_game_layer(const wgpu::RenderPassEncoder& pass, const DrawData& layer, wgpu::TextureFormat format,
 +                       uint32_t width, uint32_t height) noexcept;
  } // namespace aurora::imgui
+diff --git a/lib/input/legacy.cpp b/lib/input/legacy.cpp
+index 2cc38bf..4f6e8e6 100644
+--- a/lib/input/legacy.cpp
++++ b/lib/input/legacy.cpp
+@@ -37,8 +37,8 @@ constexpr std::array<PADButtonMapping, PAD_BUTTON_COUNT> g_defaultButtonsStandar
+ 
+ constexpr std::array<PADButtonMapping, PAD_BUTTON_COUNT> g_defaultButtonsXBox360{{
+     {SDL_GAMEPAD_BUTTON_SOUTH, PAD_BUTTON_A},
+-    {SDL_GAMEPAD_BUTTON_EAST, PAD_BUTTON_X},
+-    {SDL_GAMEPAD_BUTTON_WEST, PAD_BUTTON_B},
++    {SDL_GAMEPAD_BUTTON_EAST, PAD_BUTTON_B},
++    {SDL_GAMEPAD_BUTTON_WEST, PAD_BUTTON_X},
+     {SDL_GAMEPAD_BUTTON_NORTH, PAD_BUTTON_Y},
+     {SDL_GAMEPAD_BUTTON_START, PAD_BUTTON_START},
+     {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, PAD_TRIGGER_Z},
 diff --git a/lib/input/profiles.cpp b/lib/input/profiles.cpp
 index 05a4a99..21345de 100644
 --- a/lib/input/profiles.cpp

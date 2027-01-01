@@ -1,14 +1,15 @@
 --- a/src/ui/pumhandler.cpp
 +++ b/src/ui/pumhandler.cpp
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  // pumhandler.cpp: the pop-up messages and subtitles on the screen, their queue and the tables their texts come from.
  // AI-assisted reconstruction from GR8E69, with Medal of Honor: Frontline as a semantic reference. See docs/Objectives.md,
  // docs/research/frontend-popup-display.md and docs/research/popup-loop.md.
++#include <pc/prompts.h>  // PC
 +#include <pc/widescreen.h>  // PC
  #include "profile.h"
  #include <map>
  #include "DwiContainers.h"
-@@ -190,7 +191,9 @@
+@@ -190,7 +192,9 @@
                  sprite->scaleVertical = 0;
                  sprite->scaleHorizontal = 0;
              }
@@ -18,7 +19,7 @@
          }
  
          int subtitles = 0;
-@@ -216,7 +219,9 @@
+@@ -216,7 +220,9 @@
                  sprite->scaleVertical = 0;
                  sprite->scaleHorizontal = 0;
              }
@@ -28,3 +29,12 @@
          }
      }
  
+@@ -242,6 +248,8 @@
+                 if (group != 1) {
+                     if (g_scene.GetPlayer(0)->hud.letterboxState)
+                         break;
++                    if (popups[group][i].Get_r() != 115 && pcPromptHidden(popups[group][i].GetString()))  // PC: 115 is a hint asked for
++                        break;
+                     if (!g_bInMultiplayerMode) {
+                         if (i != newest) {
+                             if (popups[group][i].Get_r() == 115)
