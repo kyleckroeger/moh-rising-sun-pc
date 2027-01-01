@@ -1,0 +1,25 @@
+--- a/src/shell/VolumeKnobs.cpp
++++ b/src/shell/VolumeKnobs.cpp
+@@ -1,5 +1,6 @@
+ // VolumeKnobs.cpp: the two volume sliders. Names come from the symbol table; which knob is which follows
+ // SoundGetVolumes's parameter names, themselves inferred.
++#include <pc/menu_mouse.h> // PC
+ #include "FEString.h"
+ #include "FESimpleImage.h"
+ #include "profile.h"
+@@ -28,6 +29,7 @@
+     if (knob == VolumeKnobMusic)
+         volume = &music;
+     *volume += 0.1f;
++    pcMenuSliderValue(volume); // PC: straight to the pointer
+     if (!(*volume <= 1.0f))
+         *volume = 1.0f;
+     else
+@@ -46,6 +48,7 @@
+     if (knob == VolumeKnobMusic)
+         volume = &music;
+     *volume -= 0.1f;
++    pcMenuSliderValue(volume); // PC
+     if (!(*volume >= 0.0f))
+         *volume = 0.0f;
+     else

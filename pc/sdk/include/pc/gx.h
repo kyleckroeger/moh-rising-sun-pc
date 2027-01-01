@@ -17,6 +17,13 @@ typedef void (*PCGXCopyHook)(void);
 PCGXCopyHook pcGXSetCopyHook(PCGXCopyHook hook);
 void pcGXCopyDisp(void* dest, GXBool clear);
 
+/* GXDrawDone, which on the GameCube puts the thread to sleep until the graphics
+ * chip's interrupt: Aurora's blocks the host thread with the whole game on it, for
+ * as long as a shader takes to compile, and the sound runs dry. Aurora only takes
+ * commands for it inside a frame: the platform says when one is open. */
+void pcGXDrawDone(void);
+void pcGXSetFrameOpen(BOOL open);
+
 /* The write-gather pipe pointed at memory instead of the graphics FIFO. On the
  * GameCube that streams whole cache lines to RAM; here pcWGPipe's writes go to
  * the address, big-endian, as the hardware's would. */

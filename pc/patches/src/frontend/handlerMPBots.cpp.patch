@@ -1,0 +1,61 @@
+--- a/src/frontend/handlerMPBots.cpp
++++ b/src/frontend/handlerMPBots.cpp
+@@ -436,11 +436,48 @@
+     return 0;
+ }
+ 
+-int HandlerMPBotChild::HandleEvent(unsigned int event, FEObject *, unsigned int) {
++void HandlerMPBotChild::PCPoint(FEObject *pointed) {
++    int mask = package->controlMask, toColumn = 0, toRow = 2;
++    for (int i = 0; i < 8; ++i) {
++        sprintf(temp, "PlayerButton%d", i + 1);
++        sprintf(temp2, "TeamButton%d", i + 1);
++        if (!strcasecmp(pointed->name, temp) || !strcasecmp(pointed->name, temp2)) {
++            toColumn = i % 4;
++            toRow = i / 4;
++        }
++    }
++    if (PlayerBoxes[toColumn][toRow].owner && PlayerBoxes[toColumn][toRow].owner != mask) return; // another player's
++    for (int i = 0; i < 4; ++i)
++        for (int j = 0; j < 3; ++j)
++            if (PlayerBoxes[i][j].owner == mask) PlayerBoxes[i][j].owner = 0;
++    PlayerBoxes[toColumn][toRow].owner = mask;
++    if (toRow == 2)
++        for (int i = 0; i < 4; ++i) PlayerBoxes[i][2].owner = mask;
++    FEObject *from = package->currentButton;
++    if (from) SetScript(package, from->hash, from->hash == FEHashUpper("ReadyButton") ? "Hide" : "NoFlashHide");
++    editing = 0;
++    column = toColumn;
++    row = toRow;
++    package->SetCurrentButton(engine, pointed, false);
++    SetScript(package, pointed->hash, toRow == 2 ? "Highlight" : "NoFlash");
++    g_Shell.PlayShellSound((EShellSoundType)10);
++}
++int HandlerMPBotChild::HandleEvent(unsigned int event, FEObject *pointed, unsigned int value) {
+     static FEColor mywhite(0xffffffff);
+     static unsigned int uREADY = FEHashUpper("ReadyButton");
+     int direction;
+     FEObject *button = package->currentButton;
++    if (event == FEHashUpper("PC Pointer")) { // PC: the mouse is on a player, a team or DONE, as though moved there
++        PCPoint(pointed);
++        return 0;
++    }
++    if (event == FEHashUpper("PC Edit") && button) { // PC: a click changes the character or the team: one press, or a few
++        static int before;
++        if (value) before = editing;
++        editing = value ? 1 : before;
++        SetScript(package, button->hash, editing ? "Flash" : "NoFlash");
++        return 0;
++    }
+     if (event == FEHashUpper("ToggleEditMode") && button) {
+         if (uREADY == button->hash) {
+             engine->QueueMessage(FEHashUpper("MPBot Parent Close"), 0, package, (FEObject *)-2, 0);
+@@ -506,6 +543,8 @@
+                 } else {
+                     sprintf(temp, "PlayerButton%d", column + row * 4 + 1);
+                     SetScript(package, temp, "NoFlashHide");
++                    sprintf(temp, "TeamButton%d", column + row * 4 + 1); // PC: where the mouse may have put it
++                    SetScript(package, temp, "NoFlashHide");
+                 }
+                 column = next % 4;
+                 row = next / 4;

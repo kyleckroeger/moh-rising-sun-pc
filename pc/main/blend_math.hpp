@@ -87,14 +87,52 @@ struct Step {
 Step stepBetween(const Parts& a, const Parts& b);
 bool withinLimits(const Step& step, const Limits& limits);
 
+// Any matrix as a rotation after a stretch, m = R * stretch (its polar decomposition): what is left of a weighted sum of
+// bones' matrices is near a rotation. False if it is degenerate, mirrored or not finite.
+bool polar(const double m[3][3], Quat& q, double stretch[3][3]);
+
+// A rigid move from (a, ta) to (b, tb) along its screw: one turn about a line and a slide along it. Something swung round
+// goes along its arc, where blending its turn and its place apart would cut the corner.
+struct Screw {
+  SlerpPlan turn;
+  double from[3]{}, to[3]{}, centre[3]{}, slide[3]{};
+  Quat start;         // a's inverse, to turn back from
+  bool line = true;  // hardly turns: its place goes straight
+};
+Screw prepareScrew(const Quat& a, const double ta[3], const Quat& b, const double tb[3]);
+void screwAt(const Screw& screw, double alpha, Quat& q, double t[3]);
+
 // alpha from the time since the frame was handed over, in update periods: [0, 1], never past either end.
 double alphaAt(double sinceFrameNs, double updateNs);
 
-// The rigid transform taking the frame before's eye space to this frame's: D = V_N * V_{N-1}^-1, for world-to-eye
-// views V made of a rotation and a translation. An object at P in the frame before's eye space was at D * P in this
+// The transform taking the frame before's eye space to this frame's: D = V_N * V_{N-1}^-1, for world-to-eye views V:
+// a rotation, give or take the little a moving carrier shrinks it, and a translation. An object at P in the frame before's eye space was at D * P in this
 // frame's.
 void eyeChange(const double viewNow[3][4], const double viewBefore[3][4], double out[3][4]);
 // out = a * b for 3x4 affine matrices.
 void multiply(const double a[3][4], const double b[3][4], double out[3][4]);
+
+// The inverse of a 3x4 affine matrix (all zero where it is singular), and a point moved by one.
+void invert(const double m[3][4], double out[3][4]);
+void transform(const double m[3][4], const double v[3], double out[3]);
+
+// A skeleton's bone from one pose to the next. Its matrix takes the model's rest pose to the eye. It turns about its own
+// joint, and the joint stays where its parent's bone has it, so neighbours never come apart on the way.
+struct BoneMove {
+  int parent;  // its parent's place in the same list, before its own; -1: none
+  bool whole;  // can't be taken apart: blended number by number
+  SlerpPlan turn;
+  double stretchFrom[3][3], stretchTo[3][3];
+  double joint[3];                // in the model's rest pose
+  double hangFrom[3], hangTo[3];  // the joint in its parent's rest pose; in eye space if it has none
+  double from[3][4], to[3][4];
+};
+struct Matrix {
+  double m[3][4];
+};
+void prepareBone(BoneMove& bone, const double from[3][4], const double jointFrom[3], const double to[3][4],
+                 const double jointTo[3], int parent, const BoneMove* bones);
+// parentNow: the parent's at the same alpha, or null.
+void boneAt(const BoneMove& bone, const Matrix* parentNow, double alpha, Matrix& out);
 
 }  // namespace pc::blend

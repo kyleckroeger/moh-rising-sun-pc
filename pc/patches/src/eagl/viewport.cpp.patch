@@ -59,10 +59,20 @@
          view->BeginView();
      previous = 0;
  }
-@@ -327,6 +326,20 @@
+@@ -321,12 +320,29 @@
+     transform->BuildMatrix(&EAGLInternal::gGlobalViewMatrix);
+     transform->TransformPoint(center, p);
+     float d = p.z + privateData.nearClip;
+-    if (d > radius)
++    const bool pcAllRound = privateData.projectionType == 0 && pcWideAllRound();  // PC
++    if (d > radius && !pcAllRound)
+         return false;
+     d = p.z + privateData.farClip;
      d = -d;
      if (d > radius)
          return false;
++    if (pcAllRound)
++        return true;
 +    if (privateData.projectionType == 0 && pcWideGuard()) {
 +        // PC: the wide pass tests against the whole screen's sides (pc/widescreen.h), as below.
 +        f32 scale[2];

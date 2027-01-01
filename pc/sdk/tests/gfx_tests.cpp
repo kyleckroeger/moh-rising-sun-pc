@@ -97,6 +97,36 @@ TEST(gfx, objects_stay_where_they_are) {
   CHECK(values[0] == 1.0f && values[1] == -2.0f);
 }
 
+// A scene drawn on the side leaves the texture objects as they were, set up again in it or changed in place.
+TEST(gfx, textures_are_put_back) {
+  int owners[300];  // more than a block
+  pc::GxTexture* textures[300];
+  for (int i = 0; i < 300; ++i) {
+    textures[i] = pc::gxNewTexture(&owners[i]);
+    textures[i]->tex.dummy[0] = 100 + i;
+    textures[i]->tlut.dummy[0] = 1000 + i;
+  }
+  g_destroyed = 0;
+  pc::gxTexturesKeep();
+  CHECK(pc::gxNewTexture(&owners[1]) == textures[1]);
+  CHECK(g_destroyed == 0 && textures[1]->tex.dummy[0] == 0);  // Aurora keeps the one that comes back
+  textures[1]->tex.dummy[0] = 7;
+  pc::gxNewTexture(&owners[1])->tex.dummy[0] = 8;
+  CHECK(g_destroyed == 1);
+  textures[290]->tex.dummy[0] = 9;
+  int added;
+  pc::GxTexture* fresh = pc::gxNewTexture(&added);
+  fresh->tex.dummy[0] = 10;
+  pc::gxTexturesPutBack();
+  CHECK(g_destroyed == 3);  // the second one of owners[1], and the new one
+  for (int i = 0; i < 300; ++i) {
+    CHECK(textures[i]->tex.dummy[0] == static_cast<u32>(100 + i) &&
+          textures[i]->tlut.dummy[0] == static_cast<u32>(1000 + i));
+  }
+  CHECK(fresh->tex.dummy[0] == 0 && pc::gxNewTexture(&added) == fresh);
+  CHECK(pc::gxNewTexture(&owners[1]) == textures[1] && g_destroyed == 5);  // as ever, outside such a scene
+}
+
 extern "C" void SkinGeneratePosAndNormalMatrices(void* records, unsigned int count, void* palette, void* transform);
 
 // A point moved by the loaded matrix must be the weighted mean of the point moved by each bone, then by the view.

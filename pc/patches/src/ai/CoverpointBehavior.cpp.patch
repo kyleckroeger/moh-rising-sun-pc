@@ -18,3 +18,48 @@
          stopping = 1;
      }
  }
+@@ -161,7 +161,7 @@
+         return 1;
+     case 2:
+     case 3:
+-        if (arrived)
++        if (arrived && coverPoint) // PC: a script may have left it
+             return coverPoint->GetStyle() != 4 && coverPoint->GetStyle() != 5;
+         break;
+     case 1:
+@@ -255,6 +255,8 @@
+ }
+ 
+ int CCoverpointBehavior::StartCoverPointWalk() {
++    if (!coverPoint) // PC: a script may have left it; as when it can't be reached
++        return 0;
+     aiObject->locomotion.StopWalkByType(PathWalkTypeSpline);
+     arrived = 0;
+     aiObject->splinePath.StopSplinePathWalk();
+@@ -361,6 +363,8 @@
+ 
+ float CCoverpointBehavior::GetAIValueByName(const char *name) {
+     if (!strcmp(name, "CoverpointPeek")) {
++        if (!coverPoint) // PC: left already; the default below
++            return 3.0f;
+         switch (coverPoint->GetStyle()) {
+         case 1:
+             return 0.0f;
+@@ -377,6 +381,8 @@
+         }
+     }
+     if (!strcmp(name, "CoverpointDirection")) {
++        if (!coverPoint) // PC: left already
++            return 0.0f;
+         CVector3 delta, forward, right, position;
+         aiObject->GetSceneNode()->GetForward(forward);
+         aiObject->GetSceneNode()->GetRightward(right);
+@@ -403,6 +409,8 @@
+ void CCoverpointBehavior::StopCoverPointWalk() { aiObject->locomotion.walkType = 0; }
+ 
+ void CCoverpointBehavior::ForceMoveTargetUpdate() {
++    if (!coverPoint) // PC: the event sent before this may have left it
++        return;
+     coverPoint->GetModifiedPosition(moveTarget);
+     aiObject->locomotion.objectivePosition = moveTarget;
+     ((CAnimObject *)soldier->soldierObject)->SetMoveTarget(aiObject->locomotion.GetCurrentObjectivePosition());

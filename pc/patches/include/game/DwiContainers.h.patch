@@ -1,0 +1,11 @@
+--- a/include/game/DwiContainers.h
++++ b/include/game/DwiContainers.h
+@@ -165,6 +165,8 @@
+         list_node<T> *after = position.node;
+         list_node<T> *before = after->prev;
+         list_node<T> *n = freeList;
++        if (!n) // PC: the list is full and the value is left out; the original writes it to address 0
++            return end();
+         freeList = n->next;
+         n->prev = 0;
+         n->next = 0;

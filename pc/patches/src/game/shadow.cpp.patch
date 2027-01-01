@@ -16,7 +16,15 @@
  }
  void CCharacterShadow::SetShadowCaster(CAnimObject *object) {
      caster = object;
-@@ -198,7 +199,8 @@
+@@ -194,11 +195,15 @@
+             Resize(*projector, box);
+             projector->shadowAlpha = alpha;
+         }
+-        if (!box.TestVisibility(context)) {
++        pcWideTestSides = TRUE;  // PC
++        const int pcSeen = box.TestVisibility(context);
++        pcWideTestSides = FALSE;
++        if (!pcSeen) {
              projector->enabled250 = 0;
              return;
          }

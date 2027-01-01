@@ -247,6 +247,14 @@ void startLog(const std::filesystem::path& userDir, bool append) {
   _close(fd);
   SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(err)));
   std::setvbuf(stderr, nullptr, _IONBF, 0);
+  // The game's own printf messages, which nobody would see when it's started from Explorer.
+  const int out = _fileno(stdout);
+  if (originalStdHandle(STD_OUTPUT_HANDLE) == nullptr && out >= 0) {
+    std::fflush(stdout);
+    if (_dup2(err, out) == 0) {
+      std::setvbuf(stdout, nullptr, _IONBF, 0);
+    }
+  }
   HANDLE thread = CreateThread(nullptr, 64 * 1024, copyThread, nullptr, 0, nullptr);
   if (thread != nullptr) {
     SetThreadDescription(thread, L"log");

@@ -22,7 +22,7 @@
      return dump;
  }
  
-@@ -231,33 +230,41 @@
+@@ -231,33 +230,50 @@
  int g_iGermanCreationQueueTailIndex = 0;
  static int g_iNumGermansQueuedThisFrame = 0;
  
@@ -33,6 +33,15 @@
 +static const int VOLUME_SIZE = sizeof(CVolBox) > sizeof(CVolSphere) ? sizeof(CVolBox) : sizeof(CVolSphere);
 +static const int COLLISION_VOLUME_SIZE = sizeof(CCollisionVolume);
 +static const int ANIMATED_VOLUME_SIZE = sizeof(CAnimatedVolume);
++
++// PC: whether the pools have room for a game object, its bounding volumes, its script and its weapons' scripts. The
++// original goes on through address 0, harmless on the GameCube.
++static bool HasRoomFor(TriggerObject *trigger, const BSUtilObjectInstanceMemoryAllocator &objects, int weapons) {
++    const char *script = trigger->GetChildScript();
++    return objects.allocatedCount < objects.elementCount &&
++           g_pVolumeAllocator.allocatedCount + 2 <= g_pVolumeAllocator.elementCount &&
++           (!script || HasRoomForBSObject(script, weapons));
++}
 +
  int CreateObjectGetMemoryRequirements() {
 -    int size = g_pObjectAllocators[0].ComputeNeededSize(72, 200, 0);
@@ -82,7 +91,16 @@
      g_pBoxList = 0;
      g_pGermanList = 0;
      g_pTankList = 0;
-@@ -434,7 +441,7 @@
+@@ -384,6 +400,8 @@
+ 
+ int CreateDumpObject(const CMatrix &matrix, int crc, bool keep, BSObject *script, int team, EPowerupType type) {
+     PickupInfo pickup;
++    if (g_pVolumeAllocator.allocatedCount + 2 > g_pVolumeAllocator.elementCount) // PC: no room for its volumes
++        return 0;
+     CStaticObject *object = CStaticObjectFactory::AllocateStaticObject(crc, -1, &pickup);
+     if (!object) {
+         DebugMsg("\nERROR: Unable to create DumpObject type 0x%x.\n", crc);
+@@ -434,7 +452,7 @@
      dummy.script = 0;
      dummy.sceneNode.Assign((ISceneNode *)object);
      ForceUpdateProximityTriggerStatus(&dummy, true);
@@ -91,7 +109,7 @@
  }
  
  DumpObject *HitDumpObject(CStaticObject *object, PickupInfo *pickup) {
-@@ -483,7 +490,7 @@
+@@ -483,7 +501,7 @@
  void *CreateMechanic(TriggerObject *trigger, int index, int type, void *data) {
      void *object;
      if (type == (int)0xfd092133 || type == 0x271bd574)
@@ -100,3 +118,62 @@
      else
          object = CreateDestructable(trigger, index, type);
      return object;
+@@ -515,7 +533,7 @@
+ static inline float ZOf(const CVector3 &v) { return v.z; }
+ 
+ BSGO_Soldier *CreateGerman(TriggerObject *trigger, int value, int animation, bool queue, bool *) {
+-    if (g_numActiveSoldiers >= g_maxActiveSoldiers) {
++    if (g_numActiveSoldiers >= g_maxActiveSoldiers || !HasRoomFor(trigger, g_pObjectAllocators[1], 4)) { // PC: the pools too
+         if (queue)
+             QueueCreateGerman(trigger, value, animation);
+         return 0;
+@@ -594,6 +612,8 @@
+ }
+ 
+ void *CreateBasicAnimatedMech(TriggerObject *trigger, int value, int animation) {
++    if (!HasRoomFor(trigger, g_pObjectAllocators[1], 0)) // PC
++        return 0;
+     BSGO_Anim *go = new BSGO_Anim;
+     go->proximityData[1] = 0;
+     go->proximityData[0] = 0;
+@@ -630,6 +650,9 @@
+ }
+ 
+ void *CreateCollisionVolume(TriggerObject *trigger, int value) {
++    if (!HasRoomFor(trigger, g_pObjectAllocators[0], 0) ||
++        g_pEnvModMechAllocator.allocatedCount >= g_pEnvModMechAllocator.elementCount) // PC
++        return 0;
+     BSGO_Destructable *go = new BSGO_Destructable;
+     AddObjectToList(go, &g_pBoxList);
+     CCollisionVolume *node = new (g_pEnvModMechAllocator.GetFreeElement(1)) CCollisionVolume;
+@@ -709,9 +732,14 @@
+ 
+ // The script caller reads the script pointer at word two of this binding.
+ int *CreateRootHierObject(TriggerObject *trigger, int value, int, int type) {
++    if (!HasRoomFor(trigger, g_pObjectAllocators[1], 0)) // PC
++        return 0;
++    CStaticObject *root = CStaticObjectFactory::AllocateStaticObject(type, 0, 0); // PC: first, as there may be none left
++    if (!root)
++        return 0;
+     BSGO_Tank *go = new BSGO_Tank;
+     AddObjectToList(go, &g_pTankList);
+-    CHierObject *object = CStaticObjectFactory::AllocateStaticObject(type, 0, 0)->AsHierObject();
++    CHierObject *object = root->AsHierObject();
+     CTankObject *tank = object->AsHierTankObject();
+     CMatrix matrix;
+     trigger->GetMatrix(matrix);
+@@ -835,9 +863,13 @@
+     static const unsigned int CANISTER_SML_CRC = GetStringCRC("1_global_Canister_Small");
+     if (type == CANISTER_LRG_CRC || type == CANISTER_MED_CRC || type == CANISTER_SML_CRC)
+         return 0;
++    if (!HasRoomFor(trigger, g_pObjectAllocators[0], 0)) // PC
++        return 0;
++    CStaticObject *object = CStaticObjectFactory::AllocateStaticObject(type, -1, 0); // PC: first, as there may be none left
++    if (!object)
++        return 0;
+     BSGO_Destructable *go = new BSGO_Destructable;
+     AddObjectToList(go, &g_pBoxList);
+-    CStaticObject *object = CStaticObjectFactory::AllocateStaticObject(type, -1, 0);
+     CMatrix matrix;
+     trigger->GetMatrix(matrix);
+     object->SetTMLocalToWorld(matrix);

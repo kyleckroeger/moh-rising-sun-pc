@@ -5,6 +5,8 @@
 #include "bindings.hpp"
 #include "mouse.hpp"
 #include "settings_overlay.hpp"
+#include "pad_devices.hpp"
+#include "pad_play.hpp"
 
 #include <dolphin/pad.h>
 
@@ -53,8 +55,8 @@ struct MouseMove {
 std::vector<MouseMove> g_mouseMoves;
 int g_mouseDone = -1;  // moves up to this frame have been made
 
-// "mousex=N" or "mousey=N", N a signed number of counts.
-bool parseMouseMove(const std::string& what, int frame) {
+// "mousex=N" or "mousey=N", N a signed number of counts, for each frame of a range.
+bool parseMouseMove(const std::string& what, int frame, int frames) {
   const bool x = what.rfind("mousex=", 0) == 0;
   if (!x && what.rfind("mousey=", 0) != 0) {
     return false;
@@ -64,7 +66,9 @@ bool parseMouseMove(const std::string& what, int frame) {
   if (end == what.c_str() + 7 || *end != '\0') {
     return false;
   }
-  g_mouseMoves.push_back({frame, x ? counts : 0.0, x ? 0.0 : counts});
+  for (int i = 0; i < frames; ++i) {
+    g_mouseMoves.push_back({frame + i, x ? counts : 0.0, x ? 0.0 : counts});
+  }
   return true;
 }
 
@@ -99,6 +103,7 @@ struct Point {
   float x, y;
 };
 std::vector<Point> g_points;
+std::vector<int> g_sweeps;
 
 }  // namespace
 
@@ -126,7 +131,8 @@ bool setScriptedPresses(const std::string& list) {
       return false;
     }
     int frames = kPressFrames;
-    if (*rest == '-') {  // FROM-TO: held from FROM through TO
+    const bool range = *rest == '-';
+    if (range) {  // FROM-TO: held from FROM through TO
       frames = static_cast<int>(std::strtol(rest + 1, &rest, 10) - frame + 1);
     }
     if (*rest != ':' || frames <= 0) {
@@ -134,7 +140,8 @@ bool setScriptedPresses(const std::string& list) {
     }
     g_scripted = true;
     const std::string what = rest + 1;
-    if (parseMouseMove(what, static_cast<int>(frame))) {
+    if (parseMouseMove(what, static_cast<int>(frame), range ? frames : 1)) {
+      noteScriptedKeyboard(static_cast<int>(frame));
       continue;
     }
     if (what.rfind("ui=", 0) == 0) {  // the settings overlay's, not the game's
@@ -151,7 +158,18 @@ bool setScriptedPresses(const std::string& list) {
       g_points.push_back({static_cast<int>(frame), x, y});
       continue;
     }
+    if (what == "sweep") {  // the pointer goes over every button of the menu
+      g_sweeps.push_back(static_cast<int>(frame));
+      continue;
+    }
+    if (what.rfind("pad=", 0) == 0) {
+      if (!addPadScript(static_cast<int>(frame), frames, what)) {
+        return false;
+      }
+      continue;
+    }
     if (what.rfind("key=", 0) == 0) {
+      noteScriptedKeyboard(static_cast<int>(frame));
       if (!addScriptedKey(static_cast<int>(frame), frames, what.substr(4))) {
         return false;
       }
@@ -187,6 +205,11 @@ void updateKeyboardPad(int frame) {
       pointMenuMouse(point.x, point.y);
     }
   }
+  for (const int sweep : g_sweeps) {
+    if (sweep > g_mouseDone && sweep <= frame) {
+      sweepMenu();
+    }
+  }
   g_mouseDone = std::max(g_mouseDone, frame);
   if (g_scripted) {
     PADStatus pad{};
@@ -202,9 +225,18 @@ void updateKeyboardPad(int frame) {
     pad.triggerLeft = (pad.button & PAD_TRIGGER_L) ? 255 : 0;
     pad.triggerRight = (pad.button & PAD_TRIGGER_R) ? 255 : 0;
     pad.err = PAD_ERR_NONE;
+    // A test's virtual controller (pad_devices.hpp) reaches the game while the script's own pad is idle.
+    if (virtualPadAttached() && pad.button == 0 && pad.stickX == 0 && pad.stickY == 0 && pad.substickX == 0 &&
+        pad.substickY == 0) {
+      setPadReachesGame(true);
+      PADClearVirtualStatus(0);
+      return;
+    }
+    setPadReachesGame(false);
     PADSetVirtualStatus(0, &pad);
     return;
   }
+  setPadReachesGame(PADCount() != 0);
   if (PADCount() != 0) {
     PADClearVirtualStatus(0);
     return;

@@ -68,7 +68,8 @@ std::vector<SettingInfo> makeInfos() {
                     "As many as your PC can draw. With VSync on, the display's rate still caps it."}},
        .fallback = "display", .valid = validFps});
   add({.key = "smooth_motion", .section = "Video", .label = "Smooth motion",
-       .help = "On: the view, soldiers and objects move smoothly between the game's 30 updates a second.",
+       .help = "On: the view, soldiers and objects move smoothly between the game's 30 updates a second, and your shots hit "
+               "what you see.",
        .type = SettingType::Toggle, .choices = kOnOff, .fallback = "on", .restart = true});
   add({.key = "motion_blur", .section = "Video", .label = "Motion blur",
        .help = "Blurs the view as you turn and move, as a film camera would. Your weapon and the HUD stay sharp.",
@@ -138,13 +139,6 @@ std::vector<SettingInfo> makeInfos() {
        .help = "On: pushing the mouse forward looks down. The game's own look option does this too, so with both "
                "on they cancel out.",
        .type = SettingType::Toggle, .choices = kOnOff, .fallback = "off"});
-  add({.key = "button_prompts", .section = "Controls", .label = "Button prompts",
-       .help = "Which buttons the menus and hints show.", .type = SettingType::Choice,
-       .choices = {{"auto", "Automatic",
-                    "Keys while you play with the keyboard and mouse, the GameCube's buttons once you use a "
-                    "controller."},
-                   {"keyboard", "Keyboard and mouse"}, {"gamecube", "GameCube buttons"}},
-       .fallback = "auto"});
   add({.key = "keyboard_layout", .section = "Layout", .label = "Lean",
        .help = "What moving while you aim does.", .type = SettingType::Choice,
        .choices = {{"classic", "Lean (original)",
@@ -153,9 +147,9 @@ std::vector<SettingInfo> makeInfos() {
                    {"nolean", "No lean", "You walk while aiming just as when you don't. Nothing leans or ducks."}},
        .fallback = "classic"});
   add({.key = "crouch_mode", .section = "Layout", .label = "Crouch",
-       .help = "How the crouch key works.", .type = SettingType::Choice,
+       .help = "How the crouch key or button works.", .type = SettingType::Choice,
        .choices = {{"toggle", "Toggle (original)", "One press crouches, the next stands up, as on the GameCube."},
-                   {"hold", "Hold", "Crouched while the key is held. Let go and you stand once there's room."}},
+                   {"hold", "Hold", "Crouched while it is held. Let go and you stand once there's room."}},
        .fallback = "toggle"});
   // The disc has the text of every level and movie in these.
   add({.key = "subtitle_language", .section = "Subtitles", .label = "Subtitle language",
@@ -173,6 +167,45 @@ std::vector<SettingInfo> makeInfos() {
                    {"always", "Always", "The crosshair stays on screen, hidden while you reload."},
                    {"aiming", "Only while aiming", "No crosshair until you aim."}},
        .fallback = "original"});
+  add({.key = "button_prompts", .section = "Layout", .label = "Button prompts",
+       .help = "Hints such as \"Press E to Use Machine Gun\" while you play, for the keys or controller you are using. Objectives always show.",
+       .type = SettingType::Toggle, .choices = kOnOff, .fallback = "on"});
+  // Controller
+  add({.key = "pad_layout", .section = "Controller", .label = "Layout",
+       .help = "What the controller's buttons do.", .type = SettingType::Choice,
+       .choices = {{"modern", "Modern", "The buttons listed below, which you can change, and finer turning."},
+                   {"original", "Original (GameCube)",
+                    "The game's own layouts and turning, picked in its Options, Controller Options. A GameCube "
+                    "controller always uses these."}},
+       .fallback = "modern"});
+  add({.key = "pad_sensitivity", .section = "ControllerModern", .label = "Look sensitivity",
+       .help = "How fast the stick turns the view. 1x is the GameCube's top speed.", .type = SettingType::Number,
+       .min = 0.25, .max = 4, .step = 0.05, .suffix = "x", .fallback = "1.5"});
+  add({.key = "pad_aim_sensitivity", .section = "ControllerModern", .label = "Aim sensitivity",
+       .help = "How fast the stick turns while you aim. 1x turns as fast as when you don't, for most weapons.",
+       .type = SettingType::Number, .min = 0.1, .max = 2, .step = 0.05, .suffix = "x", .fallback = "0.75"});
+  add({.key = "pad_scope_sensitivity", .section = "ControllerModern", .label = "Scope sensitivity",
+       .help = "How fast the stick turns through a sniper scope. The game slows it further as you zoom in.",
+       .type = SettingType::Number, .min = 0.1, .max = 4, .step = 0.05, .suffix = "x", .fallback = "1"});
+  add({.key = "pad_deadzone", .section = "ControllerModern", .label = "Stick dead zone",
+       .help = "How far a stick moves before it counts. Raise it if the view drifts by itself.",
+       .type = SettingType::Number, .min = 0, .max = 40, .step = 1, .suffix = "%%", .fallback = "12"});
+  add({.key = "pad_invert", .section = "ControllerModern", .label = "Invert look",
+       .help = "On: pushing the stick up looks down. The game's own look option does this too, so with both on they "
+               "cancel out.",
+       .type = SettingType::Toggle, .choices = kOnOff, .fallback = "off"});
+  add({.key = "pad_sticks", .section = "ControllerModern", .label = "Sticks",
+       .help = "Which stick moves and which looks.", .type = SettingType::Choice,
+       .choices = {{"default", "Left moves, right looks"}, {"southpaw", "Right moves, left looks"}},
+       .fallback = "default"});
+  add({.key = "pad_vibration", .section = "Controller", .label = "Vibration strength",
+       .help = "How hard the controller shakes. The game's own Vibration must be on too, in its Controller Options.",
+       .type = SettingType::Number, .min = 0, .max = 100, .step = 5, .suffix = "%%", .fallback = "50"});
+  add({.key = "controller_buttons", .section = "Controller", .label = "Button pictures",
+       .help = "Which buttons the menus and hints show while you use a controller.", .type = SettingType::Choice,
+       .choices = {{"auto", "Automatic", "Your controller's own."}, {"xbox", "Xbox"}, {"playstation", "PlayStation"},
+                   {"nintendo", "Nintendo"}, {"gamecube", "GameCube"}},
+       .fallback = "auto"});
   return list;
 }
 
@@ -238,6 +271,9 @@ std::string SettingsModel::normalize(const SettingInfo& info, const std::string&
     }
     if (text == "off" || text == "0" || text == "false" || text == "no") {
       return "off";
+    }
+    if (std::string(info.key) == "button_prompts" && (text == "auto" || text == "keyboard" || text == "gamecube")) {
+      return "on";  // which buttons they named, before it was a switch
     }
     return {};
   case SettingType::Number: {
@@ -423,10 +459,10 @@ bool experienceChosen(const Settings& ini) {
 const std::vector<std::pair<const char*, const char*>>& experienceSettings(Experience experience) {
   static const std::vector<std::pair<const char*, const char*>> modern = {
       {"preset", "modern"}, {"hud", "edges"}, {"crouch_mode", "hold"}, {"keyboard_layout", "nolean"},
-      {"crosshair", "always"}};
+      {"crosshair", "always"}, {"pad_layout", "modern"}};
   static const std::vector<std::pair<const char*, const char*>> classic = {
       {"preset", "gamecube"}, {"hud", "center"}, {"crouch_mode", "toggle"}, {"keyboard_layout", "classic"},
-      {"crosshair", "original"}};
+      {"crosshair", "original"}, {"pad_layout", "original"}};
   return experience == Experience::Modern ? modern : classic;
 }
 

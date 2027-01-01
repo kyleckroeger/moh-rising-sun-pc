@@ -1,11 +1,21 @@
 --- a/include/game/ScriptSystem.h
 +++ b/include/game/ScriptSystem.h
-@@ -26,7 +26,7 @@
+@@ -15,6 +15,7 @@
+ void *BSUtilGetMemory(int, int);
+ void *BSUtilGetObjectInstanceMemory(BSClass_struct *);
+ void BSUtilFreeObjectInstanceMemory(void *);
++bool BSUtilHasObjectInstanceMemory(BSClass_struct *, int); // PC
+ int BSUtilComputeClassMemoryRequirements(BSClass_struct *);
+ void LoadPropertyAndPBSPData(bool);
+ void BSUtilSetScriptingSystemState(EScriptSystemState);
+@@ -26,8 +27,9 @@
  int BSObjectGetMemoryRequirements();
  int BSInitBSObject();
  void BSFreeAllBSObject();
 -int CreateBSObject(const char *, BSObject **, BSGO_Basic *, TriggerObject *, void **);
 +int CreateBSObject(const char *, BSObject **, BSGO_Basic *, TriggerObject *, pc::ScriptPtr<void> *); // PC: the last is a field scripts read
  int DestroyBSObject(BSObject *);
++bool HasRoomForBSObject(const char *, int); // PC
  int BSObjectTriggerEvent(BSObject *, unsigned short, void *, BSObject *, bool);
  void BSInitBSObjectStartupAllocator(int);
+ BSObject *GetFreeBSObject();

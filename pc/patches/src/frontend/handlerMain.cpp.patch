@@ -1,0 +1,12 @@
+--- a/src/frontend/handlerMain.cpp
++++ b/src/frontend/handlerMain.cpp
+@@ -25,6 +25,9 @@
+         g_inputMgr.CheckControllers(false);
+         SetScript(package, "Online Multiplayer Text", "Hide");
+         DisableButton(package, "Online Multiplayer Text");
++        // PC: the two-player campaign is another program on the disc, MOH3RDC.ELF, which the port doesn't have. The item stays,
++        // but can't be chosen; ShellManager::RenderString draws it gray.
++        DisableButton(package, "Coop Multiplayer Text");
+     } else if (event == FEHashUpper("Query Game Mode")) {
+         SCoreGameSettings *core = g_GameSettings.profile;
+         if (core->mpSetup.flags & 0x40000000) {

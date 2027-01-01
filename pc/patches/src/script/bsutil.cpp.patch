@@ -114,3 +114,25 @@
              void *memory = g_pMemAllocators[i].GetFreeElement(false);
              if (memory) return memory;
          }
+@@ -234,6 +246,21 @@
+     return 0;
+ }
+ 
++// PC: whether an object of the class can have its memory after `others` objects of the next smaller size took theirs,
++// which come out of this size's pool once their own is empty.
++bool BSUtilHasObjectInstanceMemory(BSClass_struct *scriptClass, int others) {
++    int size = scriptClass->instanceMemorySize - scriptClass->levelCount * kThreadGrowth;
++    int available = 0, smaller = 0;
++    for (int i = 0; i < 4; ++i) {
++        int unused = g_pMemAllocators[i].elementCount - g_pMemAllocators[i].allocatedCount;
++        if (scriptClass->levelCount <= 5 && kPoolSizes[i] >= size)
++            available += unused;
++        else
++            smaller = unused;
++    }
++    return available > (others > smaller ? others - smaller : 0);
++}
++
+ void BSUtilFreeObjectInstanceMemory(void *memory) {
+     for (int i = 0; i < 4; ++i) {
+         if (g_pMemAllocators[i].DoWeOwnThisMemory(memory)) {

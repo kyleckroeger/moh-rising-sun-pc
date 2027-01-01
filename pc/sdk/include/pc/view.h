@@ -44,6 +44,22 @@ void pcReportViewCut(void);
  * for every port but the first. PC-only: the GameCube had no mouse. */
 void pcTakeMouseLook(s32 port, f32* yaw, f32* pitch);
 
+/* The mouse motion that redraws show already and no update has taken yet, in radians as pcTakeMouseLook gives it: what a
+ * shot fired in this update must add to the camera to go where the player sees the crosshair. Zero with no redraws.
+ * Takes nothing. */
+void pcShownMouseLook(s32 port, f32* yaw, f32* pitch);
+
+/* A player's shot, for --view-log: where it starts and its direction before the weapon's spread. */
+void pcReportShot(s32 port, const f32 start[3], const f32 direction[3]);
+
+/* Whether frames are drawn between updates (smooth_motion). Then a player's shots are tested against soldiers where
+ * those frames showed them, an update ago (animated_volume.cpp), and leave from the eye as they show it. */
+BOOL pcShotsAsShown(void);
+
+/* With pcShotsAsShown, sets the eye and the direction of a shot fired in this update to those on screen at this moment:
+ * without the player's own last step and recoil, which the frames between updates have yet to show. */
+void pcShownAim(s32 port, f32 eye[3], f32 direction[3]);
+
 /* Called by the player's update while aiming, for the mouse only: what the
  * mouse's turn is multiplied by, in place of gameScale, the game's own
  * slow-down for the stick. The port's aim and scope sensitivity settings, as

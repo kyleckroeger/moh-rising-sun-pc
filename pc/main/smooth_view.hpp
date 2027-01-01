@@ -9,6 +9,7 @@ namespace pc {
 
 struct SmoothOptions {
   int fps = 0;           // how many frames a second to present at most; 0: as many as the GPU can draw
+  bool lockstep = false; // no time passes between updates
   bool latency = false;  // print what was shown every few seconds
   // --blend-test: instead, redraw every game frame at these alphas, read each back and compare it with the game's
   // frames, writing testDir/blend_test.csv and, every testEvery frames, the pictures.
@@ -23,7 +24,9 @@ void initSmoothView(const SmoothOptions& options);
 // A new frame limit (0: none).
 void setPresentRate(int fps);
 
-// --view-log: write each game frame's camera, and how well the frame before foresaw it, to `path`. Headless too.
+// --view-log: write each game frame's camera, and how well the frame before foresaw it, to `path`, and a line "shot" for
+// each of the player's shots: the frame, its start, yaw and pitch, the eye, yaw and pitch a redraw would show then, and half
+// that view's width. Headless too.
 void initViewLog(const std::string& path);
 
 // Game thread, just before the frame is handed to Aurora: attaches what this update reported to the frame.

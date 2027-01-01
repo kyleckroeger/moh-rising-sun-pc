@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace pc {
@@ -31,21 +33,72 @@ void maxIndices(const u8* p, unsigned int vertices, u32 (&max)[4]) {
 }  // namespace
 
 namespace {
-// By owner. Their elements never move: the game's objects point at them. Never destroyed (the game's threads may
-// still use them at exit); pcGXReboot empties them.
-auto* g_textures = new std::unordered_map<const void*, GxTexture>;
+// By owner. The entries never move: the game's objects point at them. Never destroyed (the game's threads may
+// still use them at exit); pcGXReboot empties them. The entries are in blocks, to be copied quickly every frame.
+constexpr size_t kBlock = 256;
+struct Textures {
+  std::unordered_map<const void*, GxTexture*> byOwner;
+  std::vector<std::unique_ptr<GxTexture[]>> blocks;
+  std::vector<std::unique_ptr<GxTexture[]>> kept;  // the blocks at gxTexturesKeep
+  size_t count = 0;
+  size_t keptCount = 0;
+  bool keeping = false;
+  std::unordered_set<GxTexture*> renewed;  // set up again since gxTexturesKeep
+};
+auto* g_textures = new Textures;
 auto* g_handles = new std::unordered_map<const void*, unsigned int>;
 }  // namespace
 
 GxTexture* gxNewTexture(const void* owner) {
-  auto& textures = *g_textures;
-  auto [it, added] = textures.try_emplace(owner);
-  if (!added) {
-    GXDestroyTexObj(&it->second.tex);
-    GXDestroyTlutObj(&it->second.tlut);
+  Textures& t = *g_textures;
+  auto [it, added] = t.byOwner.try_emplace(owner);
+  if (added) {
+    if (t.count == t.blocks.size() * kBlock) {
+      t.blocks.push_back(std::make_unique<GxTexture[]>(kBlock));
+    }
+    it->second = &t.blocks[t.count / kBlock][t.count % kBlock];
+    ++t.count;
   }
-  it->second = {};
-  return &it->second;
+  GxTexture* texture = it->second;
+  // What gxTexturesPutBack will bring back stays Aurora's.
+  const bool kept = t.keeping && t.renewed.insert(texture).second;
+  if (!added && !kept) {
+    GXDestroyTexObj(&texture->tex);
+    GXDestroyTlutObj(&texture->tlut);
+  }
+  *texture = {};
+  return texture;
+}
+
+void gxTexturesKeep() {
+  Textures& t = *g_textures;
+  while (t.kept.size() < t.blocks.size()) {
+    t.kept.push_back(std::make_unique<GxTexture[]>(kBlock));
+  }
+  for (size_t i = 0; i < t.count; i += kBlock) {
+    std::memcpy(t.kept[i / kBlock].get(), t.blocks[i / kBlock].get(), std::min(kBlock, t.count - i) * sizeof(GxTexture));
+  }
+  t.keptCount = t.count;
+  t.keeping = true;
+  t.renewed.clear();
+}
+
+void gxTexturesPutBack() {
+  Textures& t = *g_textures;
+  if (!t.keeping) {
+    return;
+  }
+  t.keeping = false;
+  for (GxTexture* texture : t.renewed) {
+    GXDestroyTexObj(&texture->tex);
+    GXDestroyTlutObj(&texture->tlut);
+    *texture = {};  // for the entries that are new since then: they stay their owners', empty
+  }
+  t.renewed.clear();
+  for (size_t i = 0; i < t.keptCount; i += kBlock) {
+    std::memcpy(t.blocks[i / kBlock].get(), t.kept[i / kBlock].get(),
+                std::min(kBlock, t.keptCount - i) * sizeof(GxTexture));
+  }
 }
 
 namespace {
@@ -86,7 +139,7 @@ void* gxObjects(unsigned int handle) { return g_objects[handle].memory; }
 // The texture objects aren't destroyed: aurora_reboot_gx dropped Aurora's textures for them and starts their ids
 // again, so destroying them now would drop the new program's.
 extern "C" void pcGXReboot(void) {
-  pc::g_textures->clear();
+  *pc::g_textures = {};
   pc::g_handles->clear();
   for (const pc::Objects& objects : pc::g_objects) {
     std::free(objects.memory);

@@ -31,6 +31,10 @@ const char* pcPromptLayoutText(const char* name, const char* text);
 /* TARExtension::Use, after a texture was loaded on `unit`. */
 void pcPromptTexture(u32 unit);
 
+/* The messages during play: whether this one isn't to be drawn, as it names a button and the player turned such hints
+ * off. The game still has the message, and takes it down in its own time. */
+BOOL pcPromptHidden(const char* text);
+
 /* CFont's drawing: the text to draw instead of `text`, or `text`. */
 const char* pcPromptText(const char* text);
 

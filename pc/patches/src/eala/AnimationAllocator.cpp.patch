@@ -67,3 +67,14 @@
  }
  
  Animation::Allocator::Allocator() : overflow(0), resetting(0) {
+@@ -220,6 +220,10 @@
+             block = DWI_alloc(name, size, 0);
+         }
+     }
++    // PC: cleared. The channels leave gaps and their last bytes unset (FnCompoundChannel's after mFPS), and what an earlier
++    // one left there, halves of pointers, differed from build to build (golden.py).
++    if (block)
++        __builtin_memset(block, 0, size);
+     return block;
+ }
+ 

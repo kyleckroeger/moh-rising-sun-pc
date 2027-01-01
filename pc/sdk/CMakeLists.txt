@@ -2,6 +2,7 @@
 # lists them), built against Aurora's SDK headers, as the game is.
 add_library(pc_sdk STATIC
   os/scheduler.cpp
+  os/host_wait.cpp
   os/mutex.cpp
   os/message.cpp
   os/alarm.cpp
@@ -50,16 +51,20 @@ if (PC_BUILD_TESTS)
   add_executable(pc_sdk_tests tests/main.cpp tests/os_tests.cpp tests/vi_tests.cpp tests/dvd_tests.cpp
     tests/system_tests.cpp tests/card_tests.cpp tests/game_types_tests.cpp tests/ax_tests.cpp tests/gfx_tests.cpp
     tests/lockstep_tests.cpp tests/fake_dvd.cpp tests/fake_card.cpp tests/fake_game_heap.cpp tests/fake_aram.cpp
-    tests/blend_tests.cpp ../main/blend_math.cpp tests/newlib_math_tests.cpp)
+    tests/blend_tests.cpp ../main/blend_math.cpp tests/old_banks_tests.cpp ../main/old_banks.cpp tests/usage_tests.cpp ../main/process_usage.cpp tests/newlib_math_tests.cpp)
   target_link_libraries(pc_sdk_tests PRIVATE pc_sdk)
   target_compile_options(pc_sdk_tests PRIVATE -UNDEBUG)  # the 32-bit pointer checks
   set(PC_SDK_TESTS
+    old_banks.the_latest_stay_and_the_oldest_goes old_banks.one_that_is_still_here_comes_back
+    old_banks.a_header_never_lands_on_a_kept_one old_banks.no_room_drops_the_oldest
+    old_banks.only_the_bank_of_the_mask_is_found old_banks.a_parity_run_keeps_none
     os.resume_higher_priority_preempts os.resume_lower_priority_waits os.yield_round_robin
     os.suspend_counts os.self_suspend os.thread_return_terminates os.cancel_waiting_thread
     os.exit_thread_ends_it_mid_call os.raising_a_priority_preempts
     os.current_thread os.mutex_priority_inheritance os.mutex_recursive os.message_queue
     os.interrupts_deferred_while_disabled os.handler_runs_with_interrupts_disabled
     os.interrupt_wakes_idle_thread os.interrupt_preempts_at_safe_point
+    os.host_wait_lets_others_run os.host_wait_refused
     os.alarm_wakes_thread os.periodic_alarm os.cancelled_alarm_never_fires os.alarms_fire_in_order
     os.game_objects_untouched os.wait_for_interrupt_keeps_cpu os.idle_lets_woken_thread_run
     vi.wait_for_retrace_paces_at_ntsc_rate vi.callbacks_run_as_interrupts_in_order
@@ -73,7 +78,7 @@ if (PC_BUILD_TESTS)
     ax.aux_callback_every_5_ms ax.late_frames_are_made_up ax.quit_and_init_again ax.voices_end
     ax.plays_pcm_at_its_volume ax.resamples_linearly ax.plays_adpcm ax.adpcm_loops_with_its_context
     ax.ramps_volume ax.effect_send_returns_two_frames_late ax.cut_off_voice_fades_on_the_effect_buses
-    ax.surround_folds_into_the_next_frame ax.device_paces_the_frames
+    ax.surround_folds_into_the_next_frame ax.pro_logic_2_has_four_effect_buses ax.device_paces_the_frames
     ax.late_frames_come_at_one_safe_point
     ax.looping_voice_goes_round ax.higher_priority_takes_the_oldest_voice
     ptr32.layout_matches_the_file ptr32.round_trip_and_null ptr32.relocates_a_loaded_file
@@ -84,6 +89,7 @@ if (PC_BUILD_TESTS)
     lockstep.alarms_and_retraces_interleave_by_game_time lockstep.sound_frames_every_160_ai_samples_of_game_time
     lockstep.uneven_host_work_changes_nothing dvd.lockstep_read_is_done_on_return
     gfx.mesh_list_sizes_come_from_its_indices gfx.mesh_list_with_8_bit_indices gfx.skin_matrices_blend_bones gfx.objects_stay_where_they_are
+    gfx.textures_are_put_back
     blend.decompose_gives_back_translation_rotation_and_scale blend.decompose_takes_a_mirror_on_the_first_axis
     blend.decompose_refuses_shear_and_degenerate_matrices blend.slerp_halfway_and_the_short_way_round
     blend.alpha_0_and_1_give_back_the_two_matrices blend.alpha_comes_from_time_and_stays_between_0_and_1
@@ -92,7 +98,12 @@ if (PC_BUILD_TESTS)
     blend.eye_change_moves_the_frame_befores_eye_space_into_this_ones
     newlib.matches_the_original_machine_code newlib.sort_leaves_ties_as_the_original_does
     blend.half_angle_cosine_is_the_cosine_of_half_the_turn_either_sign
-    blend.quaternion_product_is_the_rotations_one_after_the_other blend.moved_parts_match_the_moved_matrix_taken_apart)
+    blend.quaternion_product_is_the_rotations_one_after_the_other blend.moved_parts_match_the_moved_matrix_taken_apart
+    blend.polar_takes_the_turn_out_of_a_sum_of_rotations
+    blend.a_screw_keeps_what_swings_round_a_point_at_its_distance
+    blend.bones_stay_joined_and_keep_their_length
+    blend.eye_change_is_right_for_a_view_that_something_carrying_the_camera_has_shrunk
+    usage.others_heaps_may_change_and_go_meanwhile usage.counts_what_malloc_and_new_hold)
   foreach (name IN LISTS PC_SDK_TESTS)
     add_test(NAME ${name} COMMAND pc_sdk_tests ${name})
     set_tests_properties(${name} PROPERTIES TIMEOUT 10)

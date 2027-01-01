@@ -18,7 +18,7 @@
              for (int j = 0; j < paths->pointCount; ++j) {
                  PropVec3 *point = &paths->points[j];
                  ChangeEndian(point->x);
-@@ -78,6 +78,8 @@
+@@ -78,10 +78,12 @@
      if (reverse)
          id += 0x1000000;
      CAISplinePathManager *manager = splineManager;
@@ -26,7 +26,13 @@
 +        return 0;
      unsigned int i;
      for (i = 0; i < manager->pathCount && manager->paths[i].id != id; ++i) {}
-     // Preserve the original one-past-end result when the ID is absent.
+-    // Preserve the original one-past-end result when the ID is absent.
+-    return &manager->paths[i];
++    // PC: none when the ID is absent, as the callers check; the original returns what follows the last path.
++    return i < manager->pathCount ? &manager->paths[i] : 0;
+ }
+ 
+ void CAIFilterGlobal::EnableAllAStarPathNodes() {}
 @@ -186,7 +188,7 @@
      }
      ISceneNode *skip = 0;

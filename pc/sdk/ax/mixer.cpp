@@ -8,10 +8,18 @@ namespace {
 constexpr u16 kFormatAdpcm = 0;
 constexpr u16 kFormatPcm16 = 10;
 
-constexpr u16 kMixAuxA = 1;
-constexpr u16 kMixAuxB = 2;
+// AXPB's mixerCtrl, as this game's SDK has it (AXVPB.c, AXSetVoiceMix). Bits 1 and 2 are the main left and right, which
+// are always mixed here: the game sets each bit when that volume isn't 0.
 constexpr u16 kMixSurround = 4;
 constexpr u16 kMixRamp = 8;
+constexpr u16 kMixAuxA = 0x10 | 0x20;  // its left, its right
+constexpr u16 kMixAuxARamp = 0x40;
+constexpr u16 kMixAuxASurround = 0x80;
+constexpr u16 kMixAuxASurroundRamp = 0x100;
+constexpr u16 kMixAuxB = 0x200 | 0x400;
+constexpr u16 kMixAuxBRamp = 0x800;
+constexpr u16 kMixAuxBSurround = 0x1000;
+constexpr u16 kMixAuxBSurroundRamp = 0x2000;
 
 constexpr u16 kTypeStream = 1;
 
@@ -130,6 +138,9 @@ void Mixer::beginFrame(u32 mode) {
       level -= step;
     }
   }
+  if (mode == 2) {
+    return;  // Pro Logic II: AXCL.c sends no command 7 or 0x11
+  }
   for (u32 i = 0; i < kFrameSamples; ++i) {
     const s32 surround = surround_[i];
     buses_[kLeft][i] = mode == 0 ? surround : -surround;
@@ -151,29 +162,32 @@ void Mixer::addVoice(AXVPB& voice, const u8* aram, u32 aramSize) {
     Bus bus;
     u16* volume;
     u16 delta;
+    bool ramps;
   };
   std::array<Send, kBuses> sends;
   int count = 0;
-  const auto send = [&](Bus bus, u16& volume, u16 delta) { sends[count++] = {bus, &volume, delta}; };
-  const bool surround = (pb.mixerCtrl & kMixSurround) != 0;
-  send(kLeft, pb.mix.vL, pb.mix.vDeltaL);
-  send(kRight, pb.mix.vR, pb.mix.vDeltaR);
-  if (surround) {
-    send(kSurround, pb.mix.vS, pb.mix.vDeltaS);
+  const auto on = [&](u16 bits) { return (pb.mixerCtrl & bits) != 0; };
+  const auto send = [&](Bus bus, u16& volume, u16 delta, u16 rampBit) {
+    sends[count++] = {bus, &volume, delta, on(rampBit)};
+  };
+  send(kLeft, pb.mix.vL, pb.mix.vDeltaL, kMixRamp);
+  send(kRight, pb.mix.vR, pb.mix.vDeltaR, kMixRamp);
+  if (on(kMixSurround)) {
+    send(kSurround, pb.mix.vS, pb.mix.vDeltaS, kMixRamp);
   }
-  if ((pb.mixerCtrl & kMixAuxA) != 0) {
-    send(kAuxALeft, pb.mix.vAuxAL, pb.mix.vDeltaAuxAL);
-    send(kAuxARight, pb.mix.vAuxAR, pb.mix.vDeltaAuxAR);
-    if (surround) {
-      send(kAuxASurround, pb.mix.vAuxAS, pb.mix.vDeltaAuxAS);
-    }
+  if (on(kMixAuxA)) {
+    send(kAuxALeft, pb.mix.vAuxAL, pb.mix.vDeltaAuxAL, kMixAuxARamp);
+    send(kAuxARight, pb.mix.vAuxAR, pb.mix.vDeltaAuxAR, kMixAuxARamp);
   }
-  if ((pb.mixerCtrl & kMixAuxB) != 0) {
-    send(kAuxBLeft, pb.mix.vAuxBL, pb.mix.vDeltaAuxBL);
-    send(kAuxBRight, pb.mix.vAuxBR, pb.mix.vDeltaAuxBR);
-    if (surround) {
-      send(kAuxBSurround, pb.mix.vAuxBS, pb.mix.vDeltaAuxBS);
-    }
+  if (on(kMixAuxASurround)) {
+    send(kAuxASurround, pb.mix.vAuxAS, pb.mix.vDeltaAuxAS, kMixAuxASurroundRamp);
+  }
+  if (on(kMixAuxB)) {
+    send(kAuxBLeft, pb.mix.vAuxBL, pb.mix.vDeltaAuxBL, kMixAuxBRamp);
+    send(kAuxBRight, pb.mix.vAuxBR, pb.mix.vDeltaAuxBR, kMixAuxBRamp);
+  }
+  if (on(kMixAuxBSurround)) {
+    send(kAuxBSurround, pb.mix.vAuxBS, pb.mix.vDeltaAuxBS, kMixAuxBSurroundRamp);
   }
 
   const u32 ratio = pb.srcSelect == 2 ? 0x10000 : static_cast<u32>(pb.src.ratioHi) << 16 | pb.src.ratioLo;
@@ -199,7 +213,7 @@ void Mixer::addVoice(AXVPB& voice, const u8* aram, u32 aramSize) {
         const s32 out = static_cast<s32>(static_cast<s64>(scaled) * *sends[s].volume >> 15);
         buses_[sends[s].bus][i] += out;
         last[sends[s].bus] = out;
-        if ((pb.mixerCtrl & kMixRamp) != 0) {
+        if (sends[s].ramps) {
           ramp(*sends[s].volume, sends[s].delta);
         }
       }

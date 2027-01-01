@@ -1,0 +1,11 @@
+--- a/src/scene/Tank_object.cpp
++++ b/src/scene/Tank_object.cpp
+@@ -208,7 +208,7 @@
+     CMatrix *matrix = &transform;
+     CMatrix attach;
+     int slot = weaponSlots[subObject];
+-    if (slot >= 0 && slot < 3) {
++    if (slot >= 0 && slot < 3 && weapons[slot]) { // PC: the slot may be empty
+         CHierObject *sub = (CHierObject *)GetSubObject(subObject);
+         weapons[slot]->muzzleFlashStatus = 1;
+         *matrix = sub->transform;

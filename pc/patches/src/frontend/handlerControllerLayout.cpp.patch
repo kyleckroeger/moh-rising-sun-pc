@@ -1,0 +1,16 @@
+--- a/src/frontend/handlerControllerLayout.cpp
++++ b/src/frontend/handlerControllerLayout.cpp
+@@ -1,4 +1,5 @@
+ // AI-assisted GR8E69 reconstruction. See docs/research/frontend-options-handlers.md.
++#include <pc/pad.h> // PC
+ #include "FEString.h"
+ #include "profile.h"
+ #include <map>
+@@ -60,6 +61,7 @@
+             if (object->hash == buttonHashes[i]) break;
+         g_GameSettings.profile->profiles[index].controllerSetting = i;
+         savedLayout = currentLayout = i;
++        pcControllerLayoutPicked(); // PC: so it is the one that plays (pc/pad.h)
+     } else if (event == sTEMP_CONFIRM_PRESET) {
+         int index = profile;
+         int i;

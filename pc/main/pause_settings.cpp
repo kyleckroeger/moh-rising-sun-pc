@@ -38,6 +38,8 @@ void select(bool on) {
 
 }  // namespace
 
+bool pauseSettingsPage() { return open(); }
+
 void pauseSettingsKeys(unsigned char* down) {
   static bool before[256]{};
   const bool here = open();

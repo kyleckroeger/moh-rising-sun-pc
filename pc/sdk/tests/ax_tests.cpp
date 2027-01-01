@@ -376,7 +376,7 @@ TEST(ax, effect_send_returns_two_frames_late) {
   AXVPB* v = play(10, true, 0x1000, 0x1000, 0x1000 + 1599, 1.0f);
   setVolume(v, 0x8000, 0x8000, 0x8000);
   v->pb.mix.vAuxAL = 0x2000;
-  v->pb.mixerCtrl = 1;
+  v->pb.mixerCtrl = 0x10;
   waitFrames(3);
   CHECK((g_sent == std::vector<s32>{0, 1000, 1000}));
   CHECK(g_left[100] == 4000);
@@ -403,7 +403,7 @@ TEST(ax, cut_off_voice_fades_on_the_effect_buses) {
   AXVPB* v = play(10, true, 0x1000, 0x1000, 0x1000 + 1599, 1.0f);
   setVolume(v, 0x8000, 0x8000, 0x8000);
   v->pb.mix.vAuxAL = 0x8000;
-  v->pb.mixerCtrl = 1;
+  v->pb.mixerCtrl = 0x10;
   waitFrames(1);
   AXSetVoiceState(v, 0);
   waitFrames(5);
@@ -435,6 +435,28 @@ TEST(ax, surround_folds_into_the_next_frame) {
   waitFrames(2);
   CHECK(g_left[580] == -3000);
   CHECK(g_right[580] == 3000);
+}
+
+// In Pro Logic II mode the callback has four buses (AX_AUX_DATA_DPL2). The surrounds come back a frame after the front.
+static void fillFourBuses(void* buses, void*) {
+  static constexpr s32 kLevels[4] = {1, 2, 10, 20};
+  for (int b = 0; b < 4; ++b) {
+    std::fill_n(static_cast<s32**>(buses)[b], 160, kLevels[b]);
+  }
+  ++g_frames;
+  OSWakeupThread(&g_queue);
+}
+
+TEST(ax, pro_logic_2_has_four_effect_buses) {
+  startRecording();
+  AXSetMode(2);
+  AXRegisterAuxACallback(fillFourBuses, nullptr);
+  waitFrames(3);
+  CHECK(g_left[100] == 0);
+  CHECK(g_left[260] == 1);
+  CHECK(g_right[260] == 2);
+  CHECK(g_left[420] == 11);
+  CHECK(g_right[420] == 22);
 }
 
 // A device that plays 80 samples whenever it is asked how many are left.

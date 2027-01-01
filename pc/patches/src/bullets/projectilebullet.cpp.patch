@@ -28,10 +28,14 @@
      dir *= 1.0f / length;
      float span = bullet->speed * 0.8f;
      float offset = span * bullet->field_100;
-@@ -341,6 +343,17 @@
+@@ -339,8 +341,21 @@
+     };
+     g_pTracerRenderer->Begin(EAGL::PRIMITIVE_TRIANGLE_STRIP);
      AddVertices(c, g_TracerColor, uv);
++    pcDirectPositions = pcVertexFromOn;  // PC: so that they can be moved between updates (pc/draw_tag.h)
      g_pTracerRenderer->End();
      g_pTracerRenderer->InternalFlush();
++    pcDirectPositions = FALSE;  // PC
 +    // PC: where the tracer was the update before, if it was drawn then (pc/draw_tag.h)
 +    if (pcVertexFromOn && bullet->life + pcParticleStep() < 0.0f) {
 +        float pcCorners[12];

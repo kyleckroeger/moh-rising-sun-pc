@@ -1,15 +1,26 @@
 --- a/src/frontend/FEngine.cpp
 +++ b/src/frontend/FEngine.cpp
-@@ -2,6 +2,8 @@
+@@ -2,6 +2,11 @@
  // dispatches those, and renders. See docs/Frontend.md, docs/research/feng-packages.md and
  // docs/research/feng-lifecycle.md.
  #include "FEListBox.h"
 +#include <pc/menu_mouse.h> // PC
 +#include <pc/prompts.h> // PC
++#include "FEString.h" // PC
++#include "FELocalizer.h" // PC
++#include "GameSettings.h" // PC
  #include "FEGroup.h"
  #include "FECodeListBox.h"
  #include "FEPackageReader.h"
-@@ -66,7 +68,7 @@
+@@ -13,6 +18,7 @@
+ #include "FEScript.h"
+ #include "Shell.h"
+ #include <string.h>
++#include <stdlib.h> // PC
+ 
+ unsigned int FEngine::SysGUID = 1;
+ 
+@@ -66,7 +72,7 @@
      debugMessages = 0;
      unknown_10 = 1;
      unknown_14 = 1;
@@ -18,7 +29,7 @@
      markerCount = 0;
      memset(markers, 0, 4096);
      lastButtonIndex = 0;
-@@ -207,7 +209,7 @@
+@@ -207,7 +213,7 @@
      } else {
          unsigned char *allocation;
          bool release;
@@ -27,19 +38,108 @@
          if (!data) return 0;
          package = LoadPackage((const void *)data, false);
          if (game->LocalizePackage(package) < 0) return 0;
-@@ -254,8 +256,42 @@
+@@ -254,8 +260,162 @@
  
  // Inferred inline helper.
  static inline FEMinNode *Head(const FEMinList &list) { return list.head; }
-+// PC: where a picture outside any group, or in one at x, y, would be drawn: part of the button.
-+static void PCMenuBox(FEngine *engine, FEObject *button, FEObject *image, float x, float y) {
-+    FEObjData *data = (FEObjData *)image->data;
-+    float width = data->scale.x * 0.5f, height = data->scale.y * 0.5f, x0, y0, x1, y1;
-+    x += data->position.x;
-+    y += data->position.y;
-+    engine->game->MenuPoint(x - width, y - height, x0, y0);
-+    engine->game->MenuPoint(x + width, y + height, x1, y1);
++// PC: a place and size in a package: the groups' an object is in, as GenerateXformMatrix has them, but for turning.
++struct PCPlace {
++    float x, y, width, height;
++    PCPlace In(FEObject *object) const {
++        FEObjData *data = (FEObjData *)object->data;
++        PCPlace place = {x + width * data->position.x, y + height * data->position.y, width * data->scale.x, height * data->scale.y};
++        return place;
++    }
++};
++static const PCPlace kPCWhole = {0.0f, 0.0f, 1.0f, 1.0f};
++// PC: where an object is among these, or in groups among them.
++static bool PCFindPlace(FEObject *list, const PCPlace &in, FEObject *object, PCPlace &place) {
++    for (; list; list = (FEObject *)list->next) {
++        PCPlace here = in.In(list);
++        if (list == object) { place = here; return true; }
++        if (list->type == 5 && PCFindPlace((FEObject *)((FEGroup *)list)->childList.head, here, object, place)) return true;
++    }
++    return false;
++}
++// PC: where a picture would be drawn: part of the button.
++static void PCMenuBox(FEngine *engine, FEObject *button, const PCPlace &place) {
++    float width = place.width * 0.5f, height = place.height * 0.5f, x0, y0, x1, y1;
++    engine->game->MenuPoint(place.x - width, place.y - height, x0, y0);
++    engine->game->MenuPoint(place.x + width, place.y + height, x1, y1);
 +    pcMenuButtonBox(button, x0, y0, x1, y1);
++}
++// PC: a chosen button's text pulses, starting from the colour of the others: under a pointer passing over them that is half
++// a second in which nothing shows which it is. So the pulse starts from its other end.
++void FEKeyInterp(FEKeyTrack *, int, void *);
++static void PCLightNow(FEObject *object) {
++    FEScript *script = object->currentScript;
++    int length = script ? (int)script->unknown_c : 0;
++    if (length <= 0 || !(script->unknown_14 & 3) || script->events.count) return;
++    for (int t = 0; t < script->trackCount; ++t) {
++        FEKeyTrack *track = &script->tracks[t];
++        if (track->dataOffset || !track->keys.GetNumElements()) continue; // the colour's
++        int first[16] = {0}, now[16] = {0}, most = 0, at = 0;
++        FEKeyInterp(track, 0, first);
++        for (int step = 1; step < 16; ++step) {
++            FEKeyInterp(track, length * step / 16, now);
++            int off = 0;
++            for (int i = 0; i < 3; ++i) off += now[i] > first[i] ? now[i] - first[i] : first[i] - now[i];
++            if (off > most) { most = off; at = length * step / 16; }
++        }
++        if (most) script->time = at;
++    }
++}
++// PC: a multiplayer character's name, by its picture's: "AmericanB3" for the second place, with an N for a player's. The
++// names are those of the multiplayer options' "Character1" to "Character30".
++static bool PCCharacterName(const char *picture, char *name) {
++    static const char *const labels[30] = {
++        "MARINE_INFANTRY_RIFLEMAN", "BROMLEY", "JOE_GRIFFIN", "VOUZA", "DONNIE_GRIFFIN", "GUNNY", "RICKSHAW_JOE", "OSS_OFFICER",
++        "CHINDIT", "RAJ", "SPINELLI", "ARMY_RANGER", "ED_HARRISON", "SILAS", "NAVY_ENGINEER",
++        "JAPANESE_INFANTRY_RIFLEMAN", "SHIMA", "CHEF_O_DOOM", "KEMPEITAI_OFFICER", "JAPANESE_GASMASK_SAILOR", "JAPANESE_PILOT",
++        "GERMAN_OFFICER", "RUSSIAN_OFFICER", "JAPANESE_NAVAL_OFFICER", "JAPANESE_GILLYSUIT_SNIPER", "JAPANESE_CONSTRUCTION_WORKER",
++        "JAPANESE_CYCLE_SOLDIER", "JAPANESE_SAILOR", "JAPANESE_ARTILLERY_INFANTRYMAN", "JAPANESE_INFANTRY_OFFICER"};
++    if (!picture || (strncmp(picture, "American", 8) && strncmp(picture, "Japanese", 8)) || !picture[8]) return false;
++    const int number = atoi(picture + (picture[9] == 'N' ? 10 : 9));
++    if (number < 1 || number > 16) return false;
++    FEWideString *text = number < 16 ? g_Shell.localizer->GetString(labels[number - 1 + (picture[0] == 'J' ? 15 : 0)], 0) : 0;
++    if (text) text->Convert(name);
++    else strcpy(name, number == 16 ? "No bot" : "?");
++    return true;
++}
++// PC: what each text and picture of a package is now, for the list of an option's values.
++static void PCMenuValueObjects(FEngine *engine, FEObject *object, const PCPlace &in) {
++    static const unsigned int hide = FEHashUpper("Hide");
++    for (; object; object = (FEObject *)object->next) {
++        PCPlace place = in.In(object);
++        if (object->type == 5) {
++            PCMenuValueObjects(engine, (FEObject *)((FEGroup *)object)->childList.head, place);
++            continue;
++        }
++        if (object->type != 1 && object->type != 2) continue;
++        char text[1024];
++        const bool named = object->type == 2 || PCCharacterName(object->name, text);
++        if (object->type == 2) ((FEString *)object)->text.Convert(text);
++        float sx, sy;
++        engine->game->MenuPoint(place.x, place.y, sx, sy);
++        pcMenuValueObject(object, object->name, named ? text : 0,
++                          object->currentScript && object->currentScript->hash == hide, sy);
++    }
++}
++// PC: the controller's layouts, for a list of them, under the names their screens show: the menus' label, or the pause
++// screen's.
++static void PCMenuLayouts(FEngine *engine, FEPackage *package) {
++    static const char *const layouts[5][3] = {{"Preset 1", "MOH_SHARPSHOOTER", "SHARPSHOOTER"}, {"Preset 2", "MOH_CLASSIC", "CLASSIC"},
++                                              {"Preset 3", "MULTI_PLAYER", "MULTIPLAYER"}, {"Custom 1", "CUSTOM_1", "CUSTOM_1"},
++                                              {"Custom 2", "CUSTOM_2", "CUSTOM_2"}};
++    for (int i = 0; i < 5; ++i) {
++        FEObject *button = package->FindObjectByName(layouts[i][0]);
++        if (!button || (button->flags & 0x4000000)) continue;
++        FEWideString *text = g_Shell.localizer->GetString(layouts[i][g_GameFlow.levelIsShell ? 1 : 2], 0);
++        char name[1024];
++        if (text) text->Convert(name);
++        else strcpy(name, layouts[i][0]);
++        pcMenuLayout(button, name, button == package->currentButton);
++    }
 +}
 +// PC: the pointer makes the button under it the current one, as the pad's directions do (pc/menu_mouse.h).
 +static void PCMenuMouse(FEngine *engine, FEPackage *package) {
@@ -52,16 +152,47 @@
 +        // Highlights (the name keyboard's keys, an option's two arrows) show only while theirs is the current button.
 +        FEObject *current = package->currentButton;
 +        FEObjData *data = (FEObjData *)button->data;
-+        if (!current || button->type != current->type || data->visible || !((FEObjData *)current->data)->visible) continue;
-+        if (button->type == 1) PCMenuBox(engine, button, button, 0.0f, 0.0f);
++        if (!current || data->visible || !((FEObjData *)current->data)->visible) continue;
++        // Of the current button's kind, or else an option, beside buttons that are texts: right goes to it or the package.
++        if (button->type != current->type &&
++            (button->type != 5 || !(button->FindResponse(0xb5971bf1) || package->FindResponse(0xb5971bf1)))) continue;
++        PCPlace place;
++        if (!PCFindPlace((FEObject *)package->objectList.head, kPCWhole, button, place)) continue;
++        if (button->type == 1) PCMenuBox(engine, button, place);
 +        else if (button->type == 5)
 +            for (FEObject *child = (FEObject *)((FEGroup *)button)->childList.head; child; child = (FEObject *)child->next)
-+                if (child->type == 1) PCMenuBox(engine, button, child, data->position.x, data->position.y);
++                if (child->type == 1) PCMenuBox(engine, button, place.In(child));
 +    }
++    if (pcMenuLayoutsWanted(package->name)) PCMenuLayouts(engine, package);
++    const bool bots = !strcasecmp(package->name, "MPBotArrows.fng");
 +    FEObject *next = (FEObject *)pcMenuPointed();
 +    if (next) {
-+        package->SetCurrentButton(engine, next, true);
++        if (bots) { // its handler keeps the place itself
++            engine->game->NotificationMessage(FEHashUpper("PC Pointer"), next, package->controlMask, (GameAddr)package);
++            engine->ProcessMessageQueue();
++        } else {
++            package->SetCurrentButton(engine, next, true);
++            engine->ProcessMessageQueue();
++            PCLightNow(next);
++        }
++        if (next->type == 5)
++            for (FEObject *child = (FEObject *)((FEGroup *)next)->childList.head; child; child = (FEObject *)child->next) PCLightNow(child);
++    }
++    bool stepped = false;
++    while (package->currentButton) {
++        FEObject *current = package->currentButton;
++        const int step = pcMenuValueStep(current);
++        if (bots && (step ? !stepped : stepped))
++            engine->game->NotificationMessage(FEHashUpper("PC Edit"), current, step != 0, (GameAddr)package);
++        if (!step) break;
++        stepped = true;
++        // Right or left, as from the pad.
++        const unsigned int message = step > 0 ? 0xb5971bf1 : 0x9120409e;
++        engine->QueueMessage(message, 0, package, current->FindResponse(message) ? current : (FEObject *)-3, package->controlMask);
++        engine->QueueMessage(message, current, package, (FEObject *)-5, package->controlMask);
 +        engine->ProcessMessageQueue();
++        for (FEPackage *other = (FEPackage *)engine->packages.head; other; other = (FEPackage *)other->next)
++            PCMenuValueObjects(engine, (FEObject *)other->objectList.head, kPCWhole);
 +    }
 +}
  void FEngine::Update(int elapsed) {
@@ -70,7 +201,7 @@
      FEList &list = packages;
      if (executing && resetRequested) {
          consumedDirections = 0;
-@@ -270,6 +306,7 @@
+@@ -270,6 +430,7 @@
          StartCheckMovieDemoScreen();
          for (FEPackage *package = (FEPackage *)list.head; package; package = (FEPackage *)package->next) {
              CheckMovieDemoScreen(package->name);
@@ -78,7 +209,7 @@
              ProcessPadsForPackage(package);
              if (unknown_c) ProcessMouseForPackage(package);
          }
-@@ -620,6 +657,7 @@
+@@ -620,6 +781,7 @@
  }
  
  void FEngine::Render() {
@@ -86,7 +217,7 @@
      FEMatrix4 view, world;
      world.Identify();
      game->GetViewTransformation(&view);
-@@ -627,6 +665,7 @@
+@@ -627,6 +789,7 @@
          renderContextCount = 0;
          FEObjectSorter<1024> *list = &sorter;
          FEObjectListEntry *entries = sorter.entries;
@@ -94,7 +225,7 @@
          game->BeginPackageRendering(package);
          sorter.count = 0;
          for (FEObject *object = (FEObject *)package->objectList.head; object; object = (FEObject *)object->next) {
-@@ -638,6 +677,8 @@
+@@ -638,6 +801,8 @@
          game->EndPackageRendering(package);
      }
      unknown_5264 = executing;
@@ -103,7 +234,7 @@
  }
  
  void FEngine::RenderGroup(FEGroup *group, FEMatrix4 &parent, FEMatrix4 &viewMatrix, unsigned short parentContext) {
-@@ -713,7 +754,7 @@
+@@ -713,7 +878,7 @@
      messageQueue.AddTail(node);
  }
  void FEngine::SendMessageToGame(unsigned int message, FEObject *object, FEPackage *package, unsigned int mask) {
@@ -112,7 +243,7 @@
  }
  void FEngine::QueuePackageSwitch(const char *name, FEPackage *package) {
      FEPackageCommand *command = new ("source/FEngine/FEngine.cpp:1767") FEPackageCommand;
-@@ -753,7 +794,7 @@
+@@ -753,7 +918,7 @@
      FEMessageNode *node;
      for (node = (FEMessageNode *)messageQueue.RemHead(); node; node = (FEMessageNode *)messageQueue.RemHead()) {
          if (debugMessages) game->DebugMessageProcessed(node->message, node->to, node->from, node->package, node->mask);
@@ -121,7 +252,7 @@
          case 0: {
              FEList *list = &packages;
              for (FEPackage *package = (FEPackage *)list->head; package; package = (FEPackage *)package->next) {
-@@ -767,20 +808,20 @@
+@@ -767,20 +932,20 @@
              }
              break;
          }
@@ -147,7 +278,7 @@
              FEList *list = &packages;
              FEPackage *package = (FEPackage *)list->head;
              while (package && package != node->package) package = (FEPackage *)package->next;
-@@ -795,10 +836,10 @@
+@@ -795,10 +960,10 @@
              }
              break;
          }
@@ -161,7 +292,7 @@
              switch (node->message) {
              case 0x5d4ce32d:
                  resetRequested = 0;
-@@ -861,32 +902,35 @@
+@@ -861,32 +1026,35 @@
      if (response) ProcessResponses(response, 0, package, mask);
  }
  
@@ -205,7 +336,7 @@
          case 0x102:
              if (package->currentButton) RecordLastPackageButton(package->hash, package->currentButton->guid);
              else RecordLastPackageButton(package->hash, 0);
-@@ -895,8 +939,8 @@
+@@ -895,8 +1063,8 @@
              FEObject *target = 0;
              unsigned int guid = RecallLastPackageButton(package->hash);
              if (guid) target = package->FindObjectByGUID(guid);
@@ -216,7 +347,16 @@
              break;
          }
          case 0x104: break;
-@@ -919,8 +963,8 @@
+@@ -904,7 +1072,7 @@
+         case 0x106: QueuePackageUserTransfer(package, true, 255); break;
+         case 0x107: QueuePackageUserTransfer(package, false, mask); break;
+         case 0x108: QueuePackageUserTransfer(package, false, 255); break;
+-        case 0x200: QueuePackageSwitch(response.param, package); break;
++        case 0x200: QueuePackageSwitch(pcMenuSwitchPage(response.param), package); break; // PC: the clicked tab's
+         case 0x201: QueuePackagePush(response.param, package, package->controlMask); break;
+         case 0x202:
+             for (unsigned int bit = 0; bit < 8; ++bit)
+@@ -919,8 +1087,8 @@
              break;
          }
          case 0x2c2: ClearPackageMarkers(); break;

@@ -70,6 +70,15 @@ The GameCube is big-endian, Windows little-endian.
 - `disc_check.cpp` finds disc 1 (the command line, `settings.ini`'s `disc`, or a file dialog) and checks its game files'
   hash once per image. `--verify-disc` checks it now.
 
+## No two-player campaign
+
+The original has three programs on each disc. `STUBRDVD.ELF` starts `MOH3RDC.ELF` for missions 0 and 5, the co-op
+campaign, and `MOH3RDVD.ELF` for the campaign and multiplayer. The decompilation, and so the port, is of the second. That
+one has the co-op menus but not co-op play: it creates one player where the level code then sets up two cameras
+(`Gameloop_LoadLevel_Fixup_Phase07`), and the scripts' co-op built-ins do nothing. A co-op level therefore crashes as it
+loads. For that reason `PackageHandlerMain` turns off the first menu's "Two Player Campaign", and
+`ShellManager::RenderString` draws it gray.
+
 ## Start-up and the C++ library
 
 - The program's `main` starts Aurora and the SDK and opens the disc, then reads the original's data tables from the disc's
@@ -109,6 +118,22 @@ From the Frontline port (bc840d8), with this game's action numbers: its play act
   which weapon to go to, so the animations and the script's rules stay the game's.
 - `--press` also takes `key=NAME`, `mousex=N` and `mousey=N`: scripted runs ignore the real keyboard and mouse.
 
+## Controllers
+
+From the Frontline port too (1.1.0). In the menus, and in play with the Original layout or a GameCube controller, the game
+reads the pad through Aurora's `PADRead`. In the Modern layout its buttons are more inputs of `bindings.cpp`, its left stick
+the analog keys, and its right stick turns the view as the mouse does, by time and not by update (`pad_play.cpp`,
+`mouse.cpp`); `pcFilterPads` (`pc/pad.h`, called in `ipad.cpp`) then hides the pad from the game, and for a moment after, so
+that no press counts twice.
+
+- `pad_devices.cpp` finds the controllers, notes which device was used last, and gives port 1 to the controller in use: this
+  game has one player. `pad_glyphs.cpp` draws the Xbox, PlayStation and Nintendo buttons.
+- The pages the port adds to the menus ("PC Settings", an open list of values) take the pad through the bindings
+  (`padMenuThroughKeys`), as the game doesn't know of them.
+- `--press` takes `pad=attach:xbox` (`ps4`, `ps5`, `switch`, `gamecube`), `pad=detach`, buttons by place (`pad=south`) and
+  sticks (`pad=leftx+`): a virtual controller, whose events come from SDL as a real one's do. `tools/pad_check.py` plays each
+  kind and reads `--player-log`.
+
 ## Widescreen
 
 `aspect = fill` (the default; `--aspect`, `settings.ini`) gives the picture the window's shape. Aurora widens every
@@ -123,9 +148,12 @@ told, and its culling must stay its own: in Frontline, widening it changed what 
 - The game culls for its own 4:3 view, so things would be missing at the sides. `Gameloop_Draw` therefore draws the
   scene twice (`wide_pass.cpp`): first culled for the whole screen, which is the picture shown, after which game memory,
   the globals and GX are put back; then as on the GameCube, unseen. It costs about 3 ms a frame.
-- Three tests are widened, in the first draw only (`pcWideSceneDraw == 1`): the camera's planes (`PrepareView`), EAGL's
-  `ViewPort::IsSphereInView`, and `CVolCapsule::TestVisibility`, which passes everything. The scene's lists of 20
-  lights, shadows and projectors have no bounds checks, so the first draw stops at their end (`pcWideGuard`).
+- The first draw (`pcWideSceneDraw == 1`) takes everything within the far plane, whichever way it lies (`pcWideAllRound`, in
+  each visibility test): frames between updates show it turned by up to two updates of the mouse, and a flick of 1000
+  degrees a second went past a margin of 33 degrees, with up to a third of the picture missing. Lights, shadows and
+  projectors go into lists of 20 without bounds checks, so they are still tested against the sides, four times as wide as
+  the screen (`pcWideTestSides`), and the first draw stops at the lists' end (`pcWideGuard`).
+- A match is drawn by another branch of `Gameloop_Draw`, which has the two draws too.
 - To check it: `--wide-stats FILE` writes a checksum of game memory for every frame, which must be the same with
   `--wide-pass on` and `off`; `--dump-memory N` writes frame N's memory, to find what differs.
 - Headless runs keep the original shape unless given `--aspect fill`; `--size WxH` sets the picture's size.
@@ -139,16 +167,30 @@ display (or `fps`) asks, with the camera and what moves placed in between (`--sm
   camera is an update behind the player and the next one's is already known. Redraws glide from one to the other. The
   mouse is added at once, inside the game's own limits; stick turns, recoil, a vehicle's roll and scripts are spread over the
   update, and so is the zoom (`pcReportZoom`).
-- **What the player holds** is drawn locked to the view. A mounted gun (`pcHeldGun`) is a child of its vehicle, so its
-  draws are marked (`PC_DRAW_HELD`) to be locked too; blended in the world it shook against the gliding camera.
+- **Shots** go along the camera of their update, which lacks the mouse's motion since the update before, though redraws
+  have shown it: turning at 60 degrees a second they went 2 degrees beside the crosshair. `PCTurnToShownAim`
+  (`player.cpp`) adds that motion to the shot's direction. Without redraws, or with a controller, it adds nothing.
+  The redraws also show everything an update late, so a shot leaves from the eye as last shown (`pcShownAim`) and is tested
+  against soldiers where they were shown (`animated_volume.cpp`). The game's own positions don't change.
+- **What the player holds** is drawn locked to the view. The game stretches its view in depth, so its matrices aren't
+  rotations until that is taken off; then each is blended along the arc it swings (`Swing`), however quick. A mounted
+  gun (`pcHeldGun`) is a child of its vehicle, so its draws are marked (`PC_DRAW_HELD`) to be locked too; blended in
+  the world it shook against the gliding camera.
 - **Objects** (`object_blend.cpp`): all scene draws go through `CDrawContext`'s queue. `AddCommand` tags each with its
   scene node (`pc/draw_tag.h`), and matrices with the same tag in two frames are blended. A draw in bin 9 must say what
-  kind it is. Matrices that are sums of several bones aren't rotations, and are blended number by number.
+  kind it is. A part that is new (a muzzle flash) is carried along with its object.
+- **Soldiers** (`skin_pose.cpp`): half of a soldier's matrices are sums of several bones, and none has its joint as its
+  origin, so blended one by one his parts came apart between updates. His skeleton is blended instead, each bone about its
+  own joint, and the sums are made again. `CAnimObject::DrawMesh` hands over the bones (`pcSkinBones`), the SDK's
+  `skin.cpp` the weights (`pcSkinHook`). His weapon hangs on the bone it follows.
 - **Particles** (`vertex_blend.cpp`): the draw also works out each corner's place an update ago. A tracer
-  hands over where its corners were itself (`projectilebullet.cpp`). Mesh particles aren't blended.
+  hands over where its corners were itself (`projectilebullet.cpp`). Each mesh particle is tagged as an object of its own.
+- **Motion blur** (`rendercontext.cpp`) blends in the picture kept from the frame before, so two pictures take turns: a
+  redraw must never read what the frame itself copied from the screen.
 - A jump of the camera that isn't motion must call `pcReportViewCut`, as respawning and mounted guns do.
 - To check it: `--view-log` (`off_place`, `off_turn` and `off_mouse` should be 0 on foot), `--blend-log` (what was left
-  still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its own).
+  still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its
+  own), which also works `--headless`.
   The tags lie in the draw queue in game memory, so `--wide-stats` checksums differ with smoothing on; nothing else may.
 
 ## Settings
@@ -181,17 +223,34 @@ engine's own `SetCurrentButton`; a click is one of the menus' own presses.
 
 - A button drawn only while it is the current one (the name keyboard's keys, an option's arrows) reports where it would be.
 - The mission map's "Proxy Button NN" is numbered by level, its markers by place in the story.
+- A click on a pause tab or a slider is one press of left or right that the game carries out at the place pointed at:
+  `pcMenuSwitchPage` changes the page a page opens, `pcMenuSliderValue` the slider's new value. Don't repeat presses until
+  the target is reached: each page or step between then shows, and is heard.
+- A row of many values (the match's map, weapons, time and kills, a character, the sound format, a controller layout and
+  each button of a custom one: `kListRows`) opens a list of them at a click; a click on either end of the row still takes one
+  step. The port learns the values by pressing right all the way round within one update, unseen and unheard
+  (`pcMenuValueStep`), and going to one is as many presses in one update. `PCValueList` in `shellManager.cpp` draws it.
+- Nested groups: a button's place is its group's plus the parents', scaled (`PCFindPlace` in `FEngine.cpp`).
+- The bots' "Character Select" keeps its own cursor in its handler, which takes "PC Pointer" and "PC Edit" from the port.
+- A button the pointer chooses starts its pulse at the bright end (`PCLightNow` in `FEngine.cpp`): the game's starts as the
+  other buttons look, and reaches it half a second later.
 - On the name and password keyboards the real keyboard types. The memory card's messages have an engine of their own.
 - The cursor is hidden while a movie plays or a level loads (`nothingToPointAt` in `mouse.cpp`).
 - To check: `PC_MENU_MOUSE_LOG=1` (or `2`) lists buttons and choices. `--press` takes `FRAME:point=X/Y`, and
   `@MENU+N:...` for N frames after a menu appears (the memory card takes real time, so frame numbers drift).
+- `FRAME:sweep` (`@MENU+N:sweep`) points at every button of the top menu, near ones first and then far ones, five updates
+  each, and prints `ok` or `FAILED` for each: it must become the current one in one step, with at most one sound, and be
+  drawn where it was said to be. `tools/checks.py` sweeps every screen there is (`menus_options`
+  and those after it); add a new one there.
 
 ## Button prompts
 
 While the keyboard and mouse are in use the menus' hints show keys (`pc/prompts.h`, `prompts.cpp`; the art is drawn by
 `keycaps.cpp`). A hint is a picture named after another console's button ("X_button" is A): the texture its sprite
 loads is replaced as it is drawn. Texts are changed in `CFont::DrawText`: "Press ACTION to..." names the key bound to
-it. The screens about the controller keep its buttons. `--prompt-texts FILE` prints what a file's lines become.
+it. With a controller in use they show its buttons
+instead (`pad_glyphs.cpp`). The screens about the controller keep its buttons. `button_prompts = off` hides the messages
+that only name a button (`pcPromptHidden`, asked in `pumhandler.cpp`). `--prompts` forces a kind; `--prompt-texts FILE` prints what a file's lines become.
 The keys are the gold ones of the game's name keyboard, cut from the player's disc at start (`game_keys.cpp`); if they
 can't be read, the port's own are drawn.
 "F1 SETTINGS" ends the line of hints, drawn by the game with their font (`PCSettingsHint` in `shellManager.cpp`); where
@@ -266,24 +325,61 @@ which leads straight to the cause of a difference. What this found:
 Two things depend on the disc's and the sound's timing, and are held still on both sides during a comparison: talking
 soldiers' mouths, and sounds that are missing while another bank loads.
 
-`python3 tools/original.py check DISC` (about half a minute, no Dolphin or decompilation needed) plays the nine levels in
+One thing differs on purpose outside a comparison. Most of a level's sounds are in banks that the script swaps along the
+way, and the original has room for one: it drops the old bank when it asks for the next, and refuses nearly every sound
+until that has loaded. A sound of the old bank that is still due isn't heard. In 1_5 that is the car's crash, if the player
+has been to the stairs first, and a line of Tanaka's at the end of the ride; the original loses both as well. The port keeps
+the last five banks (`pc/main/old_banks.cpp`) and looks in them, the latest first, for a sound that the original would
+refuse. Where the game has a more general sound to fall back on (a gunshot without its echo, say), that still comes
+first, as in the original. Everything else, the game's own table of banks included, is as it was. The journal in the log names the sounds
+that play this way. In a parity run no bank is kept.
+
+`python3 tools/original.py check DISC` (about a minute, no Dolphin or decompilation needed) plays the nine levels in
 the port and compares every random number, count, AI state and health with hashes of the original's (`tests/parity`).
 All nine are the same for the whole 1500 updates. Positions and angles aren't in it. They are the same to the bit too in
 1_11, 1_2, 1_3, 1_4, 1_8 and 1_9; in 1_1, 1_5 and 1_7 a character's position or the player's speed differs in its last
 digits, and it isn't known why.
+To see whether a scene far into a level is as the original plays it, `record LEVEL --goto UPDATE:X,Y,Z --length N` puts
+the player at places instead of playing the script (go through the doorways' triggers, which load the areas), and the
+port does the same with `--parity-goto` and `--parity-length`. The trace then has each soldier's team, health, behaviour,
+target and head. In 1_5 it showed these to be the original's own:
+
+- Bromley runs past the five soldiers in the underground base without a shot if the player is close behind him: walking in
+  sets off his scripted run to the exit (`M05L_11_BromleyExitsUGBase`). With the player further back he stops and fights.
+- At the summit the soldier on the skylight stands in the air from the start of the scene, and Bromley appears in the same
+  place and hangs there for 1.5 s before he drops: their gags turn gravity and collision off and the animations do the rest.
+
+To compare a fight, `record LEVEL --bot FILE` (and `--parity-bot FILE` in the port) plays a list of commands, and the
+trace has each soldier's health, helmet and animation after every hit, each grenade and bullet in flight, and the rounds
+in each weapon. The commands, in `parity_trace.cpp`, fill and choose the weapons, hold a soldier at a distance, aim at a
+height, set off blasts and set the difficulty. What these runs showed of the original:
+
+- A hit on an arm or leg does half the weapon's damage, on the head three times. A rifle butt does 50, from behind 100.
+- A grenade's 240 updates start at the throw, which comes a fixed time after the press: holding the button throws
+  farther, and can't cook it. Within 0.8 of the radius a blast kills any soldier it reaches, whatever his health.
+- A recording stays with the port only while nothing depends on loading: jump (`put`) into an area that isn't loaded, or
+  die, and the original waits for the disc. Mounted guns exist once the player has entered a trigger of their group.
+
+`keep LEVEL --fight FILE` keeps such a run as `tests/parity/fight-LEVEL`, and `check` plays it too. End the list before
+the player dies.
+
 After a change to the script or the trace: `record` all levels, then `keep` (disc 2's in a `--work` folder of their own).
 
 ## Shaders, start-up checks and releases
 
 - Aurora compiles a pipeline for each combination of drawing state. The port waits for one that isn't ready rather than
   leave the draw out, and compiles all it knows of at start: the user folder's `pipeline_cache.db`, seeded from
-  `pc/aurora/initial_pipeline_cache.db`. The log's last lines count the draws that had to wait. After drawing something
+  `pc/aurora/initial_pipeline_cache.db`. The log's last lines count the draws that had to wait.
+  The wait is where the draw is encoded, on Aurora's render thread (`get_pipeline`), not where it is recorded: the game
+  waits for the recording in places where its sound can't run. For the frames that then queue up it waits with the sound
+  running (`aurora_wait_for_next_frame`). After drawing something
   new, `python3 tools/pipeline_seed.py RUNS...` adds the pipelines that test runs' user folders have.
 - `vc_runtime.cpp` checks for the Visual C++ runtime before the DLLs that need it load, and offers to install it.
 - `tools/soak.py` plays levels and menus at random, headless; `--warp N` moves the player about the level.
 - `tools/package.py` makes the release zips from a build of a committed tree.
 - Sound goes to WASAPI in shared mode (`wasapi_output.cpp`, as in the Frontline port), with SDL's output as the
-  fallback. `--audio-output`, `--audio-buffer` and `--audio-stats` choose and measure it.
+  fallback. `--audio-output`, `--audio-buffer` and `--audio-stats` choose and measure it. If neither finds a device, the
+  WASAPI thread looks for one twice a second (`--audio-gone A-B` pretends there is none for a while).
 
 Script limits the soak test found: a level's guns and soldiers exist only while their area is loaded, and its pool of
 message records (4000) fills when areas pile up. The original then reads and writes address 0, ordinary memory on the

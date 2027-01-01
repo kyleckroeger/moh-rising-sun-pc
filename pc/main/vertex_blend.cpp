@@ -19,6 +19,7 @@
 #include <vector>
 
 extern "C" BOOL pcVertexFromOn = FALSE;
+extern "C" BOOL pcDirectPositions = FALSE;
 
 namespace pc {
 namespace {
@@ -69,7 +70,9 @@ void planVertexBlend(const AuroraBlockFrame* frame, unsigned cut) {
   for (uint32_t i = 0; i < frame->vertexDrawCount; ++i) {
     const AuroraVertexDraw& draw = frame->vertexDraws[i];
     ++g_counts.draws;
-    if (cut != 0 || draw.from < 0 || draw.posType != 4 /* GX_F32 */ || draw.posCount != 3) {
+    // Aurora moves floats by whole words of the vertex buffer.
+    const bool whole = (draw.offset + draw.posOffset) % 4 == 0 && draw.stride % 4 == 0;
+    if (cut != 0 || draw.from < 0 || draw.posType != 4 /* GX_F32 */ || draw.posCount != 3 || !whole) {
       continue;
     }
     const float* from = frame->vertexFrom + 3 * static_cast<size_t>(draw.from);

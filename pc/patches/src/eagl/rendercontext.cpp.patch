@@ -7,7 +7,15 @@
  #include "EAGLGCBuffer.h"
  #include "EAGLMaterial.h"
  #include "EAGLProfiler.h"
-@@ -31,21 +32,16 @@
+@@ -24,6 +25,7 @@
+ extern "C" int OSDisableInterrupts();
+ extern "C" int OSRestoreInterrupts(int);
+ extern "C" SHAPE *SHAPE_create(int, int, int, int, int, int, int, int);
++extern "C" void SHAPE_createat(char *, int, int, int, int, int, int, int); // PC
+ 
+ using namespace EAGL;
+ using namespace EAGLInternal;
+@@ -31,21 +33,16 @@
  typedef RenderContextExtension Extension;
  
  // The write-gather pipe, seen through its float, double, word and byte ports.
@@ -37,7 +45,40 @@
  }
  
  int RenderContextPrivate::gBeginEndNestLevel = 0;
-@@ -165,12 +161,14 @@
+@@ -138,6 +135,32 @@
+     ViewPortExtension::gpFirstViewPort = 0;
+ }
+ 
++// PC: a frame is drawn several times (smooth motion), each time blending in the picture kept from the one before it. So
++// that picture must stay as it is while the frame's own is kept for the next: two take turns. With one, each redraw
++// blended in the last redraw, and the blur wore off the sooner the more pictures a second were shown. The second lies
++// outside the game's memory, whose use stays the original's. The game only asks for half-size ones.
++alignas(64) PC_HOST_STATIC char s_secondBlurMemory[64 + 320 * 240 * 2];
++PC_HOST_STATIC SHAPE *s_otherBlurShape = 0; // the one the picture on show isn't in
++
++static SHAPE *SecondBlurShape() { return (SHAPE *)(s_secondBlurMemory + 48); } // its pixels are at 64
++
++static void MakeSecondBlurShape(int width, int height) {
++    SHAPE_createat((char *)SecondBlurShape(), width, height, 16, 0, 0, 0, 0);
++    ((EAShapeChunk *)SecondBlurShape())->flags |= 0x20000000;
++    s_otherBlurShape = SecondBlurShape();
++}
++
++static void SwapBlurShapes(TAR *tar) {
++    SHAPE *kept = (SHAPE *)tar->GetShape();
++    tar->SwapShape(s_otherBlurShape);
++    s_otherBlurShape = kept;
++}
++
++static void FreeBlurShape(TAR *tar) { // the one in the game's memory
++    SHAPE *shape = (SHAPE *)tar->GetShape();
++    MEM_free((void *)(shape == SecondBlurShape() ? s_otherBlurShape : shape));
++}
++
+ void RenderContextPrivate::DrawMotionBlurPoly() {
+     unsigned int colour = (unsigned int)(motionBlurAmount * 224.0f);
+     if (!colour)
+@@ -165,12 +188,14 @@
      GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_OR, GX_ALWAYS, 0);
      GXSetZCompLoc(GX_FALSE);
      GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
@@ -52,7 +93,15 @@
      GeoPrimStateExtension::gStateInitialized = false;
  }
  
-@@ -202,13 +200,23 @@
+@@ -184,6 +209,7 @@
+             unsigned short h = ShapeHeader(privateMembers.motionBlurTAR->GetShape()).height;
+             extensionData.SetEFBCopy(0, 0, (unsigned short)privateMembers.width, (unsigned short)privateMembers.height,
+                                      w, h, GX_TF_RGB565, privateMembers.motionBlurHalfSize ? 1 : 0);
++            SwapBlurShapes(privateMembers.motionBlurTAR); // PC
+             extensionData.GetEFBAsTAR(privateMembers.motionBlurTAR, false, false, false);
+             if (!privateMembers.blackFrameCount)
+                 privateMembers.motionBlurReady = 1;
+@@ -202,13 +228,23 @@
      RenderContextPrivate::gEndFrameProcessed = 0;
      RenderContextPrivate::gWaitingForEndFrameToken = 1;
      GXSetDrawSync(0x8000);
@@ -77,7 +126,7 @@
      RenderContextExtension::gCurrentVolatileBuffer ^= 1;
      GCBuffer *buffer = (GCBuffer *)RenderContextExtension::GetCurrentVolatileBuffer();
      int size = buffer->current - buffer->start;
-@@ -344,7 +352,7 @@
+@@ -344,7 +380,7 @@
      token = t;
      callback = c;
      int level = OSDisableInterrupts();
@@ -86,7 +135,7 @@
      if (!gBreakSet) {
          gBreakSet = true;
          GXEnableBreakPt(writePointer);
-@@ -546,38 +554,16 @@
+@@ -546,38 +582,16 @@
      if (gDataStuffing)
          StopDataStuffing();
      gDataStuffing = true;
@@ -128,3 +177,26 @@
      gDataStuffing = false;
  }
  
+@@ -605,7 +619,7 @@
+         VISetPostRetraceCallback(0);
+     }
+     if (motionBlurTAR) {
+-        MEM_free((void *)motionBlurTAR->GetShape());
++        FreeBlurShape(motionBlurTAR); // PC
+         delete motionBlurTAR;
+     }
+ }
+@@ -756,10 +770,12 @@
+     if (!p->motionBlurTAR) {
+         SHAPE *shape = CreateBlurShape(w, h);
+         p->motionBlurTAR = new TAR(shape);
++        MakeSecondBlurShape(w, h); // PC
+     } else if (halfSize != p->motionBlurHalfSize) {
+-        MEM_free((void *)p->motionBlurTAR->GetShape());
++        FreeBlurShape(p->motionBlurTAR); // PC
+         SHAPE *shape = CreateBlurShape(w, h);
+         p->motionBlurTAR->SwapShape(shape);
++        MakeSecondBlurShape(w, h); // PC
+     }
+     p->motionBlurHalfSize = halfSize;
+     p->motionBlurAmount = amount;

@@ -1,14 +1,15 @@
 --- a/src/shell/GameSettings.cpp
 +++ b/src/shell/GameSettings.cpp
-@@ -3,6 +3,7 @@
+@@ -3,6 +3,8 @@
  // save points, and the profiles.
  // AI-assisted GR8E69 reconstruction. See docs/research/frontend-mp-options.md, docs/research/frontend-popup-list.md and
  // docs/research/frontend-profile-reset.md.
++#include <pc/journal.h> // PC
 +#include <pc/game_options.h>  // PC
  #include "profile.h"
  #include "DwiContainers.h"
  #include <map>
-@@ -40,7 +41,7 @@
+@@ -40,7 +42,7 @@
  extern "C" void OSSetSoundMode(unsigned int);
  extern "C" unsigned char OSGetLanguage(void);
  // Absolute linker symbol: the loader's reservation for SCoreGameSettings.
@@ -17,7 +18,15 @@
  #define IsCoop() (g_Shell.inCoop || g_bCoopMultiplayer)
  extern KEYMAP g_keymap[64];
  extern KEYMAP g_config_keymap[4][64];
-@@ -208,7 +209,7 @@
+@@ -201,14 +203,14 @@
+         config.AsString("letter_time", letterTime, 64);
+         config.AsString("movie_font", movieFont, 64);
+         config.AsString("movie_back", movieBack, 64);
+-        int mission, level;
++        int mission = g_GameSettings.nextMission, level = g_GameSettings.nextLevel; // PC: were unset if the file has none
+         config.AsInt("next_mission", mission);
+         config.AsInt("next_level", level);
+         g_GameSettings.SetNextMissionAndLevel(mission, level, g_GameSettings.GetCurrentSavePointID());
      }
  }
  CGameSettings::CGameSettings() : profile((SCoreGameSettings *)MohLoader::GameData()), unknown_a8(1) {
@@ -26,7 +35,7 @@
          char message[512];
          sprintf(message, "\n\nERROR!\n\nThere is not enough memory reserved\nin the loader for a copy of\nSCoreGameSettings.  Please fix.\n\nsizeof( settings reserve  ) = %6d.\nsizeof( SCoreGameSettings ) = %6d.\n", GameSettingReserve, sizeof(SCoreGameSettings));
      }
-@@ -235,6 +236,7 @@
+@@ -235,6 +237,7 @@
      for (int p = 0; p <= 3; p++) InitializeFinishedLevelData(p);
      UnlockLevel(1, false);
      UnlockLevel(1, true);
@@ -34,7 +43,7 @@
  }
  
  void CGameSettings::Init() {
-@@ -245,6 +247,7 @@
+@@ -245,6 +248,7 @@
      printf("(FYI) sizeof( SCoreGameSettings ) = %d bytes.  Reserved = %d bytes\n", sizeof(SCoreGameSettings), GameSettingReserve);
      printf("(FYI) sizeof( SPlayerProfile    ) = %d bytes.\n", sizeof(SPlayerProfile));
      LoadData();
@@ -42,7 +51,7 @@
      g_GameFlow.levelIsShell = CurrentLevelIsShell();
      {
          CConfigFile config("data\\game.cfg");
-@@ -448,7 +451,7 @@
+@@ -448,7 +452,7 @@
  }
  void CGameSettings::SetCurrentWeapon(CWeapon *weapon, int player) {
      int id = 0;
@@ -51,7 +60,7 @@
      profile->saveData.currentWeapon[player] = id;
  }
  int CGameSettings::GetCurrentWeapon(int &id, int player) {
-@@ -994,10 +997,10 @@
+@@ -994,10 +998,10 @@
      profile->levelStats.Reset();
      for (i = 0; i <= 3; i++) SetCurrentCompartmentID(i, i);
      LevelFileContentsStruct_ *tuning = TLT_FindNextResourceByType((TLTResourceID)27, 0);
@@ -64,3 +73,20 @@
      }
      levelStartData = profile->saveData;
  }
+@@ -1056,6 +1060,7 @@
+         RestoreFogEnd(end);
+         RestoreFogColour(colour);
+         TriggerObject::Load();
++        pcJournal("save point %d loaded", GetCurrentSavePointID()); // PC
+         profile->saveData.buffer.LoadEnd();
+         serializeMode = 0;
+         BSSendMessage(393, 0, 0, 0, (void *)g_GameSettings.GetCurrentSavePointID());
+@@ -1094,6 +1099,8 @@
+     SoundGetAmbientTrackEvent(profile->saveData.ambientTrack);
+     SoundGetMusicEventID(profile->saveData.musicEvent);
+     if (serialize && profile->saveData.savePointID) {
++        pcJournal("save point %d saved, ambience %08x, bank %d", GetCurrentSavePointID(), profile->saveData.ambientTrack, // PC
++                  profile->saveData.oneShotBank);
+         serializeMode = 1;
+         profile->saveData.buffer.SaveBegin();
+         g_Objectives.Serialize();

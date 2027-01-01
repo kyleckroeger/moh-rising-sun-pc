@@ -282,6 +282,9 @@ void write(const s16* samples, u32 count) {
 constexpr pcAXOutput kOutput{queued, write};
 
 bool openSdl() {
+  if (wasapi::pretendGone()) {
+    return false;
+  }
   // SDL converts to the device's format and follows the default device when it changes.
   const SDL_AudioSpec spec{SDL_AUDIO_S16, kChannels, kRate};
   if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
@@ -325,6 +328,9 @@ void initAudio(bool play, const std::string& dumpPath, const AudioSettings& sett
     }
   }
   if (play) {
+    if (settings.goneTo > 0) {
+      wasapi::setGone(settings.goneFrom, settings.goneTo);
+    }
     if (settings.output != AudioOutput::Sdl) {
       std::string why;
       wasapiOpen = wasapi::open(
@@ -334,8 +340,14 @@ void initAudio(bool play, const std::string& dumpPath, const AudioSettings& sett
                      settings.output == AudioOutput::Exclusive ? "exclusive mode" : "shared mode", why.c_str());
       }
     }
-    if (!wasapiOpen) {
-      openSdl();
+    if (!wasapiOpen && !openSdl()) {
+      // Nothing can play now: no device is plugged in, or another program has it. Look for one all through the game, in
+      // shared mode, which every device can do. Until then AX keeps its own time, as it does when a device goes away.
+      std::string why;
+      wasapiOpen = wasapi::open(wasapi::Mode::Shared, &why, true);
+      if (wasapiOpen) {
+        std::fprintf(stderr, "sound: no sound device yet; waiting for one\n");
+      }
     }
   }
   // With WASAPI the target is the lead: how long before the device's next period AX starts mixing for it.

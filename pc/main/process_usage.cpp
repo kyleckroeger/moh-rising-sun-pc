@@ -1,6 +1,6 @@
 #include "process_usage.hpp"
 
-#include <vector>
+#include <initializer_list>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -42,12 +42,11 @@ ProcessUsage processUsage() {
     }
     factory->Release();
   }
-  std::vector<HANDLE> heaps(GetProcessHeaps(0, nullptr) + 16);
-  heaps.resize(GetProcessHeaps(static_cast<DWORD>(heaps.size()), heaps.data()));
-  for (HANDLE heap : heaps) {
-    if (!HeapLock(heap)) {
-      continue;
-    }
+  // Only the process's own heap, which malloc and new use and whose lock everyone takes. The others belong to Windows and
+  // the graphics driver, which may change or destroy them during the walk: that crashed, now and then, at a level change.
+  // What they hold is in privateBytes.
+  HANDLE heap = GetProcessHeap();
+  if (HeapLock(heap)) {
     PROCESS_HEAP_ENTRY entry{};
     while (HeapWalk(heap, &entry)) {
       if ((entry.wFlags & PROCESS_HEAP_ENTRY_BUSY) != 0) {

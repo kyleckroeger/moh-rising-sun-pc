@@ -40,6 +40,8 @@ Without either, the game asks once and remembers the image in settings.ini.
                      with a checksum of game memory; --dump-memory N writes frame N's memory to FILE.mem
   --fullscreen       start in full screen
   --no-vsync         don't wait for the display
+  --prompts P        for tests: the buttons the menus and hints show: auto (those of what was used last), keyboard or
+                     gamecube
   --prompt-texts FILE  for tests: print the file's lines that name buttons as the keyboard's prompts show them
   --ui-dump DIR      for tests: draw the settings (F1) in software over the dumped frames, into DIR;
                      --press FRAME:ui=ACTION works them (open, close, tab:NAME, click:X/Y, set:KEY=VALUE, skip...)
@@ -69,15 +71,25 @@ Without either, the game asks once and remembers the image in settings.ini.
                      leaves Windows' mixer (a loopback capture); nothing else may play meanwhile
   --audio-gap-probe  for tests, with --audio-stats: replace the sound with a quiet steady tone and count the
                      gaps in it as it leaves Windows' mixer: the underruns as heard
+  --audio-gone A-B   for tests: act as if there were no sound device from second A to second B (0-10: none at the
+                     start)
   --play-sound       for tests: play sound on the sound device even with --headless
   --exit-after N     stop after N frames
   --level M_L        for tests: start mission M, level L (1_1 to 1_5 and 1_11 on the first disc) without the
-                     shell; mission 5 is the co-op campaign, which needs a second player and crashes without one
+                     shell; mission 5 is the co-op campaign, which the original plays with another program: here
+                     its levels load with one player, and some crash
+  --match LIST       for tests, with --level 2_N: the match: teams,ff,weapons=N,time=MINUTES,kills=N,bots=N,character=N,
+                     skins=N/N/... (the bots' characters); what isn't named is as the menu has it
   --warp N           for tests: every N updates, move the player to a random place in the level
+  --goto LIST        for tests: put the player at places at given updates of a level: UPDATE:X:Y:Z:HEADING,...
+                     (the game's coordinates, Z up; the heading in degrees)
+  --all-weapons      for tests: the player has every weapon the level has, full, and the log names the one in hand
   --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
   --save-after N     for tests: after N updates in a level, put the player beside its first save point
   --health-log FILE  for tests: write a line for each update of a level: its number, the player's health, rounds in the
                      weapon and in reserve, then each soldier's health as NUMBER:HEALTH
+  --player-log FILE  for tests: write a line for each update of a level: the frame, the player's place, yaw and pitch in
+                     radians, whether crouched, rounds in the weapon, and its number (tools/pad_check.py)
   --win-after N      for tests: win each level after N updates, as its script would
   --restart-every N:LEVEL,...  for tests: every N frames, start the next of these levels (1 to 5 and 11, over and
                      over) as the settings' level select does
@@ -85,6 +97,20 @@ Without either, the game asks once and remembers the image in settings.ini.
                      to compare with the original's (tools/original.py)
   --parity-draws     for tests: also print the callers of every random number the game takes
   --parity-every N   for tests: write a record every N updates (5)
+  --parity-length N  for tests: play N updates (1500)
+  --parity-goto UPDATE:X,Y,Z[,YAW,PITCH]  for tests: instead of playing the script, put the player there at that
+                     update of the trace (0,0: only turn it), unhurt, and record each soldier too; again for more
+                     places (original.py's --goto)
+  --parity-tour      for tests: instead, visit every trigger and enemy (tools/enemy_watch.py)
+  --parity-fight     for tests: a tour on which the player attacks each enemy
+  --parity-rays      for tests: a tour that fires rays at soldiers and the world from each place
+  --parity-shots     for tests: the same, and it fires bullets of every weapon, and records every bullet
+  --parity-lean      for tests: a tour on which the player leans out while aiming
+  --parity-mortal    for tests: a tour on which the player dies once, after update 3000, and starts again
+  --parity-onward    for tests: a tour without the first 60 m
+  --parity-crouch    for tests: a tour crouched
+  --parity-difficulty N  for tests: play at this difficulty (1 easy, 2 normal, 3 hard)
+  --parity-free      for tests: in real time, without the comparison's fixed update length and seed
   --fingerprint FILE for tests: every 50 frames, write a hash of game state to FILE (tools/golden.py)
   --dump-state F+F...,PREFIX  for tests: write game memory and the game's globals at frames F, as the
                      fingerprint sees them, to PREFIX<F>.bin, .gdata.bin and .gbss.bin
@@ -94,7 +120,11 @@ Without either, the game asks once and remembers the image in settings.ini.
                      them from one frame through another: FROM-TO:BUTTON
                      (start a b x y z l r up down left right; forward back strafeleft straferight on the main
                      stick, lookup lookdown lookleft lookright on the C stick; key=NAME for a key or mouse
-                     button as bindings.ini names it; mousex=N, mousey=N to move the mouse N counts)
+                     button as bindings.ini names it; pad=attach:xbox (ps4 ps5 switch gamecube), pad=detach,
+                     pad=BUTTON (south east west north lb rb lt rt ls rs up down left right start back) and
+                     pad=leftx+ and the like for a virtual controller; mousex=N, mousey=N to move the mouse N counts (at each
+                     frame of FROM-TO); point=X/Y to
+                     point at a place in a menu; sweep to point at each of its buttons in turn)
   --lockstep         for tests: game time moves only when the game waits, so the same presses give the same
                      game every time, as fast as the PC can go
   --verify-disc      check the disc image's game files against a known good dump, and quit
@@ -163,16 +193,27 @@ Options parseOptions(int argc, char** argv) {
       o.audioProbe = 1;
     } else if (arg == "--audio-gap-probe") {
       o.audioProbe = 2;
+    } else if (arg == "--audio-gone") {
+      const std::string text = value();
+      char rest = 0;
+      if (std::sscanf(text.c_str(), "%d-%d%c", &o.audioGoneFrom, &o.audioGoneTo, &rest) != 2 || o.audioGoneFrom < 0 ||
+          o.audioGoneTo <= o.audioGoneFrom) {
+        fail("--audio-gone is A-B, in seconds, not %s", text.c_str());
+      }
     } else if (arg == "--audio-output") {
       o.audioOutput = value();
     } else if (arg == "--exit-after") {
       o.exitAfter = number();
+    } else if (arg == "--match") {
+      o.match = value();
     } else if (arg == "--level") {
       o.level = value();
     } else if (arg == "--save-after") {
       o.saveAfter = number();
     } else if (arg == "--health-log") {
       o.healthLog = value();
+    } else if (arg == "--player-log") {
+      o.playerLog = value();
     } else if (arg == "--win-after") {
       o.winAfter = number();
     } else if (arg == "--parity") {
@@ -181,6 +222,37 @@ Options parseOptions(int argc, char** argv) {
       o.parityDraws = true;
     } else if (arg == "--parity-every") {
       o.parityEvery = std::max(1, std::atoi(value()));
+    } else if (arg == "--parity-length") {
+      o.parityLength = std::max(1, std::atoi(value()));
+    } else if (arg == "--parity-bot") {
+      o.parityBot = value();
+    } else if (arg == "--parity-tour") {
+      o.parityTour = true;
+    } else if (arg == "--parity-onward") {
+      o.parityOnward = true;
+    } else if (arg == "--parity-fight") {
+      o.parityTour = o.parityFight = true;
+    } else if (arg == "--parity-rays") {
+      o.parityTour = o.parityRays = true;
+    } else if (arg == "--parity-shots") {
+      o.parityTour = o.parityRays = o.parityShots = true;
+    } else if (arg == "--parity-lean") {
+      o.parityLean = true;
+    } else if (arg == "--parity-mortal") {
+      o.parityMortal = true;
+    } else if (arg == "--parity-crouch") {
+      o.parityCrouch = true;
+    } else if (arg == "--parity-difficulty") {
+      o.parityDifficulty = number();
+    } else if (arg == "--parity-free") {
+      o.parityFree = true;
+    } else if (arg == "--parity-goto") {
+      std::array<float, 6> p{};
+      if (std::sscanf(value(), "%f:%f,%f,%f,%f,%f", &p[0], &p[1], &p[2], &p[3], &p[4], &p[5]) < 4) {
+        std::fprintf(stderr, "--parity-goto wants UPDATE:X,Y,Z[,YAW,PITCH]\n");
+        std::exit(2);
+      }
+      o.parityGoto.push_back(p);
     } else if (arg == "--fingerprint") {
       o.fingerprint = value();
     } else if (arg == "--dump-state") {
@@ -233,6 +305,11 @@ Options parseOptions(int argc, char** argv) {
       o.headless = true;
     } else if (arg == "--fullscreen") {
       o.fullscreen = true;
+    } else if (arg == "--prompts") {
+      o.prompts = value();
+      if (o.prompts != "auto" && o.prompts != "keyboard" && o.prompts != "gamecube") {
+        fail("--prompts: auto, keyboard or gamecube, not %s", o.prompts.c_str());
+      }
     } else if (arg == "--prompt-texts") {
       o.promptTexts = value();
     } else if (arg == "--ui-dump") {
@@ -270,8 +347,12 @@ Options parseOptions(int argc, char** argv) {
       o.verbose = true;
     } else if (arg == "--restart-handover") {  // internal: restart.cpp passes it to the next process
       o.restartHandover = std::strtoull(value(), nullptr, 10);
+    } else if (arg == "--all-weapons") {
+      o.allWeapons = true;
     } else if (arg == "--warp") {
       o.warp = number();
+    } else if (arg == "--goto") {
+      o.places = value();
     } else if (arg == "--cheats") {
       o.cheats = static_cast<unsigned>(std::strtoul(value(), nullptr, 16));
     } else if (arg == "--verify-disc") {

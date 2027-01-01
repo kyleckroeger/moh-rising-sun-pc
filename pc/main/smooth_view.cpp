@@ -16,7 +16,7 @@
 // added in each redraw at once, and the next update takes exactly that. Only the part of a turn that isn't the
 // mouse's (the stick, recoil, scripts) is spread over the update.
 //
-// The zoom. The game narrows the view by 4.67 degrees an update as you aim, in two or three visible steps. Redraws take
+// The zoom. The game narrows the view by 4.67 degrees an update as you aim, in two to six visible steps. Redraws take
 // it from where the frame before ended to the next one's, like the camera, by scaling the picture.
 //
 // The weapon in hand is drawn locked to the view (AuroraSetViewLocked), the sky turns only (AuroraSetViewRotationOnly).
@@ -25,10 +25,12 @@
 #include "blend_math.hpp"
 #include "mouse.hpp"
 #include "object_blend.hpp"
+#include "skin_pose.hpp"
 #include "vertex_blend.hpp"
 
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
+#include <pc/draw_tag.h>
 #include <pc/view.h>
 
 #include <algorithm>
@@ -51,6 +53,7 @@ using Clock = std::chrono::steady_clock;
 constexpr double kUpdateNs = 1e9 * 1001.0 / 30000.0;
 constexpr double kMaxStep = 4.0;      // a longer camera move in one update is a cut
 constexpr double kMaxZoom = 12.0 * M_PI / 180.0;  // half the view's width: a script's or a scope's, not an aim's
+constexpr double kMaxWiden = 2.2;     // no wider than this than the frame was drawn: less than the wide pass's margin
 constexpr double kMaxTurn = 60.0 * M_PI / 180.0;  // and so is a turn like this that isn't the mouse's
 
 int64_t now() { return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count(); }
@@ -85,6 +88,7 @@ FrameView g_last{};
 uint64_t g_camera = 0, g_lastCamera = 0;
 u32 g_frameCount = 0;
 std::FILE* g_viewLog = nullptr;
+bool g_lockstep = false;
 
 struct Vec3 {
   double x, y, z;
@@ -170,10 +174,21 @@ void addRest(Mat3& shown, const f32 rest[3], double left) {
   std::memcpy(shown, m, sizeof(m));
 }
 
-Vec3 position(const View& view) {  // -R^T * t
-  return {-(view[0][0] * view[0][3] + view[1][0] * view[1][3] + view[2][0] * view[2][3]),
-          -(view[0][1] * view[0][3] + view[1][1] * view[1][3] + view[2][1] * view[2][3]),
-          -(view[0][2] * view[0][3] + view[1][2] * view[1][3] + view[2][2] * view[2][3])};
+// The inverse of the view's 3x3, transposed. Not the 3x3 itself: riding, it is no pure rotation (blend::eyeChange).
+void inverseOf(Mat3& out, const View& view) {
+  Mat3 v;
+  rotationOf(v, view);
+  if (!blend::inverseTranspose(v, out)) {
+    std::memcpy(out, v, sizeof(out));
+  }
+}
+
+Vec3 position(const View& view) {  // -A^-1 * t
+  Mat3 a;
+  inverseOf(a, view);
+  return {-(a[0][0] * view[0][3] + a[1][0] * view[1][3] + a[2][0] * view[2][3]),
+          -(a[0][1] * view[0][3] + a[1][1] * view[1][3] + a[2][1] * view[2][3]),
+          -(a[0][2] * view[0][3] + a[1][2] * view[1][3] + a[2][2] * view[2][3])};
 }
 
 double distance(const Vec3& a, const Vec3& b) {
@@ -186,8 +201,8 @@ void zoomFix(float fix[4][4], const FrameView& frame, double k) {
     return;
   }
   ZoomScale s = zoomScale(frame.zoom, frame.zoomFrom + (frame.zoomNext - frame.zoomFrom) * k);
-  s.x = std::max(s.x, 1.0 / 1.2);
-  s.y = std::max(s.y, 1.0 / 1.2);
+  s.x = std::max(s.x, 1.0 / kMaxWiden);
+  s.y = std::max(s.y, 1.0 / kMaxWiden);
   for (int c = 0; c < 4; ++c) {
     fix[0][c] = static_cast<float>(fix[0][c] * s.x);
     fix[1][c] = static_cast<float>(fix[1][c] * s.y);
@@ -235,7 +250,7 @@ void slerped(Mat3& out, const View& from, const View& to, double alpha) {
 // The eye-space change that shows a frame drawn from `view` as seen with rotation `shown` from `eye`: V' * V^-1.
 void eyeFix(float fix[4][4], const View& view, const Mat3& shown, const Vec3& eye) {
   Mat3 v, vt, turn;
-  rotationOf(v, view);
+  inverseOf(v, view);
   transpose(vt, v);
   multiply(turn, shown, vt);
   const Vec3 p = position(view);
@@ -327,6 +342,24 @@ void noteShown(const Mat3& shown, const Vec3& eye, bool cut, bool newFrame, cons
   }
 }
 
+// The rotation and the eye a frame is shown with, k of the way from the update before to its own.
+Vec3 shownView(const FrameView& frame, double k, const MouseTotals& motion, Mat3& shown) {
+  const Vec3 from = position(frame.from), to = position(frame.next);
+  if (frame.yawScale != 0.0f || frame.pitchScale != 0.0f) {
+    float yaw, pitch;
+    mouseLookRadians(motion.x - frame.mouseTaken.x, motion.y - frame.mouseTaken.y, &yaw, &pitch);
+    const auto limited = [&](double turn, const f32* limits) {
+      return std::clamp(turn, static_cast<double>(limits[0]), static_cast<double>(limits[1]));
+    };
+    turned(shown, frame.next, limited(yaw * frame.yawScale, frame.limits) - (1.0 - k) * frame.extraYaw,
+           limited(pitch * frame.pitchScale, frame.limits + 2) - (1.0 - k) * frame.extraPitch);
+    addRest(shown, frame.rest, 1.0 - k);
+  } else {
+    slerped(shown, frame.from, frame.next, k);
+  }
+  return {from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k};
+}
+
 // Whether to draw the frame on hand again now, and from where. A new frame is presented here too, by the first call
 // after it is finished (aurora_set_replay_presents).
 bool replay(const void* user, float fix[4][4], uint32_t* waitMicros) {
@@ -359,24 +392,11 @@ bool replay(const void* user, float fix[4][4], uint32_t* waitMicros) {
   const double phase = blend::alphaAt(static_cast<double>(t - frame.frameNs), kUpdateNs);
   const bool objects = objectBlendPending(frame.frame) || vertexBlendPending(frame.frame);
   if (frame.hasView) {
-    MouseTotals motion{};
+    const bool looks = frame.yawScale != 0.0f || frame.pitchScale != 0.0f;
+    const MouseTotals motion = looks ? mouseMotion() : MouseTotals{};
     Mat3 shown;
-    const Vec3 from = position(frame.from), to = position(frame.next);
     const double k = phase;
-    const Vec3 eye = {from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k};
-    if (frame.yawScale != 0.0f || frame.pitchScale != 0.0f) {
-      motion = mouseMotion();
-      float yaw, pitch;
-      mouseLookRadians(motion.x - frame.mouseTaken.x, motion.y - frame.mouseTaken.y, &yaw, &pitch);
-      const auto limited = [&](double turn, const f32* limits) {
-        return std::clamp(turn, static_cast<double>(limits[0]), static_cast<double>(limits[1]));
-      };
-      turned(shown, frame.next, limited(yaw * frame.yawScale, frame.limits) - (1.0 - k) * frame.extraYaw,
-             limited(pitch * frame.pitchScale, frame.limits + 2) - (1.0 - k) * frame.extraPitch);
-      addRest(shown, frame.rest, 1.0 - k);
-    } else {
-      slerped(shown, frame.from, frame.next, k);
-    }
+    const Vec3 eye = shownView(frame, k, motion, shown);
     eyeFix(fix, frame.view, shown, eye);
     zoomFix(fix, frame, k);
     if (!newFrame && (!objects || phase == g_lastPhase) && std::memcmp(fix, g_lastFix, sizeof(g_lastFix)) == 0) {
@@ -492,6 +512,7 @@ void testCapture(const void* user, int index, const uint8_t* rgba, uint32_t widt
 }  // namespace
 
 void initSmoothView(const SmoothOptions& options) {
+  g_lockstep = options.lockstep;
   g_latency = options.latency;
   g_statsNs = now();
   if (!options.testAlphas.empty()) {
@@ -561,7 +582,12 @@ void attachFrameView() {
     if (std::fabs(f.zoomNext - f.zoom) > kMaxZoom || !f.hasView) {
       f.zoomNext = f.zoom;  // there at once, with the next frame
     }
-    f.zoomFrom = same && g_last.zoom > 0.0f && std::fabs(g_last.zoomNext - f.zoom) <= 0.01 ? g_last.zoomNext : f.zoom;
+    // From where the last redraw ended. On foot that is this frame's own zoom; riding, the camera isn't an update behind
+    // and the frame has the new one already. A mounted gun stays as drawn (scene.cpp), so the view round it does too.
+    f.zoomFrom = same && g_last.zoom > 0.0f && pcHeldGun == nullptr &&
+                         std::fabs(g_last.zoomNext - f.zoomNext) <= kMaxZoom
+                     ? g_last.zoomNext
+                     : f.zoom;
   }
   if (f.hasView) {
     std::memcpy(f.from, g_last.next, sizeof(View));
@@ -596,6 +622,7 @@ void attachFrameView() {
                  pitchOf(f.next), g_mouseYaw, g_mousePitch, f.extraYaw, f.extraPitch, offPlace, offTurn, offMouse);
     std::fflush(g_viewLog);
   }
+  finishSkinFrame(f.frame);
   aurora_set_frame_user(&f, sizeof(f));
   g_last = f;
   g_lastCamera = g_camera;
@@ -667,3 +694,50 @@ extern "C" void pcReportUpdate(f32 steps) {
 }
 
 extern "C" void pcReportViewCut(void) { pc::g_cut = true; }
+
+namespace pc {
+
+// The eye, the yaw and the pitch a redraw would show at this moment. In lockstep no time passes: as an update begins, which
+// in play is right after the frame before it is shown.
+static Vec3 shownNow(double& yaw, double& pitch) {
+  Mat3 shown;
+  const double k = g_lockstep ? 0.0 : blend::alphaAt(static_cast<double>(now() - g_last.frameNs), kUpdateNs);
+  const Vec3 eye = shownView(g_last, k, mouseMotion(), shown);
+  yaw = std::atan2(-shown[2][1], -shown[2][0]);
+  pitch = std::asin(std::clamp(shown[2][2], -1.0, 1.0));
+  return eye;
+}
+
+}  // namespace pc
+
+extern "C" void pcShownAim(s32 port, f32 eye[3], f32 direction[3]) {
+  using namespace pc;
+  if (port != 0 || !pcShotsAsShown() || !g_last.continuous) {
+    return;
+  }
+  double yaw, pitch;
+  const Vec3 at = shownNow(yaw, pitch);
+  if (distance(at, {eye[0], eye[1], eye[2]}) > kMaxStep) {
+    return;
+  }
+  eye[0] = static_cast<f32>(at.x);
+  eye[1] = static_cast<f32>(at.y);
+  eye[2] = static_cast<f32>(at.z);
+  direction[0] = static_cast<f32>(std::cos(yaw) * std::cos(pitch));
+  direction[1] = static_cast<f32>(std::sin(yaw) * std::cos(pitch));
+  direction[2] = static_cast<f32>(-std::sin(pitch));
+}
+
+// The shot, then the view a redraw would show at this moment. Turned as the camera's rows are: yaw left as it grows, pitch
+// down.
+extern "C" void pcReportShot(s32 port, const f32 start[3], const f32 direction[3]) {
+  using namespace pc;
+  if (g_viewLog == nullptr || port != 0) {
+    return;
+  }
+  double yaw, pitch;
+  const Vec3 eye = shownNow(yaw, pitch);
+  std::fprintf(g_viewLog, "shot,%u,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n", g_frameCount + 1, start[0], start[1],
+               start[2], std::atan2(direction[1], direction[0]), -std::asin(std::clamp(direction[2], -1.0f, 1.0f)), eye.x, eye.y,
+               eye.z, yaw, pitch, g_last.zoomNext);
+}

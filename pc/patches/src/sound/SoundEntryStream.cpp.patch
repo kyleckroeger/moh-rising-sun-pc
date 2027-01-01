@@ -1,0 +1,18 @@
+--- a/src/sound/SoundEntryStream.cpp
++++ b/src/sound/SoundEntryStream.cpp
+@@ -7,6 +7,7 @@
+ #include "SND.h"
+ #include "EACore.h"
+ #include "PlacementNew.h"
++#include <pc/journal.h> // PC
+ 
+ SoundEntryStream::SoundEntryStream() {
+     stream = -12;
+@@ -52,6 +53,7 @@
+     SNDSTRM_requeststatus(status.request, &request);
+     requestState = request.state;
+     remainingMs = request.remaining;
++    pcJournalStreamNow(eventID, remainingMs, volume * g_SoundMan.soundVolume, stopAfterFade); // PC
+     if (looping && status.requests == 1) {
+         int size;
+         BIG_locateentryz(g_SoundMan.levelStreamHeader, 0, patch, &fileOffset, &size);

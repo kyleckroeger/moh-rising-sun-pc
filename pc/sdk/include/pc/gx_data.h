@@ -29,6 +29,13 @@ struct GxTexture {
  * address are given back. Call it when the object's texture is set up, not per draw. */
 GxTexture* gxNewTexture(const void* owner);
 
+/* Around a scene drawn on the side, whose changes to game memory are taken back after it (pc/widescreen.h's wide
+ * pass): the entries are game state too, kept outside game memory. gxTexturesKeep notes them all, gxTexturesPutBack
+ * makes them what they were. Else an object whose texture was changed in between (soldiers who share a mesh put
+ * their own uniform's textures on it before they are drawn) would say one texture and draw with another. */
+void gxTexturesKeep();
+void gxTexturesPutBack();
+
 /* Big-endian floats (or words) of a loaded record to the host's order, in place, once at load:
  * for vectors that game code then uses as plain CVector3 and CMatrix. */
 inline void wordsToHost(void* words, int count) {

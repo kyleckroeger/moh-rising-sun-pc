@@ -89,7 +89,7 @@
          body->flagTeam = teamWord;
      }
      LevelFileContentsStruct_ *resource = TLT_FindNextResourceByTypeAndVal((TLTResourceID)13, 0, g_levelWeaponSetID, 0);
-@@ -828,7 +832,116 @@
+@@ -828,7 +832,117 @@
      front = matrix.GetFront();
  }
  
@@ -113,6 +113,7 @@
 +}
 +static float s_pcMouseYawScale;    // what the mouse's turn is multiplied by this update: 0 when it can't turn the view
 +static float s_pcMousePitchScale;  // the same for pitch, the game's inverted look included
++void PCTurnToShownAim(CPlayerObject *, CVector3 &);
 +static int s_pcSwitchTo;           // the weapon (its crc) the next switch goes to, in place of the next one: 0 for none
 +static int s_pcSwitchAge;          // updates since that was asked for
 +
@@ -206,7 +207,7 @@
      CVector3 previous = velocity;
      SetZ(previous, 0.0f);
  
-@@ -939,6 +1052,8 @@
+@@ -939,6 +1053,8 @@
          BeginStand();
      } else {
          bool crouch = (bool)Input(*this, 11);
@@ -215,7 +216,7 @@
          if (crouch && flags.pitchWhileMounted && (onGround || pathBits.mmgBlocked)) {
              if (pathBits.crouched)
                  BeginStand();
-@@ -965,10 +1080,11 @@
+@@ -965,10 +1081,11 @@
                  alternate = true;
          }
      }
@@ -228,7 +229,7 @@
                  if (g_bInMultiplayerMode) {
                      if (!alternate)
                          peek = -Input(*this, 6) / 127.0f;
-@@ -981,7 +1097,7 @@
+@@ -981,7 +1098,7 @@
              PeekUp(peek);
          } else if (flags.canCrouch) {
              float duck = 0.0f;
@@ -237,7 +238,7 @@
                  if (g_bInMultiplayerMode)
                      duck = Input(*this, 6) / 127.0f;
                  else
-@@ -1013,6 +1129,8 @@
+@@ -1013,6 +1130,8 @@
              } else
                  pitchRate = sign * Input(*this, 9) * (PHYS_TURNSPEED * PHYS_UPDOWN_PERCENT / 127.0f);
              yawRate = -Input(*this, 8) * (PHYS_TURNSPEED / 127.0f);
@@ -246,7 +247,7 @@
              CPlayerWeaponObject *gun = GetCurrentPlayerWeapon();
              if (gun || pathBits.meleeImmune) {
                  float scale = 1.0f;
-@@ -1034,11 +1152,25 @@
+@@ -1034,11 +1153,25 @@
                      scale += scale;
                  pitchRate *= scale;
                  yawRate *= scale;
@@ -273,7 +274,7 @@
              acceleration.x = 0.0f;
              acceleration.y = 0.0f;
              if (!pathBits.mmgBlocked)
-@@ -1143,8 +1275,18 @@
+@@ -1143,8 +1276,18 @@
              ACCUM_PUSH = 0.0f;
          }
          yawRate = MathFunClamp(yawRate, MIN_ANG_VEL_Z * turnMultiplier, MAX_ANG_VEL_Z * turnMultiplier);
@@ -293,7 +294,7 @@
                  if (flags.flag24) {
                      BSObjectTriggerEvent(script, 23, 0, 0, true);
                      flags.flag24 = 0;
-@@ -1157,6 +1299,9 @@
+@@ -1157,6 +1300,9 @@
          ShakeCamera(field_284, field_288, dt);
          field_e1c += yawRate * dt;
          field_e20 += pitchRate * dt;
@@ -303,7 +304,7 @@
          if (mmgYawLimit < 3.141592741f) {
              field_e1c = Min(mmgYawLimit, field_e1c);
              field_e1c = Max(-mmgYawLimit, field_e1c);
-@@ -1174,6 +1319,13 @@
+@@ -1174,6 +1320,13 @@
              field_e20 = limited;
          }
  
@@ -317,7 +318,7 @@
          if (field_e1c > 3.141592741f)
              field_e1c -= 6.283185482f;
          else if (field_e1c < -3.141592741f)
-@@ -1311,6 +1463,8 @@
+@@ -1311,6 +1464,8 @@
              else
                  sign = g_inputMgr.padOption ? -1.0f : 1.0f;
              pitchRate = sign * Input(*this, 9) * (PHYS_TURNSPEED * PHYS_UPDOWN_PERCENT / 127.0f);
@@ -326,7 +327,7 @@
              float turn = -Input(*this, 8);
              yawRate = turn * (PHYS_TURNSPEED / 127.0f);
              if ((float)fabs(turn) >= SPIN_THRESHOLD * turnMultiplier) {
-@@ -1451,8 +1605,12 @@
+@@ -1451,8 +1606,12 @@
                          BSObjectTriggerEvent(script, 19, 0, 0, false);
                      if (Input(*this, 14))
                          BSObjectTriggerEvent(script, 17, 0, 0, false);
@@ -340,7 +341,44 @@
                      if (secondary)
                          BSObjectTriggerEvent(script, 20, 0, 0, false);
                      else if (flags.flag13)
-@@ -1554,6 +1712,21 @@
+@@ -1501,6 +1660,8 @@
+         CVector3 forward, origin;
+         camera.CCamera::GetForward(forward);
+         camera.CCamera::GetPosition(origin);
++        PCTurnToShownAim(this, forward);  // PC
++        pcShownAim(((IMovingSceneNode *)this)->GetPlayerIndex(), &origin.x, &forward.x);  // PC
+         thrownWeapon->position = origin;
+         thrownWeapon->direction = forward;
+     }
+@@ -1537,6 +1698,27 @@
+ 
+ void CPlayerObject::UpdateAI(float elapsed) { aiObject->Update(elapsed); }
+ 
++// PC: the camera of an update lacks the mouse motion since the one before, which the redraws between them have shown
++// (pc/view.h). A shot goes where the player sees the crosshair, so its direction gets that motion too.
++void PCTurnToShownAim(CPlayerObject *player, CVector3 &direction) {
++    f32 yaw, pitch;
++    pcShownMouseLook(player->GetPlayerIndex(), &yaw, &pitch);
++    yaw *= s_pcMouseYawScale;
++    pitch *= s_pcMousePitchScale;
++    if ((yaw == 0.0f && pitch == 0.0f) || player->pathBits.meleeImmune || player->field_dc0 > 0.0f || player->flags.headingOverride)
++        return;
++    if (!player->cameraPitchUnhinged)
++        pitch = MathFunClamp(player->pitch + pitch, -1.45f, 1.45f) - player->pitch;
++    const float level = sqrtf(direction.x * direction.x + direction.y * direction.y);
++    if (level < 0.001f)
++        return;
++    const float c = cosf(pitch), s = sinf(pitch), turnedLevel = level * c + direction.z * s;
++    const float x = direction.x / level * turnedLevel, y = direction.y / level * turnedLevel;
++    direction.z = direction.z * c - level * s;
++    direction.x = x * cosf(yaw) - y * sinf(yaw);
++    direction.y = y * cosf(yaw) + x * sinf(yaw);
++}
++
+ static float angVelX = 0.0f;
+ static float angVelZ = 0.0f;
+ 
+@@ -1554,6 +1736,21 @@
          ShakeCamera(field_284, field_288, dt);
          pitch += angularVelocityX * dt;
          yaw += angularVelocityZ * dt;
@@ -362,7 +400,7 @@
          if (yaw > 3.141592741f)
              yaw -= 6.283185482f;
          else if (yaw < -3.141592741f)
-@@ -2299,7 +2472,7 @@
+@@ -2299,7 +2496,7 @@
  struct PlayerScriptData {
      unsigned char unknown_0[4];
      int weaponCrc;
@@ -371,7 +409,7 @@
  };
  
  int CPlayerObject::CycleWeapon(int direction, int crc) {
-@@ -2569,7 +2742,8 @@
+@@ -2569,7 +2766,8 @@
          recoilPitch += pitchKick;
          recoilYaw += yawKick;
      }
@@ -381,7 +419,7 @@
  }
  
  void CPlayerObject::SetZoom(float zoom) {
-@@ -2603,6 +2777,8 @@
+@@ -2603,6 +2801,8 @@
  }
  
  void CPlayerObject::SetUsingMountedMachineGun(bool use, CStaticObject *gun) {
@@ -390,7 +428,7 @@
      if (use && !pathBits.meleeImmune && !pathBits.bit11) {
          mountedGun = gun;
          pathBits.bit12 = ((ISceneNode *)gun)->AsHierObject() != 0;
-@@ -2658,9 +2834,9 @@
+@@ -2658,9 +2858,9 @@
              pathBits.bit10 = 0;
              mmgTurnScale = 1.0f;
              if (trigger->GetChildType() == (int)0xf6798fe8)
@@ -402,7 +440,7 @@
          }
  
          mmgSavedProperties = mountedWeapon->properties;
-@@ -2728,11 +2904,11 @@
+@@ -2728,11 +2928,11 @@
              mmgSavedId = ((ISceneNode *)mmgHierarchy)->GetCollisionId();
              ((ISceneNode *)mmgHierarchy)->SetCollisionId((EClsnId)22);
          }

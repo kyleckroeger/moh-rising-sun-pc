@@ -8,7 +8,33 @@
  #include "profile.h"
  #include <map>
  #include "EAGLGCBuffer.h"
-@@ -214,7 +215,7 @@
+@@ -34,6 +35,7 @@
+ #include "Toilet.h"
+ #include "WeaponFactory.h"
+ #include <stdio.h>
++#include <pc/view.h>  // PC
+ #include <string.h>
+ 
+ class TriggerObject;
+@@ -158,6 +160,8 @@
+     m.row[3].z *= scale.z;
+ }
+ 
++void PCTurnToShownAim(CPlayerObject *, CVector3 &);  // PC: player.cpp
++
+ void CPlayerWeaponObject::UpdateWeaponTransforms() {
+     player->GetTMLocalToWorld(transform);
+     CMatrix camera;
+@@ -188,6 +192,8 @@
+     CVector3 direction, position;
+     player->GetCamera()->GetForward(direction);
+     player->GetCamera()->GetPosition(position);
++    PCTurnToShownAim(player, direction);  // PC
++    pcShownAim(player->GetPlayerIndex(), &position.x, &direction.x);  // PC
+     weapon->position = position;
+     weapon->direction = direction;
+ }
+@@ -214,7 +220,7 @@
  void CPlayerWeaponObject::Draw(CDrawContext &context) {
      if (context.viewport->view != player->viewWord) return;
      if (state > 0) { state--; return; }
@@ -17,7 +43,7 @@
      CMatrix *saved = context.modelView;
      context.modelView = &transform;
      DrawCommand command;
-@@ -224,7 +225,7 @@
+@@ -224,7 +230,7 @@
      command.execute = DrawWeapon;
      command.parameters[2] = (void *)1;
      command.parameters[3] = 0;
@@ -26,7 +52,7 @@
      context.AddCommand((ERenderBins)11, command);
      context.modelView = saved;
  }
-@@ -254,6 +255,7 @@
+@@ -254,6 +260,7 @@
      bool suppressed = self->weapon->crc == 0xafaa5cf9;
      if (self->weapon->GetMuzzleFlashStatus() && !suppressed && !self->player->pathBits.noShells) {
          CStaticObject *flash = self->muzzleFlash;
@@ -34,7 +60,7 @@
          if (flash) {
              CMatrix world;
              CopyMatrix(world, self->muzzleMatrix);
-@@ -261,7 +263,7 @@
+@@ -261,7 +268,7 @@
              context.modelView = &world;
              CStaticMesh *mesh = (CStaticMesh *)flash->model;
              if (mesh) {
@@ -43,7 +69,7 @@
                  for (int i = 0; i < 2; ++i) {
                      if (parts[i]) {
                          void *data[4] = {mesh, (void *)3, 0, (void *)i};
-@@ -271,6 +273,7 @@
+@@ -271,6 +278,7 @@
              }
              context.modelView = saved;
          }
@@ -51,7 +77,7 @@
      }
      int draw = 1;
      if (self->player->pathBits.bit27) {
-@@ -342,7 +345,7 @@
+@@ -342,7 +350,7 @@
      if (!shell)
          return;
  
@@ -60,7 +86,7 @@
      CMatrix bind(*(joint + JointMatrices()));
      CVector3 position = bind.GetPos();
      position.x += modelOffset.x;
-@@ -458,7 +461,7 @@
+@@ -458,7 +466,7 @@
  }
  
  static inline const char *ReadString(LevelFileContentsStruct_ *level, int i) {
@@ -69,7 +95,7 @@
  }
  
  void CPlayerWeaponObject::InitProperties(LevelFileContentsStruct_ *level) {
-@@ -483,7 +486,7 @@
+@@ -483,7 +491,7 @@
      field_3a4 = level->data[20]->value;
      zoomType = level->data[22]->value;
  

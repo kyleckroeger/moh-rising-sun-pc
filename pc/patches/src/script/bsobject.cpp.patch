@@ -1,15 +1,51 @@
 --- a/src/script/bsobject.cpp
 +++ b/src/script/bsobject.cpp
-@@ -38,7 +38,7 @@
+@@ -37,16 +37,35 @@
+     g_numBSObjectsOnMemStack = 0;
  }
  
++// PC: whether a script object can be created, and `others` more before it. Game objects that need their script ask first.
++bool HasRoomForBSObject(const char *name, int others) {
++    if (BSUtilGetScriptingSystemState() == SCRIPT_SYSTEM_STARTUP) return true;
++    BSClass_struct *scriptClass = 0;
++    BSFileGetClass(name, &scriptClass);
++    if (!scriptClass) return true; // there is no such script: not for want of room
++    return g_pBSObjectAllocator.allocatedCount + others < g_pBSObjectAllocator.elementCount &&
++           BSUtilHasObjectInstanceMemory(scriptClass, others);
++}
++
  int CreateBSObject(const char *name, BSObject **object, BSGO_Basic *gameObject,
 -                   TriggerObject *nativeObject, void **context) {
 +                   TriggerObject *nativeObject, pc::ScriptPtr<void> *context) {
      *object = GetFreeBSObject();
      if (context)
          *context = *object;
-@@ -126,7 +126,7 @@
++    if (!*object) // PC: all 228 are in use; the original makes the object at address 0
++        return 13;
+     (*object)->scriptClass = 0;
+     BSFileGetClass(name, &(*object)->scriptClass);
+     if (!(*object)->scriptClass)
+         return 13;
+     (*object)->threads = (BSMachineThread_struct *)BSUtilGetObjectInstanceMemory((*object)->scriptClass);
++    if (!(*object)->threads) { // PC: no memory for its threads; the original writes them to address 0
++        FreeBSObject(*object);
++        *object = 0;
++        if (context)
++            *context = 0;
++        return 13;
++    }
+     (*object)->queueIdentity = g_uniqueIDCount++;
+     (*object)->nativeObject = nativeObject;
+     (*object)->gameObject.Assign(gameObject);
+@@ -66,6 +85,7 @@
+ }
+ 
+ int DestroyBSObject(BSObject *object) {
++    if (!object) return 0; // PC: there was no room for it (CreateBSObject)
+     BSObjectTriggerEvent(object, 334, 0, 0, true);
+     object->queueIdentity = ~0U;
+     for (unsigned int i = 0; i < object->scriptClass->levelCount; ++i)
+@@ -126,7 +146,7 @@
  BSObject *GetFreeBSObject() {
      BSObject *object;
      if (BSUtilGetScriptingSystemState() == SCRIPT_SYSTEM_STARTUP)

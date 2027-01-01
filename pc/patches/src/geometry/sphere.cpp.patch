@@ -1,0 +1,18 @@
+--- a/src/geometry/sphere.cpp
++++ b/src/geometry/sphere.cpp
+@@ -1,5 +1,6 @@
+ // AI-assisted reconstruction from GR8E69 sphere.cpp. See docs/Collision.md. The visibility test also uses CC0
+ // Frontline references: docs/research/collision-distance-traversal.md.
++#include <pc/widescreen.h>  // PC
+ #include "DwiContainers.h"
+ #include "Sphere.h"
+ #include "profile.h"
+@@ -369,6 +370,8 @@
+     d = VisibilityPlaneDistance(camera.frustum.planes[5], center);
+     outside.bits.plane5 = d - radius > 0.0f;
+     inside.bits.plane5 = d + radius > 0.0f;
++    if (pcWideAllRound())  // PC
++        return !outside.bits.plane1;
+     return outside.all == 0;
+ }
+ 

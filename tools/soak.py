@@ -17,7 +17,7 @@ EXE = os.environ.get("SOAK_EXE") or os.path.join(ROOT, "build/windows/moh-rising
 LEVELS = ["1_1", "1_2", "1_3", "menu", "1_4", "1_5", "1_11"]  # menu: from the title screen, keys and clicks at random
 SECOND = ["1_7", "1_8", "1_9", "2_1", "2_2", "2_3", "2_4", "2_5", "2_6", "2_7", "2_8", "2_9"]  # when disc 2's image is there
 KEYS = {"E": 8, "R": 3, "Space": 5, "Ctrl": 3, "C": 3, "1": 3, "2": 3, "3": 2, "4": 3, "Q": 3, "Wheel Up": 3, "Wheel Down": 2,
-        "Tab": 1, "V": 1, "G": 2}
+        "Tab": 1, "V": 1, "F": 2}
 
 
 def presses(rng, frames):
@@ -73,6 +73,31 @@ def menu_presses(rng, frames):
     return ",".join(out)
 
 
+# --pads: the controller's button or stick for each key and mouse move, in the Modern layout.
+PADS = {"W": "lefty-", "S": "lefty+", "A": "leftx-", "D": "leftx+", "Mouse1": "rt", "Mouse2": "lt", "Space": "south",
+        "C": "east", "R": "west", "E": "north", "Q": "rs", "F": "lb", "V": "ls", "1": "up", "2": "down", "3": "right",
+        "4": "left", "Tab": "back", "Wheel Down": "rb", "Wheel Up": "left", "Escape": "start", "Left": "left",
+        "Right": "right", "Up": "up", "Down": "down"}
+MENU_PADS = {**PADS, "Enter": "south", "Escape": "east", "P": "start", "X": "west", "Y": "north"}
+
+
+def on_a_pad(items, seed, menu):
+    kind = ("xbox", "ps5", "switch", "ps4", "gamecube")[seed % 5]
+    out = [f"20:pad=attach:{kind}"]
+    for item in items.split(","):
+        frames, what = item.split(":", 1)
+        name, _, value = what.partition("=")
+        first, last = (frames.split("-") + [None])[:2]
+        frames = f"{first}-{last or int(first) + 3}"
+        if name == "key" and value in (MENU_PADS if menu else PADS):
+            out.append(f"{frames}:pad={(MENU_PADS if menu else PADS)[value]}")
+        elif name in ("mousex", "mousey"):
+            out.append(f"{frames}:pad=right{name[-1]}{'-' if int(value) < 0 else '+'}")
+        elif name != "point":
+            out.append(item)
+    return ",".join(out)
+
+
 def alive(pid):
     out = subprocess.run(["tasklist.exe", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, errors="replace").stdout
     return "moh_rising" in out
@@ -85,8 +110,11 @@ def run(seed, args):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, "out.txt")
     user = subprocess.run(["wslpath", "-w", folder], capture_output=True, text=True, check=True).stdout.strip()
+    items = (menu_presses if level == "menu" else presses)(rng, args.frames)
+    if args.pads:
+        items = on_a_pad(items, seed, level == "menu")
     command = [EXE, "--headless", "--lockstep", "--user", user, "--exit-after", str(args.frames),
-               "--cheats", "400" if seed % 2 else "0", "--press", (menu_presses if level == "menu" else presses)(rng, args.frames)]
+               "--cheats", "400" if seed % 2 else "0", "--press", items]
     if level != "menu":
         command += ["--level", level]
         if args.warp:
@@ -132,6 +160,7 @@ def main():
     p.add_argument("--seeds", default="1-8")
     p.add_argument("--frames", type=int, default=5000)
     p.add_argument("--pictures", type=int, default=0, help="write every Nth frame too")
+    p.add_argument("--pads", action="store_true", help="play with a virtual controller, a kind for each seed")
     p.add_argument("--warp", type=int, default=0, help="move the player to a random place about every N updates")
     p.add_argument("--out", help="where the runs' folders go")
     p.add_argument("--jobs", type=int, default=4)

@@ -55,6 +55,14 @@ void pcOSIdle(void);
  * or pcOSIdle. It runs without the OS lock and must not touch game state. */
 void pcOSSetHostIdle(void (*idle)(void));
 
+/* Waits for something outside the game as the GameCube's drivers wait for their
+ * interrupt: the calling game thread sleeps while another host thread runs
+ * wait(arg), so interrupts are taken and the other game threads (the sound
+ * driver's) run meanwhile. FALSE, with nothing done, where a thread can't sleep:
+ * in a handler, with interrupts off, in the sandbox, and in lockstep, where how
+ * long the host takes must not show. */
+BOOL pcOSWaitHost(void (*wait)(void* arg), void* arg);
+
 /* A throw-away pass of game code (the wide pass, pc/main/wide_pass.cpp),
  * whose writes to game memory the caller rolls back: from pcOSSandboxBegin
  * to pcOSSandboxEnd, on the calling game thread, no interrupt is delivered and

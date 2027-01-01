@@ -54,9 +54,9 @@ target_include_directories(moh_game PRIVATE ${DECOMP_GAME_INCLUDES})
 # The host's main() calls it.
 set_source_files_properties("${PC_GAME_DIR}/src/game/Moh3.cpp" PROPERTIES COMPILE_DEFINITIONS main=pcGameMain)
 
-add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp inplace_restart.cpp process_usage.cpp fingerprint.cpp fixed_stack.cpp parity.cpp frame_dump.cpp keyboard.cpp mouse.cpp menu_mouse.cpp pause_settings.cpp prompts.cpp keycaps.cpp game_keys.cpp kept_options.cpp movie_picture.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp
+add_executable(moh_rising_sun main.cpp options.cpp disc.cpp restart.cpp inplace_restart.cpp process_usage.cpp fingerprint.cpp fixed_stack.cpp parity.cpp frame_dump.cpp keyboard.cpp pad_devices.cpp pad_glyphs.cpp pad_play.cpp mouse.cpp menu_mouse.cpp pause_settings.cpp prompts.cpp keycaps.cpp game_keys.cpp kept_options.cpp movie_picture.cpp bindings.cpp settings.cpp widescreen.cpp wide_pass.cpp smooth_view.cpp object_blend.cpp skin_pose.cpp vertex_blend.cpp draw_tags.cpp blend_math.cpp
   motion_blur.cpp present_filter.cpp user_settings.cpp settings_overlay.cpp cheats.cpp first_start.cpp focus_pause.cpp window_state.cpp
-  start_level.cpp crash.cpp log_file.cpp console.cpp disc_check.cpp vc_runtime.cpp audio_output.cpp wasapi_output.cpp audio_probe.cpp
+  start_level.cpp journal.cpp old_banks.cpp crash.cpp log_file.cpp console.cpp disc_check.cpp vc_runtime.cpp audio_output.cpp wasapi_output.cpp audio_probe.cpp
   game_memory.cpp game_constructors.cpp original_data.cpp moh_rising_sun.rc)
 set_source_files_properties(moh_rising_sun.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/moh_rising_sun.manifest;${CMAKE_CURRENT_SOURCE_DIR}/common_controls.manifest;${CMAKE_CURRENT_SOURCE_DIR}/moh_rising_sun.ico;${CMAKE_CURRENT_SOURCE_DIR}/version.h")

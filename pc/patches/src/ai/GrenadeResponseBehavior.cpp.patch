@@ -32,3 +32,25 @@
  }
  
  CGrenadeResponseBehavior::~CGrenadeResponseBehavior() {
+@@ -171,6 +172,10 @@
+     }
+     if (responseEvent == 176) {
+         CreateBSObject(g_runaway_script, &responseScript, 0, 0, 0);
++        if (!responseScript) { // PC: no room for it; nothing would end the response
++            heuristicScore = 0.0f;
++            return 0;
++        }
+         finished = 0;
+         BSObjectTriggerEvent(aiObject->scriptObject, 336, 0, responseScript, true);
+         BSObjectTriggerEvent(responseScript, 41, 0, 0, true);
+@@ -179,6 +184,10 @@
+         if (args->object && (!args->object->gameObject.Get() || !args->object->gameObject->GetSceneNode()))
+             args->object = 0;
+         CreateBSObject(g_respond_script, &responseScript, 0, 0, 0);
++        if (!responseScript) { // PC: as above
++            heuristicScore = 0.0f;
++            return 0;
++        }
+         finished = 0;
+         BSObjectTriggerEvent(aiObject->scriptObject, 336, 0, responseScript, true);
+         BSObjectTriggerEvent(responseScript, 41, 0, 0, true);

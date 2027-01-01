@@ -1,0 +1,19 @@
+--- a/src/game/devicemgr.cpp
++++ b/src/game/devicemgr.cpp
+@@ -10,6 +10,7 @@
+ int PAD_active(int pad);
+ void PAD_update();
+ void PADControlMotor(int pad, unsigned int command);
++#include <pc/pad.h> // PC
+ }
+ extern CInputEvent masterEventTable[181];
+ 
+@@ -284,7 +285,7 @@
+     }
+     if (change) {
+         if (actuators[0].running == 1)
+-            PADControlMotor(port, 1);
++            PADControlMotor(port, pcPadRumble(port) ? 1 : 0); // PC: not while the keyboard plays (pc/pad.h)
+         else if (!actuators[0].effect)
+             PADControlMotor(port, 2);
+         else

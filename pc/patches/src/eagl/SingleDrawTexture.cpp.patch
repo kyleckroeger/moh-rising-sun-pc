@@ -1,6 +1,47 @@
 --- a/src/eagl/SingleDrawTexture.cpp
 +++ b/src/eagl/SingleDrawTexture.cpp
-@@ -99,7 +99,7 @@
+@@ -1,6 +1,7 @@
+ // AI-assisted reconstruction from GR8E69; see docs/Rendering.md.
+ #include "EAGLRenderMethod.h"
+ #include "EAGLDrawObject.h"
++#include <pc/draw_tag.h>  // PC
+ using namespace EAGL;
+ using namespace EAGLInternal;
+ 
+@@ -33,6 +34,32 @@
+     }
+     if (data.textureDirty[0]) ((TAR*)data.parameters[5].value)->Use();
+     CheckAddress(data.displayList, "ASSERT - Display List address is out of bounds\n");
++    if (pcDirectPositions && gpDisplayList && data.drawArrays) {
++        // PC: a tracer with smooth motion on. Aurora can only move positions that are in the draw itself, in vertices of
++        // whole words, so the colours and texture coordinates are too.
++        TevStage::SetHardware();
++        PrimitiveType primitive;
++        state.state->GetPrimitiveType(primitive);
++        const int count = *(int*)data.parameters[0].value;
++        const float* position = (const float*)GeoPrim_SingleDrawTexture::gVolatileData[0];
++        const unsigned char* colour = (const unsigned char*)GeoPrim_SingleDrawTexture::gVolatileData[1];
++        const float* uv = (const float*)GeoPrim_SingleDrawTexture::gVolatileData[2];
++        GeoPrimStateExtension::SetCurrentVertex(state.vertexFormat, 2);
++        GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
++        GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
++        GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
++        GXBegin((GXPrimitive)primitive, GX_VTXFMT0, count);
++        for (int i = 0; i < count; ++i, position += 3, colour += 4, uv += 2) {
++            GXPosition3f32(position[0], position[1], position[2]);
++            GXColor4u8(colour[0], colour[1], colour[2], colour[3]);
++            GXTexCoord2f32(uv[0], uv[1]);
++        }
++        GXEnd();
++        GXSetVtxDesc(GX_VA_POS, data.positionIndex8 ? GX_INDEX8 : GX_INDEX16);
++        GXSetVtxDesc(GX_VA_CLR0, data.colourIndex8 ? GX_INDEX8 : GX_INDEX16);
++        GXSetVtxDesc(GX_VA_TEX0, data.textureIndex8[0] ? GX_INDEX8 : GX_INDEX16);
++        return;
++    }
+     DrawPrimitive(data, state);
+ }
+ 
+@@ -99,7 +126,7 @@
      CompBlock000SingleDrawTexture(data, staticdata);
      if (data.variationCode) {
          while (data.variationCode[0]==2) {
