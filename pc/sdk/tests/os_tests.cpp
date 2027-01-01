@@ -312,6 +312,44 @@ TEST(os, interrupt_preempts_at_safe_point) {
   CHECK(logIs({"main", "irq", "high", "main again"}));
 }
 
+TEST(os, host_wait_lets_others_run) {
+  // Main waits for the host; meanwhile an interrupt is taken and the higher-priority thread it wakes runs.
+  OSInitThreadQueue(&g_q0);
+  OSCreateThread(&g_a, [](void*) -> void* {
+    OSSleepThread(&g_q0);
+    note("high");
+    return nullptr;
+  }, nullptr, test::stack[0] + 4096, 4096, 10, 0);
+  OSResumeThread(&g_a);
+  for (int i = 0; i < 50; ++i) {
+    CHECK(pcOSWaitHost([](void*) {}, nullptr));
+  }
+  const BOOL slept = pcOSWaitHost([](void* arg) {
+    CHECK(arg == &g_a);
+    pcOSPostInterrupt([](void*) { note("irq"); OSWakeupThread(&g_q0); }, nullptr);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }, &g_a);
+  note("main");
+  CHECK(slept);
+  CHECK(OSEnableInterrupts() == TRUE);  // as they were
+  CHECK(logIs({"irq", "high", "main"}));
+}
+
+TEST(os, host_wait_refused) {
+  static bool ran = false;
+  static BOOL inHandler = TRUE;
+  const auto wait = [](void*) { ran = true; };
+  const BOOL enabled = OSDisableInterrupts();
+  CHECK(!pcOSWaitHost(wait, nullptr));
+  OSRestoreInterrupts(enabled);
+  std::thread([] {
+    pcOSPostInterrupt([](void*) { inHandler = pcOSWaitHost([](void*) { ran = true; }, nullptr); }, nullptr);
+  }).join();
+  pcOSSafePoint();
+  CHECK(!inHandler);
+  CHECK(!ran);
+}
+
 // --- Alarms -------------------------------------------------------------------
 
 static OSAlarm g_alarm;

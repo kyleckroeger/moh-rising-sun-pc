@@ -1,0 +1,24 @@
+--- a/src/frontend/handlerControllerOptions.cpp
++++ b/src/frontend/handlerControllerOptions.cpp
+@@ -1,4 +1,5 @@
+ // HandlerControllerOptions, the controller settings screen; see docs/Frontend.md.
++#include <pc/menu_mouse.h> // PC
+ #include "FEString.h"
+ #include "profile.h"
+ #include <map>
+@@ -82,6 +83,7 @@
+             else g_Shell.PlayShellSound((EShellSoundType)0);
+         } else if (button->hash == FEHashUpper("Analog Sensitivity button")) {
+             analogSensitivity += (float)direction * 0.1f;
++            pcMenuSliderValue(&analogSensitivity); // PC: straight to the pointer
+             if (!(analogSensitivity < 0.0f) && !(analogSensitivity > 1.0f)) {
+                 if (direction > 0) g_Shell.PlayShellSound((EShellSoundType)6);
+                 else g_Shell.PlayShellSound((EShellSoundType)7);
+@@ -90,6 +92,7 @@
+             sensitivitySlider.SetValue(analogSensitivity);
+         } else if (button->hash == FEHashUpper("Turn Speed button")) {
+             turnSpeed += (float)direction * 0.1f;
++            pcMenuSliderValue(&turnSpeed); // PC: straight to the pointer
+             if (!(turnSpeed < 0.0f) && !(turnSpeed > 1.0f)) {
+                 if (direction > 0) g_Shell.PlayShellSound((EShellSoundType)6);
+                 else g_Shell.PlayShellSound((EShellSoundType)7);

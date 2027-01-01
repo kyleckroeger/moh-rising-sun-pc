@@ -4,6 +4,9 @@
     python3 tools/original.py setup DISC.iso DOLPHIN.exe      once: a copy of the disc and a Dolphin profile in WORK
                                                               (disc 2's levels need a WORK of their own)
     python3 tools/original.py record 1_1 [1_4 ...]            play the levels in Dolphin; traces go to WORK/LEVEL.txt
+    python3 tools/original.py record 1_5 --length 3000 --goto 30:45.9,37.1,-3 --goto 60:31.4,45.2,-1.5
+                                                              instead of the script, put the player at places (the port:
+                                                              --parity-goto), and record each soldier as well
     python3 tools/original.py maths                           its maths library's results, for the port's tests
     python3 tools/original.py keep                            the recorded traces' events, hashed, to tests/parity
     python3 tools/original.py check DISC                      plays the same in the port: is it as the original? (no
@@ -119,11 +122,12 @@ def compile_probe(decomp, build, name, defines):
     return name + ".o"
 
 
-def make_program(decomp, build, every, length, vsyncs, draws=False, maths=False):
+def make_program(decomp, build, every, length, vsyncs, draws=False, maths=False, places=()):
     """The original program with the probe in it, before a level is chosen: (header + segments, file offset of address)."""
     build.mkdir(parents=True, exist_ok=True)
     defines = [f"-DPARITY_EVERY={every}", f"-DPARITY_LENGTH={length}", f"-DPARITY_VSYNCS={vsyncs}",
-               f"-DPARITY_DRAWS={int(draws)}", f"-DPARITY_MATHS={int(maths)}"]
+               f"-DPARITY_DRAWS={int(draws)}", f"-DPARITY_MATHS={int(maths)}",
+               "-DPARITY_GOTO=" + ",".join("{%s}" % ",".join(str(n) + "f" for n in p) for p in places)]
     objects = [compile_probe(decomp, build, n, defines) for n in ("parity_trace", "original_probe")]
     ld, nm, objcopy = (decomp / "build/tools" / ("powerpc-eabi-" + t) for t in ("ld", "nm", "objcopy"))
     known = symbols(decomp)
@@ -242,6 +246,15 @@ def setup(args):
     (work / "dolphin.json").write_text(json.dumps({"dolphin": args.dolphin}))
 
 
+def place(text):
+    """UPDATE:X,Y,Z[,YAW,PITCH] as six floats."""
+    update, _, at = text.partition(":")
+    numbers = [float(n) for n in [update, *at.split(",")]]
+    if len(numbers) not in (4, 5, 6):
+        raise argparse.ArgumentTypeError("UPDATE:X,Y,Z[,YAW,PITCH]")
+    return numbers + [0.0] * (6 - len(numbers))
+
+
 def play(args, program, offset, level):
     work = args.work
     mission, stage = map(int, level.split("_"))
@@ -355,6 +368,8 @@ def main():
     p.add_argument("--vsyncs", type=int, default=2)
     p.add_argument("--seconds", type=int, default=300)
     p.add_argument("--draws", action="store_true", help="also print the callers of every random number")
+    p.add_argument("--goto", type=place, action="append", default=[], metavar="UPDATE:X,Y,Z[,YAW,PITCH]",
+                   help="instead of playing the script, put the player there at that update (0,0: only turn it); again for more places")
     p = commands.add_parser("maths")
     p.add_argument("--seconds", type=int, default=120)
     p = commands.add_parser("keep")
@@ -386,7 +401,7 @@ def main():
         args.decomp = args.decomp.resolve()
         return maths(args)
     program, offset = make_program(args.decomp.resolve(), ROOT / "build/original", args.every, args.length, args.vsyncs,
-                                   args.draws)
+                                   args.draws, places=args.goto)
     return 0 if all([play(args, program, offset, level) for level in args.levels]) else 1
 
 

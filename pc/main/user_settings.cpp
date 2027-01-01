@@ -173,6 +173,10 @@ std::vector<SettingInfo> makeInfos() {
                    {"always", "Always", "The crosshair stays on screen, hidden while you reload."},
                    {"aiming", "Only while aiming", "No crosshair until you aim."}},
        .fallback = "original"});
+  add({.key = "allies_stay", .section = "Allies", .label = "Allies stay to fight",
+       .help = "On: in Singapore's underground base Bromley fights beside you until the room is clear, or you go on, and "
+               "then leaves. Off: he runs out as you walk in, as on the GameCube.",
+       .type = SettingType::Toggle, .choices = kOnOff, .fallback = "off"});
   return list;
 }
 
@@ -285,6 +289,18 @@ const SettingsModel::Entry* SettingsModel::entry(const std::string& key) const {
 void SettingsModel::load(Settings* ini) {
   m_ini = ini;
   m_entries.assign(infos().size(), {});
+  // A setting of the first start's choice that is newer than the choice: as it would have been set.
+  const auto chosen = [ini](const std::string& key) -> std::string {
+    if (ini != nullptr && experienceChosen(*ini)) {
+      for (const auto& [name, value] :
+           experienceSettings(ini->get("experience") == "modern" ? Experience::Modern : Experience::Classic)) {
+        if (key == name) {
+          return value;
+        }
+      }
+    }
+    return {};
+  };
   for (size_t i = 0; i < infos().size(); ++i) {
     const SettingInfo& info = infos()[i];
     Entry& e = m_entries[i];
@@ -293,6 +309,9 @@ void SettingsModel::load(Settings* ini) {
     e.value = stored.empty() ? std::string() : normalize(info, stored);
     if (!stored.empty() && e.value.empty()) {
       std::fprintf(stderr, "settings.ini: %s can't be %s; using %s\n", info.key, stored.c_str(), info.fallback);
+    }
+    if (stored.empty()) {
+      e.value = chosen(info.key);
     }
     if (e.value.empty() || !info.enabled) {
       e.value = info.fallback;
@@ -423,10 +442,10 @@ bool experienceChosen(const Settings& ini) {
 const std::vector<std::pair<const char*, const char*>>& experienceSettings(Experience experience) {
   static const std::vector<std::pair<const char*, const char*>> modern = {
       {"preset", "modern"}, {"hud", "edges"}, {"crouch_mode", "hold"}, {"keyboard_layout", "nolean"},
-      {"crosshair", "always"}};
+      {"crosshair", "always"}, {"allies_stay", "on"}};
   static const std::vector<std::pair<const char*, const char*>> classic = {
       {"preset", "gamecube"}, {"hud", "center"}, {"crouch_mode", "toggle"}, {"keyboard_layout", "classic"},
-      {"crosshair", "original"}};
+      {"crosshair", "original"}, {"allies_stay", "off"}};
   return experience == Experience::Modern ? modern : classic;
 }
 

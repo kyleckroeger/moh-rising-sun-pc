@@ -35,6 +35,7 @@ unsigned int ParityRandom(void);
 void ParityPrint(const char *line);
 int ParityEvery(void);
 int ParityLength(void);
+int ParityGoto(int update, float *place);
 void ParityPad(struct PADStatus *pads);
 
 #ifdef __cplusplus

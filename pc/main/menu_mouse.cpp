@@ -3,12 +3,15 @@
 // Each object's place is the box round everything it, or anything in it, drew in the last frame. A pointer coming onto
 // a button chooses it; moving inside it, leaving it for empty space or not moving changes nothing, so the keys and the
 // mouse don't fight. A click is one of the menus' own presses, by what it is on: A on a button; a hint's own button on a
-// hint ("(X) CONFIRM"); the direction on an arrow; right on an option's value, which is a button made of two arrows; on
-// a slider, left or right until its knob is at the pointer; on a pause screen's tab, left or right until it is open. The
-// right button goes back and the wheel goes up and down (bindings.cpp).
+// hint ("(X) CONFIRM"); the direction on an arrow; right on an option's value, which is a button made of two arrows. On a
+// slider and on a pause screen's tab it is one press of left or right too, but the game then goes straight to the place
+// under the pointer (pcMenuSliderValue, pcMenuSwitchPage), not through all those between. An option with many values
+// (kListRows) opens a list of them, of which a click, or the keys, takes one. The right button goes back and the wheel
+// goes up and down (bindings.cpp).
 //
 // Debug: PC_MENU_MOUSE_LOG=1 prints the buttons, their boxes and what the pointer chooses, as they change; 2 also
-// everything drawn, at each click.
+// everything drawn, at each click. --press FRAME:sweep (sweepMenu) goes over every button of a menu and prints what each
+// move chose.
 
 #include "menu_mouse.hpp"
 
@@ -22,6 +25,7 @@
 #include <pc/menu_mouse.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -54,8 +58,14 @@ constexpr int kKeyBack = 118;
 constexpr int kKeyAccept = 119;
 constexpr int kKeyX = 120;
 constexpr int kKeyY = 121;
-constexpr float kSliderStep = 12.0f;   // more than a slider moves in a press
-constexpr int kTabWait = 30;          // updates before a press that opened no page is tried again
+constexpr int kMoveSound = 10, kAcceptSound = 11;  // PackageHandler::HandleSoundEvent's Button_Highlight and _Accept
+constexpr float kSliderEnd = 2.0f;   // from the bar's end to the middle of a knob that is all the way there
+constexpr int kSliderTries = 3;      // presses that don't bring the knob to the pointer, before it is left where it is
+constexpr int kTabWait = 30;         // updates before a press that opened no page is tried again
+constexpr int kTabTries = 3;
+constexpr int kListMost = 100;        // values an option may have
+constexpr int kListRowsMost = 12;     // in a column of the list
+constexpr int kSweepWait = 5;         // updates for each button
 constexpr int kGone = 4;              // draws after which menus that haven't updated are gone
 constexpr int kContexts = 64;         // ShellManager::contexts
 
@@ -119,7 +129,67 @@ bool g_typeAccept = false;      // the button of one is the current one now: to 
 int g_typeWait = 0;
 bool g_clicked = false;         // chooses the button the pointer is on, moved or not, in the next update
 bool g_clickedNow = false;
+std::optional<float> g_slideTo;  // where the press of this update takes a slider
+std::string g_switchTo;          // the page the next switch of pages opens instead
+std::string g_firstPage;         // the pause screen's first page, as it was last open: it has a few names
 std::unordered_set<std::string> g_seen;
+
+// The options that open a list of their values: those with more than two, other than sliders. The ones with two go to the
+// other value.
+constexpr const char* kListRows[] = {
+    "MapSelectionButton", "WeaponSelectionButton", "TimeSelectionButton", "KillSelectionButton",
+    "CharacterSelectionButton", "Sound Format button",
+    "Fire button", "Aim button", "Reload button", "Action button", "Change Weapon button", "Melee button", "Jump button",
+    "Crouch button", "Throw Grenade button", "Analog stick button"};
+
+// An object of the package as one value left it.
+struct Shown {
+  const void* object;
+  std::string name, text;
+  float y;
+  bool hidden, isText;
+  bool operator==(const Shown& other) const {
+    return object == other.object && text == other.text && hidden == other.hidden;
+  }
+};
+// The values are learnt by pressing right, unheard and before anything is drawn, until the first comes back, and then on
+// to where it was. A choice is made the same way.
+struct {
+  const void* wanted = nullptr;  // the option clicked, until it is the current one
+  float y = 0.0f;                // its line
+  std::vector<std::vector<Shown>> states;
+  int left = 0;          // presses to make
+  bool heard = false;    // the last of them is the player's choice
+  bool learning = false, quiet = false;
+  bool leftward = false;  // it is the value before
+} g_values;
+struct {
+  bool open = false;
+  const void *package = nullptr, *button = nullptr;
+  std::vector<std::string> values;
+  int current = 0, lit = 0;
+  Box row, panel;
+  int rows = 1;
+  float width = 0.0f, height = 0.0f;  // a cell's
+  unsigned moves = 0;
+  int sound = -1;
+  bool taken[256]{};
+  std::vector<const void*> buttons;  // for the controller's layouts, which are buttons no one sees: each value's
+  bool wanted = false;               // that list, and the button chosen from it
+  const void* chosen = nullptr;
+} g_list;
+
+// --press FRAME:sweep.
+struct {
+  bool on = false;
+  std::vector<const void*> order;
+  size_t at = 0;
+  int wait = 0, sounds = 0, soundAt = -1;
+  std::string heard;  // each sound's number
+  float x = 0.0f, y = 0.0f;
+  const void *package = nullptr, *current = nullptr;
+  std::string name, through;
+} g_sweep;
 // Each engine's packages with the pad at its last update, and g_moves when each came up or last looked at the pointer.
 std::unordered_map<const void*, std::unordered_map<const void*, unsigned>> g_pointed;
 int g_sinceButtons = 1000;      // frames drawn since a package reported its buttons
@@ -244,15 +314,23 @@ int pictureKey(const std::string& name) {
   return 0;
 }
 
-// The button of the hint or arrow at a point, or 0.
+// The button of the hint or arrow at a point, or 0. The controller's layouts show the same pictures, above the hints, as what
+// each button does.
 int hintKey(const Boxes& drawn, float x, float y) {
+  const bool layouts = std::any_of(g_packages.begin(), g_packages.end(), [](const Package& package) {
+    return package.name.rfind("ControllerBackground", 0) == 0 || package.name.rfind("CustomController", 0) == 0;
+  });
   for (const auto& [object, box] : drawn) {
     const int key = box.name.empty() ? 0 : pictureKey(box.name);
-    if (key == 0) {
+    const bool arrow = key == kKeyUp || key == kKeyDown || key == kKeyLeft || key == kKeyRight;
+    if (key == 0 || (layouts && !arrow && box.y0 < 390.0f)) {
       continue;
     }
     if (box.has(x, y)) {
       return key;
+    }
+    if (arrow) {
+      continue;  // the text beside an arrow is an option's value
     }
     for (const auto& [other, text] : drawn) {
       if (!text.name.empty() && text.has(x, y) && labels(box, text)) {
@@ -263,13 +341,162 @@ int hintKey(const Boxes& drawn, float x, float y) {
   return 0;
 }
 
+// Multiplayer's players and bots. Two arrows stand for each player's picture, and for the flag below it; the arrows of one
+// are as high as a line of text.
+constexpr std::string_view kBots = "MPBotArrows.fng";
+bool isDone(const Button& button) { return SDL_strcasecmp(button.name.c_str(), "ReadyButton") == 0; }
+
+void placeBots(const Package& package) {
+  if (package.name != kBots) {
+    return;
+  }
+  for (const Button& button : package.buttons) {
+    const auto found = g_drawn.find(button.object);
+    if (found != g_drawn.end() && !isDone(button)) {
+      const bool team = button.name.rfind("Team", 0) == 0;
+      const float middle = 0.5f * (found->second.y0 + found->second.y1);
+      found->second.y0 = middle - (team ? 16.0f : 40.0f);
+      found->second.y1 = middle + (team ? 20.0f : 32.0f);
+    } else if (found == g_drawn.end() && isDone(button)) {  // its text is drawn by the package below
+      for (const auto& [object, box] : g_drawn) {
+        if (box.name == "ReadyText") {
+          const Box done = box;
+          g_drawn[button.object] = done;
+          break;
+        }
+      }
+    }
+  }
+}
+
+// The save screens' one button is drawn as the two lines of the memory card's name and space.
+void placeDevice(const Package& package) {
+  for (const Button& button : package.buttons) {
+    if (button.name == "DeviceSelectButton" && g_drawn.find(button.object) == g_drawn.end()) {
+      Box lines;
+      for (const auto& [object, box] : g_drawn) {
+        if (box.name == "DeviceName" || box.name == "FreeSpace") {
+          lines.add(box);
+        }
+      }
+      if (lines.x1 > lines.x0) {
+        g_drawn[button.object] = lines;
+      }
+    }
+  }
+}
+
+constexpr std::string_view kLayouts = "ControllerBackground.fng";
+
 // The map's markers.
 constexpr std::string_view kProxy = "Proxy Button ";
+
+bool hasList(const Button& button) {
+  return std::any_of(std::begin(kListRows), std::end(kListRows),
+                     [&](const char* name) { return SDL_strcasecmp(name, button.name.c_str()) == 0; });
+}
+
+void closeList() {
+  g_list.open = g_list.wanted = false;
+  g_list.chosen = nullptr;
+  g_list.buttons.clear();
+  g_values = {};
+}
+
+// The value of the list at a point, or -1.
+int valueAt(float x, float y) {
+  const Box& panel = g_list.panel;
+  if (!g_list.open || g_list.width <= 0.0f || x < panel.x0 || x >= panel.x1 || y < panel.y0 || y >= panel.y1) {
+    return -1;
+  }
+  const int value = (static_cast<int>((x - panel.x0) / g_list.width) * g_list.rows) +
+                    std::min(static_cast<int>((y - panel.y0) / g_list.height), g_list.rows - 1);
+  return value < static_cast<int>(g_list.values.size()) ? value : -1;
+}
+
+// Ends the list with a value: as many presses of right as it takes, all in one update, of which the last is heard.
+void takeValue(int value) {
+  const int count = static_cast<int>(g_list.values.size());
+  const int steps = (value - g_list.current + count) % count;
+  if (g_log) {
+    std::fprintf(stderr, "menu: the list goes from %s to %s\n", g_list.values[static_cast<size_t>(g_list.current)].c_str(),
+                 g_list.values[static_cast<size_t>(value)].c_str());
+  }
+  const void* button = g_list.buttons.empty() ? nullptr : g_list.buttons[static_cast<size_t>(value)];
+  closeList();
+  if (button != nullptr) {
+    g_list.chosen = button;
+    return;
+  }
+  g_values.wanted = steps > 0 ? g_list.button : nullptr;
+  g_values.left = steps;
+  g_values.heard = true;
+}
+
+// A controller's button by the picture of another's (HandlerCustomController's tables).
+const char* padButton(const std::string& picture) {
+  static const struct {
+    const char *picture, *button;
+  } kButtons[] = {{"X_button", "A"},  {"Tri_button", "B"}, {"Cir_button", "X"}, {"Squ_button", "Y"},
+                  {"L1_button", "L"}, {"R1_button", "R"},  {"R2_button", "Z"},  {"DPad_left", "D-pad left"},
+                  {"DPad_right", "D-pad right"}};
+  for (const auto& button : kButtons) {
+    if (SDL_strcasecmp(button.picture, picture.c_str()) == 0) {
+      return button.button;
+    }
+  }
+  return nullptr;
+}
+
+struct Value {
+  std::string name;
+  int order;  // by the number its object's name ends in ("MAP3"), or else its own
+};
+
+// The values: of what isn't the same in every state, the visible text nearest the option's line, or else a
+// picture of a button.
+std::vector<Value> valuesLearnt() {
+  const auto& states = g_values.states;
+  const float line = 0.5f * (g_list.row.y0 + g_list.row.y1);
+  std::vector<Value> values;
+  for (const std::vector<Shown>& state : states) {
+    const Shown* best = nullptr;
+    for (size_t i = 0; i < state.size(); ++i) {
+      const Shown& shown = state[i];
+      const bool named = shown.isText ? !shown.text.empty() : padButton(shown.name) != nullptr;
+      if (shown.hidden || !named || (best != nullptr && std::abs(shown.y - line) >= std::abs(best->y - line)) ||
+          std::all_of(states.begin(), states.end(), [&](const auto& other) { return other[i] == shown; })) {
+        continue;
+      }
+      best = &shown;
+    }
+    Value value{best == nullptr ? std::string() : best->isText ? best->text : padButton(best->name), 0};
+    if (best != nullptr) {
+      const size_t digits = best->name.find_last_not_of("0123456789") + 1;
+      value.order = std::atoi(digits < best->name.size() ? best->name.c_str() + digits : value.name.c_str());
+    }
+    values.push_back(value);
+  }
+  return values;
+}
 
 // What a click at a point presses.
 int clickKey(float x, float y) {
   if (g_sinceButtons > kGone) {
     return kKeyAccept;  // a movie, or no menu at all
+  }
+  const auto bots = std::find_if(g_packages.begin(), g_packages.end(), [](const Package& p) { return p.name == kBots; });
+  const Button* player = bots != g_packages.end() ? buttonAt(*bots, x, y) : nullptr;
+  if (player != nullptr && !isDone(*player)) {
+    // A player or bot: the picture opens the list, the arrows go to the next one, as does a click on the flag.
+    const Box& box = g_drawn[player->object];
+    g_values = {};
+    g_values.wanted = player->object;
+    g_values.leftward = x < box.x0 + 16.0f;
+    g_values.heard = g_values.leftward || x > box.x1 - 16.0f || player->name.rfind("Team", 0) == 0;
+    g_values.left = g_values.heard ? 1 : 0;
+    g_list.row = box;
+    return 0;
   }
   for (const auto& [engine, drawn] : g_drawnBy) {  // the memory card's messages show the hints of the menu below
     if (const int key = g_draws - drawn.at < kGone ? hintKey(drawn.boxes, x, y) : 0) {
@@ -279,6 +506,23 @@ int clickKey(float x, float y) {
   if (pointPauseSettings(x, y, false)) {
     return kKeySettings;
   }
+  if (!g_packages.empty() && g_packages.back().name == kLayouts) {
+    const std::vector<Button>& layouts = g_packages.back().buttons;
+    const bool custom = std::any_of(layouts.begin(), layouts.end(), [](const Button& button) {
+      return button.current && button.name.rfind("Custom", 0) == 0;
+    });
+    for (const auto& [object, box] : g_drawn) {
+      if (box.name.rfind("Config", 0) == 0 && box.has(x, y)) {  // the layout's name, between its arrows
+        g_list.wanted = true;
+        g_list.row = box;
+        g_list.row.x0 -= 14.0f;
+        return 0;
+      }
+      if (custom && box.name.find("_TEXT") != std::string::npos && box.has(x, y)) {
+        return kKeyAccept;  // one of the player's own: to change it
+      }
+    }
+  }
   int buttons = 0;
   bool accepts = false;
   for (auto package = g_packages.rbegin(); package != g_packages.rend(); ++package) {
@@ -287,30 +531,61 @@ int clickKey(float x, float y) {
       if (!isRow(*button, box)) {
         return kKeyAccept;
       }
-      return x >= box.x0 - kMargin ? (x < box.x0 + 16.0f ? kKeyLeft : kKeyRight) : 0;  // its value; not its name
+      if (x < box.x0 - kMargin) {
+        return 0;  // its name
+      }
+      if (x >= box.x0 + 16.0f && x <= box.x1 - 16.0f && hasList(*button)) {
+        g_values.wanted = button->object;
+        g_list.row = box;
+        return 0;
+      }
+      return x < box.x0 + 16.0f ? kKeyLeft : kKeyRight;
     }
     for (const Button& button : package->buttons) {
       ++buttons;
       // A new player's map has one marker, which a click elsewhere doesn't mean.
-      accepts = button.accepts && g_drawn.find(button.object) != g_drawn.end() && button.name.rfind(kProxy, 0) != 0;
+      accepts = button.accepts && button.name.rfind(kProxy, 0) != 0 &&
+                (g_drawn.find(button.object) != g_drawn.end() || button.name == "HiddenAcceptButton");  // a mission's score
+    }
+  }
+  // "Press (X) when all players are ready": the button it names.
+  for (const auto& [object, text] : g_drawn) {
+    for (auto picture = g_drawn.begin(); buttons == 0 && text.name == "PressText" && picture != g_drawn.end(); ++picture) {
+      const Box& box = picture->second;
+      const int key = pictureKey(box.name);
+      if (key != 0 && box.x0 >= text.x0 && box.x1 <= text.x1 && box.y0 >= text.y0 && box.y0 <= text.y1 + 16.0f) {
+        return key;
+      }
     }
   }
   // Nothing to point at (the title), or one thing: "Press the A Button to continue."
   return buttons == 0 || (buttons == 1 && accepts) ? kKeyAccept : 0;
 }
 
-// The middle of the knob of the slider at a point (its bar is a picture "... scale", its knob "... knob"), or with no x,
-// of the one on that line.
-std::optional<float> sliderAt(std::optional<float> x, float y) {
+// A slider: its bar is a picture "... scale" or "..._scale", its knob, on the same line, "... knob" (the audio screen's
+// two bars have the same name).
+struct Slider {
+  float value;    // 0 to 1, where its knob is
+  float pointed;  // and where the pointer is
+};
+
+// The game's sliders have eleven places.
+float sliderPlace(const Box& bar, float x) {
+  const float from = bar.x0 + kSliderEnd, to = bar.x1 - kSliderEnd;
+  return std::round(std::clamp((x - from) / (to - from), 0.0f, 1.0f) * 10.0f) / 10.0f;
+}
+
+// The slider at a point, or with `line`, the one on that line wherever x is.
+std::optional<Slider> sliderAt(float x, float y, bool line) {
   for (const auto& [object, box] : g_drawn) {
-    if (!endsWith(box.name, " scale") || y < box.y0 - 8.0f || y > box.y1 + 8.0f ||
-        (x && (*x < box.x0 - 6.0f || *x > box.x1 + 6.0f))) {
+    if (!endsWith(box.name, "scale") || box.x1 - box.x0 < 20.0f || y < box.y0 - 8.0f || y > box.y1 + 8.0f ||
+        (!line && (x < box.x0 - 6.0f || x > box.x1 + 6.0f))) {
       continue;
     }
-    const std::string knob = box.name.substr(0, box.name.size() - 5) + "knob";
+    const float middle = 0.5f * (box.y0 + box.y1);
     for (const auto& [other, picture] : g_drawn) {
-      if (picture.name == knob) {
-        return 0.5f * (picture.x0 + picture.x1);
+      if (endsWith(picture.name, "knob") && picture.y0 <= middle && middle <= picture.y1) {
+        return Slider{sliderPlace(box, 0.5f * (picture.x0 + picture.x1)), sliderPlace(box, x)};
       }
     }
   }
@@ -337,28 +612,55 @@ const Package* keyboard() {
   return nullptr;
 }
 
-// The pause screen's tabs, left to right: the texts of their names, on every page, and the page each opens.
-constexpr const char* kTabTexts[] = {"Objectives text", "Notes text", "Preferences text", "Load text"};
-constexpr const char* kTabPages[] = {"ObjectivesOverlay.fng", "Notes.fng", "Preferences.fng", "LoadRestart.fng"};
+// The pause screen's tabs, left to right: the texts of their names, on every page, and the page each opens; then those of
+// multiplayer, whose first page has two names.
+constexpr int kTabs = 4;
+struct Tabs {
+  const char* texts[kTabs];
+  const char* pages[kTabs];
+};
+constexpr Tabs kPauseTabs[] = {
+    {{"Objectives text", "Notes text", "Preferences text", "Load text"},
+     {"ObjectivesOverlay.fng", "Notes.fng", "Preferences.fng", "LoadRestart.fng"}},
+    {{"Leaderboard text", "Preferences text", "Exit text", nullptr},
+     {"MPLeaderBoard", "MPPreferences.fng", "MPLoadRestart.fng", nullptr}},
+    {{"Leaderboard text", "Exit text", nullptr, nullptr},  // a match's end
+     {"MPOutroLeaderBoard.fng", "MPOutroExit.fng", nullptr, nullptr}},
+};
 
-int openTab() {
+bool isPage(const std::string& name, const char* page) {  // "MPLeaderBoardTeam.fng" is the first page too
+  const std::string_view wanted = page;
+  return name.size() >= wanted.size() &&
+         std::equal(wanted.begin(), wanted.end(), name.begin(),
+                    [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
+}
+
+// The open page: which set of tabs, and which of them. -1: none is.
+struct Page {
+  const Tabs* tabs = nullptr;
+  int open = -1;
+};
+Page openPage() {
   for (const Package& package : g_packages) {
-    for (int i = 0; i < 4; ++i) {
-      if (package.name == kTabPages[i]) {
-        return i;
+    for (const Tabs& tabs : kPauseTabs) {
+      for (int i = 0; i < kTabs && tabs.pages[i] != nullptr; ++i) {
+        if (isPage(package.name, tabs.pages[i])) {
+          return {&tabs, i};
+        }
       }
     }
   }
-  return -1;
+  return {};
 }
 
 int tabAt(float x, float y) {
-  if (openTab() < 0) {
+  const Page page = openPage();
+  if (page.open < 0) {
     return -1;
   }
   for (const auto& [object, box] : g_drawn) {
-    for (int i = 0; i < 4; ++i) {
-      if (box.name == kTabTexts[i] && box.has(x, y)) {
+    for (int i = 0; i < kTabs && page.tabs->texts[i] != nullptr; ++i) {
+      if (box.name == page.tabs->texts[i] && box.has(x, y)) {
         return i;
       }
     }
@@ -383,6 +685,12 @@ void rebootMenuMouse() {
   g_typeAccept = false;
   g_typeWait = 0;
   g_clicked = g_clickedNow = false;
+  g_slideTo.reset();
+  g_switchTo.clear();
+  g_firstPage.clear();
+  closeList();
+  g_list = {};
+  g_sweep = {};
   g_sinceButtons = 1000;
   g_hintsPackage = g_hintsDrawn = g_backDrawn = g_backShown = false;
 }
@@ -399,6 +707,31 @@ void pointMenuMouse(float x, float y) {
   g_x = x;
   g_y = y;
   ++g_moves;
+}
+
+void sweepMenu() {
+  if (g_packages.empty()) {
+    std::fprintf(stderr, "menu: sweep: no menu\n");
+    return;
+  }
+  const Package& package = g_packages.back();
+  g_sweep = {};
+  g_sweep.package = package.package;
+  g_sweep.name = package.name;
+  std::vector<const void*> buttons;
+  for (const Button& button : package.buttons) {
+    if (g_drawn.find(button.object) != g_drawn.end()) {
+      buttons.push_back(button.object);
+    } else {
+      std::fprintf(stderr, "menu: sweep %s: %s: not drawn\n", package.name.c_str(), button.name.c_str());
+    }
+  }
+  // Each in turn, then the far ones after one another.
+  g_sweep.order = buttons;
+  for (size_t i = 0, n = buttons.size(); n > 2 && i < n; ++i) {
+    g_sweep.order.push_back(buttons[i % 2 == 0 ? n - 1 - (i / 2) : i / 2]);
+  }
+  g_sweep.on = true;
 }
 
 bool menuSeen(const std::string& name) { return g_seen.count(name + ".fng") != 0; }
@@ -443,21 +776,35 @@ int menuMouseKey(bool down) {
   static bool wasDown = false;
   static int held = 0;               // what the click presses until it is let go
   static bool sliding = false;
-  static float slideFrom = 0.0f;     // the side of the pointer the knob was on
-  static bool slidePressed = false;  // a press a step: down one update, up the next
-  static int tab = -1, tabFrom = -1, tabWait = 0;
+  static bool slidePressed = false;  // a press: down one update, up the next
+  static float slideTo = -1.0f;      // where the last presses went, and how many of them
+  static int slideTries = 0;
+  static int tab = -1, tabWait = 0;
+  g_slideTo.reset();
   float x, y;
   {
     std::lock_guard lock{g_lock};
     x = g_x;
     y = g_y;
   }
+  if (down && !wasDown && g_list.open) {
+    wasDown = true;
+    held = 0;
+    sliding = false;
+    const int value = valueAt(x, y);
+    if (value >= 0) {
+      takeValue(value);
+    } else {
+      closeList();
+    }
+    return 0;
+  }
   if (down && !wasDown) {
     tab = tabAt(x, y);
-    tabFrom = -1;
-    sliding = tab < 0 && sliderAt(x, y).has_value();
-    slideFrom = 0.0f;
+    tabWait = 0;
+    sliding = tab < 0 && sliderAt(x, y, false).has_value();
     slidePressed = false;
+    slideTo = -1.0f;
     held = tab >= 0 || sliding ? 0 : clickKey(x, y);
     g_clicked = true;  // it chooses what it is on first: this update's presses come after
     if (held == kKeySettings) {
@@ -479,43 +826,215 @@ int menuMouseKey(bool down) {
   }
   wasDown = down;
   if (tab >= 0) {
-    // One press a page: the next once the page has changed, or again if nothing came of it.
-    const int open = openTab();
-    if (open < 0 || open == tab || ++tabWait > kTabWait * 8) {
-      tab = open == tab || g_sinceButtons > kGone || tabWait > kTabWait * 8 ? -1 : tab;
-      tabWait = tab < 0 ? 0 : tabWait;
+    // One press, which opens the tab's page itself (pcMenuSwitchPage); again if nothing came of it.
+    const Page page = openPage();
+    if (page.open == tab || g_sinceButtons > kGone || tabWait > kTabWait * kTabTries) {
+      tab = -1;
+      g_switchTo.clear();
       return 0;
     }
-    if (open != tabFrom || tabWait % kTabWait == 0) {
-      tabFrom = open;
-      return open < tab ? kKeyRight : kKeyLeft;
+    if (page.open < 0 || tabWait++ % kTabWait != 0) {
+      return 0;
     }
-    return 0;
+    g_switchTo = tab == 0 ? g_firstPage : page.tabs->pages[tab];
+    return page.open < tab ? kKeyRight : kKeyLeft;
   }
   if (!down) {
     sliding = false;
     return 0;
   }
   if (sliding) {
-    const std::optional<float> knob = sliderAt(std::nullopt, y);
-    slidePressed = !slidePressed && knob.has_value();
-    if (!slidePressed) {
+    const std::optional<Slider> slider = sliderAt(x, y, true);
+    if (slidePressed || !slider || slider->value == slider->pointed) {
+      slidePressed = false;
       return 0;
     }
-    const float off = x - *knob;
-    if (std::abs(off) < 2.0f || off * slideFrom < 0.0f) {  // there, or a step past it: until the pointer moves on
-      slideFrom = std::abs(off) < kSliderStep ? slideFrom : 0.0f;
+    slideTries = slider->pointed == slideTo ? slideTries + 1 : 0;
+    slideTo = slider->pointed;
+    if (slideTries >= kSliderTries) {
       return 0;
     }
-    slideFrom = off;
-    return off > 0.0f ? kKeyRight : kKeyLeft;
+    slidePressed = true;
+    g_slideTo = slider->pointed;
+    if (g_log) {
+      std::fprintf(stderr, "menu: the slider goes from %.1f to %.1f\n", slider->value, slider->pointed);
+    }
+    return slider->pointed > slider->value ? kKeyRight : kKeyLeft;
   }
   return held;
+}
+
+void menuListKeys(unsigned char* down) {
+  static bool before[256]{};
+  for (const int key : {kKeyUp, kKeyDown, kKeyLeft, kKeyRight, kKeyAccept, kKeyBack}) {
+    const bool now = down[key] != 0, pressed = now && !before[key];
+    before[key] = now;
+    if (!now) {
+      g_list.taken[key] = false;
+      continue;
+    }
+    if (g_list.open && pressed) {
+      const int count = static_cast<int>(g_list.values.size());
+      const int step = key == kKeyUp ? -1 : key == kKeyDown ? 1 : key == kKeyLeft ? -g_list.rows : key == kKeyRight ? g_list.rows : 0;
+      g_list.taken[key] = true;
+      if (key == kKeyAccept) {
+        takeValue(g_list.lit);
+      } else if (key == kKeyBack) {
+        closeList();
+      } else if (g_list.lit + step >= 0 && g_list.lit + step < count) {
+        g_list.lit += step;
+        g_list.sound = kMoveSound;
+      }
+    }
+    if (g_list.taken[key] || g_list.open) {
+      down[key] = 0;
+    }
+  }
 }
 
 }  // namespace pc
 
 using namespace pc;
+
+extern "C" BOOL pcMenuSound(s32 type) {
+  if (g_sweep.on && !g_values.quiet) {
+    // ConfirmLoad's buttons, say, play theirs twice over at once, with the pad too: one sound to hear.
+    g_sweep.sounds += g_sweep.soundAt != g_sweep.wait ? 1 : 0;
+    g_sweep.soundAt = g_sweep.wait;
+    g_sweep.heard += " " + std::to_string(type);
+  }
+  return !g_values.quiet;
+}
+
+extern "C" int pcMenuValueStep(const void* button) {
+  if (g_values.wanted == nullptr || g_values.wanted != button) {
+    g_values.quiet = false;
+    return FALSE;
+  }
+  if (g_values.heard) {  // a choice
+    g_values.quiet = g_values.left > 1;
+    if (g_values.left-- > 0) {
+      return g_values.leftward ? -1 : 1;
+    }
+    g_values = {};
+    return FALSE;
+  }
+  if (!g_values.learning) {
+    g_values.learning = g_values.quiet = true;
+    g_values.states.clear();
+    g_values.states.emplace_back();
+    return TRUE;
+  }
+  if (g_values.left > 0) {  // back to where it was
+    if (--g_values.left > 0) {
+      return TRUE;
+    }
+  } else {
+    if (g_values.states.size() < 2 || !(g_values.states.back() == g_values.states.front())) {
+      if (g_values.states.size() > kListMost) {
+        std::fprintf(stderr, "menu: an option's values don't come round\n");
+        g_values = {};
+        return FALSE;
+      }
+      g_values.states.emplace_back();
+      return TRUE;
+    }
+    // The first came back, so it is one press past where it was, the last of those before.
+    g_values.states.pop_back();
+    g_values.left = static_cast<int>(g_values.states.size());
+    if (--g_values.left > 0) {
+      return TRUE;
+    }
+  }
+  // They go round: the list starts from the first of them, not from the one after the option's.
+  std::vector<Value> values = valuesLearnt();
+  const int count = static_cast<int>(values.size());
+  const auto first = std::min_element(values.begin(), values.end(), [](const Value& a, const Value& b) {
+    return a.order != b.order ? a.order < b.order : a.name < b.name;
+  });
+  g_list.current = g_list.lit = (count - 1 - static_cast<int>(first - values.begin()) + count) % count;
+  std::rotate(values.begin(), first, values.end());
+  g_list.values.clear();
+  for (const Value& value : values) {
+    g_list.values.push_back(value.name);
+  }
+  g_list.package = g_packages.back().package;
+  g_list.button = button;
+  g_list.width = g_list.height = 0.0f;
+  g_list.open = true;
+  g_list.moves = ~0u;
+  g_list.sound = kAcceptSound;
+  if (g_log) {
+    std::string line;
+    for (const std::string& value : g_list.values) {
+      line += " [" + value + "]";
+    }
+    std::fprintf(stderr, "menu: the list of %zu:%s\n", g_list.values.size(), line.c_str());
+  }
+  g_values = {};
+  return FALSE;
+}
+
+extern "C" void pcMenuValueObject(const void* object, const char* name, const char* text, BOOL hidden, f32 y) {
+  if (g_values.learning && g_values.left == 0 && !g_values.states.empty()) {
+    g_values.states.back().push_back({object, name != nullptr ? name : "", text != nullptr ? text : "", y,
+                                      hidden != FALSE, text != nullptr});
+  }
+}
+
+extern "C" BOOL pcMenuLayoutsWanted(const char* package) {
+  if (!g_list.wanted || package == nullptr || package != kLayouts) {
+    return FALSE;
+  }
+  g_list.wanted = false;
+  g_list.values.clear();
+  g_list.buttons.clear();
+  g_list.package = g_packages.back().package;
+  g_list.open = true;
+  g_list.moves = ~0u;
+  g_list.sound = kAcceptSound;
+  return TRUE;
+}
+
+extern "C" void pcMenuLayout(const void* button, const char* name, BOOL current) {
+  if (current) {
+    g_list.button = button;
+    g_list.current = g_list.lit = static_cast<int>(g_list.values.size());
+  }
+  g_list.values.emplace_back(name);
+  g_list.buttons.push_back(button);
+}
+
+extern "C" int pcMenuListCount(const void* package) {
+  return g_list.open && g_list.package == package ? static_cast<int>(g_list.values.size()) : 0;
+}
+
+extern "C" const char* pcMenuListText(int value) { return g_list.values[static_cast<size_t>(value)].c_str(); }
+
+extern "C" void pcMenuListLayout(f32 width, f32 height, f32 panel[4]) {
+  const int count = static_cast<int>(g_list.values.size());
+  const int columns = (count + kListRowsMost - 1) / kListRowsMost;
+  g_list.rows = (count + columns - 1) / columns;
+  g_list.width = width + 20.0f;
+  g_list.height = height + 4.0f;
+  // Over its option's value, kept inside the menus' picture.
+  const float w = g_list.width * static_cast<float>(columns), h = g_list.height * static_cast<float>(g_list.rows);
+  const float x = std::clamp(g_list.row.x0 + 14.0f, 24.0f, kGameWidth - 24.0f - w);
+  const float y = std::clamp((0.5f * (g_list.row.y0 + g_list.row.y1)) - (0.5f * h), 24.0f, kGameHeight - 24.0f - h);
+  g_list.panel = {x, y, x + w, y + h, "", ""};
+  panel[0] = x;
+  panel[1] = y;
+  panel[2] = x + w;
+  panel[3] = y + h;
+}
+
+extern "C" int pcMenuListPlace(int value, f32* x, f32* y) {
+  *x = g_list.panel.x0 + (g_list.width * static_cast<float>(value / g_list.rows)) + 10.0f;
+  *y = g_list.panel.y0 + (g_list.height * static_cast<float>(value % g_list.rows)) + 2.0f;
+  return value == g_list.lit ? 2 : value == g_list.current ? 1 : 0;
+}
+
+extern "C" int pcMenuListSound(void) { return std::exchange(g_list.sound, -1); }
 
 extern "C" void pcMenuDrawBegin(const void* engine) {
   g_drawingEngine = engine;
@@ -584,6 +1103,10 @@ extern "C" void pcMenuUpdate(const void* engine) {
   if (engine != g_engine) {
     g_on = nullptr;
   }
+  if (g_list.open && engine == g_engine &&
+      std::none_of(g_packages.begin(), g_packages.end(), [](const Package& p) { return p.package == g_list.package; })) {
+    closeList();
+  }
   g_engine = engine;
   g_clickedNow = std::exchange(g_clicked, false);
   g_drawn = g_drawnBy[engine].boxes;
@@ -593,11 +1116,42 @@ extern "C" void pcMenuUpdate(const void* engine) {
   g_packages.clear();
 }
 
+extern "C" BOOL pcMenuSliderValue(f32* value) {
+  if (!g_slideTo) {
+    return FALSE;
+  }
+  *value = *g_slideTo;
+  return TRUE;
+}
+
+extern "C" const char* pcMenuSwitchPage(const char* name) {
+  static std::string page;
+  if (g_switchTo.empty() || name == nullptr) {
+    return name;
+  }
+  const std::string path = name;  // "\\MOH3\\Game\\data\\PauseScreen\\Notes.fng"
+  const size_t folder = path.find_last_of("\\/") + 1;
+  for (const Tabs& tabs : kPauseTabs) {
+    for (const char* tab : tabs.pages) {
+      if (tab != nullptr && isPage(path.substr(folder), tab)) {
+        page = path.substr(0, folder) + std::exchange(g_switchTo, std::string());
+        return page.c_str();
+      }
+    }
+  }
+  return name;
+}
+
 extern "C" void pcMenuButtonsBegin(const void* package, const char* name) {
   g_sinceButtons = 0;
   noteMenuFrame();
   g_packages.push_back({package, name != nullptr ? name : "", {}});
   g_seen.insert(g_packages.back().name);
+  for (const Tabs& tabs : kPauseTabs) {
+    if (isPage(g_packages.back().name, tabs.pages[0])) {
+      g_firstPage = g_packages.back().name;
+    }
+  }
 }
 
 extern "C" void pcMenuButton(const void* object, const char* name, BOOL current, BOOL accepts) {
@@ -640,9 +1194,58 @@ static void placeProxies(const Package& package) {
   }
 }
 
+// The next step of a sweep: a move onto the next button, after a look at what the last one chose and played.
+static void sweep(const Package& package) {
+  if (!g_sweep.on || package.package != g_sweep.package) {
+    return;
+  }
+  const auto current = std::find_if(package.buttons.begin(), package.buttons.end(), [](const Button& b) { return b.current; });
+  const void* now = current != package.buttons.end() ? current->object : nullptr;
+  if (now != g_sweep.current && g_sweep.wait > 0) {
+    g_sweep.through += (g_sweep.through.empty() ? "" : ", ") + (current != package.buttons.end() ? current->name : "none");
+  }
+  const bool moved = g_sweep.wait > 0 && !g_sweep.through.empty();
+  g_sweep.current = now;
+  if (g_sweep.wait > 0 && --g_sweep.wait > 0) {
+    return;
+  }
+  if (g_sweep.at > 0) {
+    const void* wanted = g_sweep.order[g_sweep.at - 1];
+    const auto button = std::find_if(package.buttons.begin(), package.buttons.end(), [&](const Button& b) { return b.object == wanted; });
+    const std::string name = button != package.buttons.end() ? button->name : "?";
+    // Where it was said to be before it was the current one is where it is drawn now.
+    const auto box = g_drawn.find(wanted);
+    const bool there = box != g_drawn.end() && box->second.has(g_sweep.x, g_sweep.y);
+    const bool good = there && now == wanted && g_sweep.through.find(", ") == std::string::npos && g_sweep.sounds <= 1;
+    std::fprintf(stderr, "menu: sweep %s: %s: %s", g_sweep.name.c_str(), name.c_str(), good ? "ok" : "FAILED");
+    if (!good) {
+      std::fprintf(stderr, ": %schose %s, %d sounds:%s", there ? "" : "it is elsewhere, ",
+                   moved || !g_sweep.through.empty() ? g_sweep.through.c_str() : "nothing",
+                   g_sweep.sounds, g_sweep.heard.c_str());
+    }
+    std::fprintf(stderr, "\n");
+  }
+  if (g_sweep.at == g_sweep.order.size()) {
+    std::fprintf(stderr, "menu: sweep %s: done, %zu moves\n", g_sweep.name.c_str(), g_sweep.order.size());
+    g_sweep.on = false;
+    return;
+  }
+  const Box box = g_drawn[g_sweep.order[g_sweep.at++]];
+  g_sweep.x = 0.5f * (box.x0 + box.x1);
+  g_sweep.y = 0.5f * (box.y0 + box.y1);
+  pointMenuMouse(g_sweep.x, g_sweep.y);
+  g_sweep.wait = kSweepWait;
+  g_sweep.sounds = 0;
+  g_sweep.soundAt = -1;
+  g_sweep.heard.clear();
+  g_sweep.through.clear();
+}
+
 extern "C" const void* pcMenuPointed(void) {
   const Package& package = g_packages.back();
   placeProxies(package);
+  placeBots(package);
+  placeDevice(package);
   if (g_log) {
     logPackage(package);
   }
@@ -657,6 +1260,10 @@ extern "C" const void* pcMenuPointed(void) {
       }
     }
   }
+  sweep(package);
+  if (g_list.chosen != nullptr && package.package == g_list.package) {
+    return std::exchange(g_list.chosen, nullptr);
+  }
   float x, y;
   unsigned moves;
   {
@@ -664,6 +1271,26 @@ extern "C" const void* pcMenuPointed(void) {
     x = g_x;
     y = g_y;
     moves = g_moves;
+  }
+  if (g_list.open && package.package != g_list.package) {
+    return nullptr;
+  }
+  if (g_list.open) {
+    const bool there = std::any_of(package.buttons.begin(), package.buttons.end(), [](const Button& button) {
+      return button.object == g_list.button && button.current;
+    });
+    if (there) {
+      const int value = valueAt(x, y);
+      if (moves != g_list.moves && value >= 0 && value != g_list.lit) {
+        g_list.lit = value;
+        g_list.sound = kMoveSound;
+      }
+      g_list.moves = moves;
+      g_pointed[g_engine][package.package] = moves;
+      g_on = g_list.button;
+      return nullptr;
+    }
+    closeList();  // a controller went elsewhere
   }
   // A pointer resting where a screen opens, or comes back, chooses nothing until it moves or clicks.
   unsigned& last = g_pointed[g_engine].try_emplace(package.package, moves).first->second;

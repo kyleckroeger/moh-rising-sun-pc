@@ -19,6 +19,7 @@ struct BlendCounts {
   uint32_t still = 0;       // candidate blocks that didn't move
   uint32_t objects = 0;     // objects with a blended block
   uint32_t follow = 0;      // parts too quick to blend, moved with their objects
+  uint32_t heldByNumber = 0;  // the weapon's matrices blended number by number, not as a swing
   uint32_t rematched = 0;   // objects matched as a whole, their tags having changed
   // Objects not blended, by the first reason found: moved or turned too far, a matrix that isn't rotation and scale,
   // a block without a match in the frame before, or a tag whose block count changed.
@@ -53,6 +54,7 @@ struct BlendReject {
   uint8_t reason;
   uint8_t kind;
   float move, turn;
+  bool held = false;  // the weapon in hand
 };
 const std::vector<BlendReject>& lastBlendRejects();
 

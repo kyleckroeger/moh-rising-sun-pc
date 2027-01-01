@@ -1,6 +1,6 @@
 --- a/src/memory/MallocInit.cpp
 +++ b/src/memory/MallocInit.cpp
-@@ -7,13 +7,8 @@
+@@ -7,27 +7,23 @@
  #include "EACore.h"
  
  
@@ -16,7 +16,10 @@
  
  // Stand-in for a function that the original linker dropped. Its name is certain: the file's startup function is named after
  // its first global function. Its body is a guess; the game has no other freopen.
-@@ -21,13 +16,12 @@
+-extern "C" FILE *freopen(const char *, const char *, FILE *) {
++// PC: under a name of its own. The linker took it for the C library's, and stdout and stderr stayed shut for a game started
++// without a console: nothing printed reached the log (pc/main/console.cpp).
++extern "C" FILE *pcGameFreopen(const char *, const char *, FILE *) {
      return 0;
  }
  
@@ -34,7 +37,7 @@
  }
  
  extern "C" {
-@@ -62,9 +56,8 @@
+@@ -62,9 +58,8 @@
  }
  
  extern "C" void mallocinit() {

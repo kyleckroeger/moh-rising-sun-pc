@@ -1,13 +1,14 @@
 --- a/src/particles/meshparticlesystem.cpp
 +++ b/src/particles/meshparticlesystem.cpp
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  // AI-assisted reconstruction of meshparticlesystem.cpp from GR8E69; see docs/ParticleRecipes.md.
  #pragma implementation "MeshParticleSystem.h"
 +#include <pc/draw_tag.h>  // PC
++#include <pc/widescreen.h>  // PC
  #include "profile.h"
  #include <map>
  #include "EAGLGCBuffer.h"
-@@ -137,7 +138,7 @@
+@@ -137,7 +139,7 @@
  }
  
  void MeshParticleSystem::AddParticles(float dt) {
@@ -16,7 +17,7 @@
      unsigned int limit = entries[3]->value;
      float life = entries[6]->scalar;
      float lifeRange = entries[7]->scalar;
-@@ -350,8 +351,6 @@
+@@ -350,8 +352,6 @@
      }
  }
  
@@ -25,7 +26,7 @@
  static inline void ScaleRows(CMatrix &m, float scale) {
      m.row[0].x *= scale;
      m.row[0].y *= scale;
-@@ -381,9 +380,8 @@
+@@ -381,19 +381,27 @@
      void *second[4] = {mesh, (void *)3, movingNode, (void *)1};
      MeshParticleIterator it;
      for (it = system->particles.begin(); it != system->particles.end(); ++it) {
@@ -37,7 +38,26 @@
          rotation.GetMatrix(matrix);
          ScaleRows(matrix, particle->scale);
          matrix.SetPos(particle->position);
-@@ -470,11 +468,11 @@
++        // PC: each piece is an object of its own in frames between updates; its rate tells it from the one whose place it took
++        const unsigned int pcPiece = pcFloatBits(particle->lifeRate) ^ pcFloatBits(particle->angularVelocity.x);
++        const bool pcTagged = pcDrawTagsOn && pcWideSceneDraw != 2;
++        pcDrawNode(particle);
+         if (mesh->mesh->part0) {
++            if (pcTagged)
++                pcDrawSetTag(pcDrawTag(PC_DRAW_STATIC, pcPiece, pc::stableAddr32(mesh), 0));
+             CStaticMesh::DrawMesh(context, first);
+         }
+         if (mesh->mesh->part1) {
++            if (pcTagged)
++                pcDrawSetTag(pcDrawTag(PC_DRAW_STATIC, pcPiece, pc::stableAddr32(mesh), 1));
+             CStaticMesh::DrawMesh(context, second);
+         }
+     }
++    pcDrawNode(0);  // PC
+     context.modelView = saved;
+ }
+ 
+@@ -470,11 +478,11 @@
          DrawCommand command;
          CVector3 offset;
          SetDiff(offset, localToWorld.GetPos(), context.camera->localToWorld.GetPos());
@@ -48,7 +68,7 @@
          command.execute = DrawParticles;
          command.parameters[0] = this;
 -        context.AddCommand((ERenderBins)9, command);
-+        context.AddCommand((ERenderBins)9, command, PC_DRAW_DECAL /* PC: its meshes have no identity */);
++        context.AddCommand((ERenderBins)9, command, PC_DRAW_DECAL /* PC: each piece gets a tag of its own in the draw */);
      }
  }
  

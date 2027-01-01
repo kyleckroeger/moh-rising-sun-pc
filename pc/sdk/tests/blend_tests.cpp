@@ -289,6 +289,33 @@ TEST(blend, eye_change_moves_the_frame_befores_eye_space_into_this_ones) {
   (void)one;
 }
 
+TEST(blend, eye_change_is_right_for_a_view_that_something_carrying_the_camera_has_shrunk) {
+  // 1_9's plane: between two animation poses the camera's axes are 0.9997 long, 360 m from the map's origin.
+  const double at[2][3] = {{-44.0, -356.5, 83.3}, {-43.9, -356.1, 82.8}};
+  const double scale[2] = {0.9997, 1.0};
+  double v[2][3][4];
+  for (int k = 0; k < 2; ++k) {
+    double r[3][3];
+    rotationMatrix(axisAngle(0.2, 1.0, -0.4, 30.0 + k), r);
+    for (int i = 0; i < 3; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        v[k][i][j] = scale[k] * r[i][j];
+      }
+      v[k][i][3] = -(v[k][i][0] * at[k][0] + v[k][i][1] * at[k][1] + v[k][i][2] * at[k][2]);
+    }
+  }
+  const double w[3][4] = {{1, 0, 0, -44.5}, {0, 1, 0, -355.0}, {0, 0, 1, 82.0}};
+  double d[3][4], e0[3][4], e1[3][4], moved[3][4];
+  multiply(v[0], w, e0);
+  multiply(v[1], w, e1);
+  eyeChange(v[1], v[0], d);
+  multiply(d, e0, moved);
+  CHECK(sameMatrix(moved, e1, 1e-9));
+  eyeChange(v[0], v[1], d);
+  multiply(d, e1, moved);
+  CHECK(sameMatrix(moved, e0, 1e-9));
+}
+
 TEST(blend, half_angle_cosine_is_the_cosine_of_half_the_turn_either_sign) {
   const Quat a = axisAngle(0.2, 1.0, -0.4, 30.0);
   const Quat b = axisAngle(0.2, 1.0, -0.4, 70.0);
@@ -348,4 +375,94 @@ TEST(blend, moved_parts_match_the_moved_matrix_taken_apart) {
   double back[3][4];
   compose(moved, back);
   CHECK(sameMatrix(back, dx, 1e-12));
+}
+
+TEST(blend, polar_takes_the_turn_out_of_a_sum_of_rotations) {
+  double a[3][3], b[3][3], sum[3][3], stretch[3][3], r[3][3];
+  rotationMatrix(axisAngle(0.2, 1.0, -0.4, 100.0), a);
+  rotationMatrix(axisAngle(0.2, 1.0, -0.4, 140.0), b);
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      sum[i][j] = 0.5 * (a[i][j] + b[i][j]);
+    }
+  }
+  Quat q;
+  CHECK(polar(sum, q, stretch));
+  CHECK(angleDegrees(q, axisAngle(0.2, 1.0, -0.4, 120.0)) < 1e-4);  // half way
+  rotationMatrix(q, r);
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      CHECK(near(r[i][0] * stretch[0][j] + r[i][1] * stretch[1][j] + r[i][2] * stretch[2][j], sum[i][j], 1e-9));
+    }
+  }
+  const double flat[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 0}};
+  CHECK(!polar(flat, q, stretch));
+}
+
+TEST(blend, a_screw_keeps_what_swings_round_a_point_at_its_distance) {
+  // 150 degrees about the point (1, 2, 3), sliding 0.5 along the axis.
+  const Quat a = axisAngle(1, 0, 0, 20.0), b = multiply(axisAngle(0, 0, 1, 150.0), a);
+  const double from[3] = {3.0, 2.0, 3.0};
+  const double angle = 150.0 * kPi / 180.0;
+  const double to[3] = {1.0 + 2.0 * std::cos(angle), 2.0 + 2.0 * std::sin(angle), 3.5};
+  const Screw screw = prepareScrew(a, from, b, to);
+  Quat q;
+  double t[3];
+  for (const double alpha : {0.0, 0.25, 0.5, 1.0}) {
+    screwAt(screw, alpha, q, t);
+    CHECK(near(std::hypot(t[0] - 1.0, t[1] - 2.0), 2.0, 1e-9) && near(t[2], 3.0 + 0.5 * alpha, 1e-9));
+    CHECK(angleDegrees(q, multiply(axisAngle(0, 0, 1, 150.0 * alpha), a)) < 1e-4);
+  }
+  for (int i = 0; i < 3; ++i) {
+    CHECK(near(t[i], to[i], 1e-9));
+  }
+  // No turn: straight there.
+  screwAt(prepareScrew(a, from, a, to), 0.5, q, t);
+  CHECK(near(t[0], 0.5 * (from[0] + to[0]), 1e-12));
+}
+
+TEST(blend, bones_stay_joined_and_keep_their_length) {
+  // An upper arm and a forearm, far from the model's origin, both turning a long way while the body moves.
+  const double restUpper[3] = {0.2, 1.5, 0.0}, restFore[3] = {0.5, 1.5, 0.0}, hand[3] = {0.8, 1.5, 0.0};
+  const auto place = [](const Quat& q, const double rest[3], const double at[3], double out[3][4]) {
+    double r[3][3];
+    rotationMatrix(q, r);
+    for (int i = 0; i < 3; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        out[i][j] = r[i][j];
+      }
+      out[i][3] = at[i] - r[i][0] * rest[0] - r[i][1] * rest[1] - r[i][2] * rest[2];
+    }
+  };
+  const double shoulder[2][3] = {{4.0, 1.0, -9.0}, {4.3, 1.1, -9.1}};
+  const Quat upper[2] = {axisAngle(0, 0, 1, -70.0), axisAngle(0.3, 0, 1, 60.0)};
+  const Quat fore[2] = {axisAngle(0, 1, 1, 10.0), axisAngle(1, 0.2, 0, 120.0)};
+  double m[2][2][3][4], elbow[2][3];
+  for (int i = 0; i < 2; ++i) {
+    place(upper[i], restUpper, shoulder[i], m[0][i]);
+    transform(m[0][i], restFore, elbow[i]);
+    place(fore[i], restFore, elbow[i], m[1][i]);
+  }
+  BoneMove bones[2];
+  prepareBone(bones[0], m[0][0], shoulder[0], m[0][1], shoulder[1], -1, bones);
+  prepareBone(bones[1], m[1][0], elbow[0], m[1][1], elbow[1], 0, bones);
+  for (const double alpha : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+    Matrix now[2];
+    boneAt(bones[0], nullptr, alpha, now[0]);
+    boneAt(bones[1], &now[0], alpha, now[1]);
+    double a[3], b[3], top[3], end[3];
+    transform(now[0].m, restFore, a);
+    transform(now[1].m, restFore, b);
+    transform(now[0].m, restUpper, top);
+    transform(now[1].m, hand, end);
+    CHECK(near(std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), 0.0, 1e-9));
+    CHECK(near(std::hypot(a[0] - top[0], a[1] - top[1], a[2] - top[2]), 0.3, 1e-9));
+    CHECK(near(std::hypot(end[0] - b[0], end[1] - b[1], end[2] - b[2]), 0.3, 1e-9));
+    for (int i = 0; i < 3; ++i) {
+      CHECK(near(top[i], shoulder[0][i] + (shoulder[1][i] - shoulder[0][i]) * alpha, 1e-9));
+    }
+    if (alpha == 0.0 || alpha == 1.0) {
+      CHECK(sameMatrix(now[0].m, m[0][alpha == 1.0], 1e-9) && sameMatrix(now[1].m, m[1][alpha == 1.0], 1e-9));
+    }
+  }
 }

@@ -28,6 +28,14 @@ extern "C" unsigned int ParityRandom(void) { return Newlib[0]->_new._reent._rand
 extern "C" void ParityPrint(const char *line) { OSReport("%s", line); }
 extern "C" int ParityEvery(void) { return PARITY_EVERY; }
 extern "C" int ParityLength(void) { return PARITY_LENGTH; }
+extern "C" int ParityGoto(int update, float *place) {
+    static const float places[][6] = {{-1.0f}, PARITY_GOTO}; // an update, x, y, z, yaw, pitch
+    int count = sizeof(places) / sizeof(places[0]);
+    for (int i = 1; i < count; ++i)
+        if ((int)places[i][0] == update)
+            for (int k = 0; k < 5; ++k) place[k] = places[i][k + 1];
+    return count > 1;
+}
 
 // replaces: OSSetArenaLo
 extern "C" void OSSetArenaLo(char *low) { __OSArenaLo = low < ProbeEnd ? ProbeEnd : low; }

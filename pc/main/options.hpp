@@ -1,6 +1,7 @@
 // Command line of the game executable.
 #pragma once
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,8 @@ struct Options {
   bool verifyDisc = false;
   unsigned cheats = 0;  // for tests
   int warp = 0;         // for tests
+  bool allWeapons = false;
+  std::string places;   // --goto, for tests
   int saveAfter = 0;    // for tests
   int crashTest = 0;             // for tests: crash at this frame
   bool crashTestAbort = false;  // by abort() rather than an access violation
@@ -48,6 +51,8 @@ struct Options {
   std::string parity;               // write the parity trace here (pc/parity.h)
   bool parityDraws = false;
   int parityEvery = 5;              // updates from one record to the next
+  int parityLength = 1500;          // updates to play
+  std::vector<std::array<float, 6>> parityGoto;  // an update, x, y, z, yaw, pitch: put the player there instead of playing
   std::string fingerprint;          // write hashes of game state here (fingerprint.hpp)
   std::string dumpState;            // FRAME+FRAME...,PREFIX: and those frames' state
   bool restartInPlace = true;      // a level's end restarts in this process (inplace_restart.hpp)

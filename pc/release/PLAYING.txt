@@ -26,18 +26,20 @@ image in the same folder, named the same but with "Disc 2" for "Disc 1"; or choo
 
 The .exe isn't signed, so Windows may warn about it (SmartScreen: More info, Run anyway).
 
-The first start asks how to play: Modern (widescreen, hold to crouch, no lean, crosshair always shown) or Classic (as
-on the GameCube: 4:3, toggle crouch, lean, the crosshair as the game shows it). F1 changes any of it later.
+The first start asks how to play: Modern (widescreen, hold to crouch, no lean, crosshair always shown, allies who
+stay to fight) or Classic (as on the GameCube: 4:3, toggle crouch, lean, the crosshair as the game shows it). F1 changes
+any of it later.
 
 Keys
 ----
 
 Mouse to look, W A S D to move, left mouse button to fire, right to aim, E use, R reload, Ctrl or C crouch, Space jump,
-Q melee, G throw a grenade, mouse wheel next or previous weapon (or zoom, in a sniper scope), 1 main weapon, 2 pistol,
+Q melee, F throw a grenade, mouse wheel next or previous weapon (or zoom, in a sniper scope), 1 main weapon, 2 pistol,
 3 special weapon, 4 grenades, V level the view, Tab hint from HQ, Esc pause.
 
 In the menus: arrow keys or W A S D to move, Enter or Space to accept, Esc or Backspace to go back. Or the mouse: point
-at an item, left-click to accept, right-click to go back. Where a name or a password is asked for, type it.
+at an item, left-click to accept, right-click to go back. A click on a map, a time limit or another long choice opens a
+list of them all. Where a name or a password is asked for, type it.
 
 F1 opens the settings in any menu or while playing: video, sound, controls with every key, and cheats with a level
 select. Alt+Enter switches between a window and full screen. To quit: Esc on the first

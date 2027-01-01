@@ -148,16 +148,25 @@ display (or `fps`) asks, with the camera and what moves placed in between (`--sm
   camera is an update behind the player and the next one's is already known. Redraws glide from one to the other. The
   mouse is added at once, inside the game's own limits; stick turns, recoil, a vehicle's roll and scripts are spread over the
   update, and so is the zoom (`pcReportZoom`).
-- **What the player holds** is drawn locked to the view. A mounted gun (`pcHeldGun`) is a child of its vehicle, so its
-  draws are marked (`PC_DRAW_HELD`) to be locked too; blended in the world it shook against the gliding camera.
+- **What the player holds** is drawn locked to the view. The game stretches its view in depth, so its matrices aren't
+  rotations until that is taken off; then each is blended along the arc it swings (`Swing`), however quick. A mounted
+  gun (`pcHeldGun`) is a child of its vehicle, so its draws are marked (`PC_DRAW_HELD`) to be locked too; blended in
+  the world it shook against the gliding camera.
 - **Objects** (`object_blend.cpp`): all scene draws go through `CDrawContext`'s queue. `AddCommand` tags each with its
   scene node (`pc/draw_tag.h`), and matrices with the same tag in two frames are blended. A draw in bin 9 must say what
-  kind it is. Matrices that are sums of several bones aren't rotations, and are blended number by number.
+  kind it is. A part that is new (a muzzle flash) is carried along with its object.
+- **Soldiers** (`skin_pose.cpp`): half of a soldier's matrices are sums of several bones, and none has its joint as its
+  origin, so blended one by one his parts came apart between updates. His skeleton is blended instead, each bone about its
+  own joint, and the sums are made again. `CAnimObject::DrawMesh` hands over the bones (`pcSkinBones`), the SDK's
+  `skin.cpp` the weights (`pcSkinHook`). His weapon hangs on the bone it follows.
 - **Particles** (`vertex_blend.cpp`): the draw also works out each corner's place an update ago. A tracer
-  hands over where its corners were itself (`projectilebullet.cpp`). Mesh particles aren't blended.
+  hands over where its corners were itself (`projectilebullet.cpp`). Each mesh particle is tagged as an object of its own.
+- **Motion blur** (`rendercontext.cpp`) blends in the picture kept from the frame before, so two pictures take turns: a
+  redraw must never read what the frame itself copied from the screen.
 - A jump of the camera that isn't motion must call `pcReportViewCut`, as respawning and mounted guns do.
 - To check it: `--view-log` (`off_place`, `off_turn` and `off_mouse` should be 0 on foot), `--blend-log` (what was left
-  still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its own).
+  still, and why) and `--blend-test 0,0.5,1` (at 0 the picture is nearly the frame before's, at 1 exactly its
+  own), which also works `--headless`.
   The tags lie in the draw queue in game memory, so `--wide-stats` checksums differ with smoothing on; nothing else may.
 
 ## Settings
@@ -171,6 +180,8 @@ Modern or Classic, which set several.
   loading a profile would undo it (`pcRestoreGameOptions`).
 - Three settings change how the player moves, only in `player.cpp` and `HeadsUpDisplay.cpp` and only when on
   (`pc/input.h`): hold to crouch, walking while aiming, and the crosshair.
+- `allies_stay` holds back the triggers that send an ally away as the player walks in on a room of enemies
+  (`pc/allies.h`; the list and why are in `proxtrig.cpp`). `original.py` and `golden.py` play with it off.
 - The pages and their order are the Frontline port's; the colours (`overlay_theme.hpp`) are this game's typewriter's.
 - Opening the settings or switching away owes the game a pause (`focus_pause.cpp`): the pause key is pressed for the
   player while he is in play, so the game's own pause screen opens.
@@ -190,10 +201,25 @@ engine's own `SetCurrentButton`; a click is one of the menus' own presses.
 
 - A button drawn only while it is the current one (the name keyboard's keys, an option's arrows) reports where it would be.
 - The mission map's "Proxy Button NN" is numbered by level, its markers by place in the story.
+- A click on a pause tab or a slider is one press of left or right that the game carries out at the place pointed at:
+  `pcMenuSwitchPage` changes the page a page opens, `pcMenuSliderValue` the slider's new value. Don't repeat presses until
+  the target is reached: each page or step between then shows, and is heard.
+- A row of many values (the match's map, weapons, time and kills, a character, the sound format, a controller layout and
+  each button of a custom one: `kListRows`) opens a list of them at a click; a click on either end of the row still takes one
+  step. The port learns the values by pressing right all the way round within one update, unseen and unheard
+  (`pcMenuValueStep`), and going to one is as many presses in one update. `PCValueList` in `shellManager.cpp` draws it.
+- Nested groups: a button's place is its group's plus the parents', scaled (`PCFindPlace` in `FEngine.cpp`).
+- The bots' "Character Select" keeps its own cursor in its handler, which takes "PC Pointer" and "PC Edit" from the port.
+- A button the pointer chooses starts its pulse at the bright end (`PCLightNow` in `FEngine.cpp`): the game's starts as the
+  other buttons look, and reaches it half a second later.
 - On the name and password keyboards the real keyboard types. The memory card's messages have an engine of their own.
 - The cursor is hidden while a movie plays or a level loads (`nothingToPointAt` in `mouse.cpp`).
 - To check: `PC_MENU_MOUSE_LOG=1` (or `2`) lists buttons and choices. `--press` takes `FRAME:point=X/Y`, and
   `@MENU+N:...` for N frames after a menu appears (the memory card takes real time, so frame numbers drift).
+- `FRAME:sweep` (`@MENU+N:sweep`) points at every button of the top menu, near ones first and then far ones, five updates
+  each, and prints `ok` or `FAILED` for each: it must become the current one in one step, with at most one sound, and be
+  drawn where it was said to be. `tools/checks.py` sweeps every screen there is (`menus_options`
+  and those after it); add a new one there.
 
 ## Button prompts
 
@@ -280,6 +306,16 @@ the port and compares every random number, count, AI state and health with hashe
 All nine are the same for the whole 1500 updates. Positions and angles aren't in it. They are the same to the bit too in
 1_11, 1_2, 1_3, 1_4, 1_8 and 1_9; in 1_1, 1_5 and 1_7 a character's position or the player's speed differs in its last
 digits, and it isn't known why.
+To see whether a scene far into a level is as the original plays it, `record LEVEL --goto UPDATE:X,Y,Z --length N` puts
+the player at places instead of playing the script (go through the doorways' triggers, which load the areas), and the
+port does the same with `--parity-goto` and `--parity-length`. The trace then has each soldier's team, health, behaviour,
+target and head. In 1_5 it showed these to be the original's own:
+
+- Bromley runs past the five soldiers in the underground base without a shot if the player is close behind him: walking in
+  sets off his scripted run to the exit (`M05L_11_BromleyExitsUGBase`). With the player further back he stops and fights.
+- At the summit the soldier on the skylight stands in the air from the start of the scene, and Bromley appears in the same
+  place and hangs there for 1.5 s before he drops: their gags turn gravity and collision off and the animations do the rest.
+
 After a change to the script or the trace: `record` all levels, then `keep` (disc 2's in a `--work` folder of their own).
 
 ## Shaders, start-up checks and releases

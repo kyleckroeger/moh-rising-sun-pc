@@ -88,7 +88,7 @@
          command.parameters[0] = this;
          command.parameters[1] = &transform;
 -        context.AddCommand((ERenderBins)9, command);
-+        context.AddCommand((ERenderBins)9, command, PC_DRAW_DECAL /* PC */);
++        context.AddCommand((ERenderBins)9, command, PC_DRAW_STATIC /* PC: it goes with him */);
      }
      if (!poseEvaluated) {
 -        DebugMsg("CSoldierObject::Draw(): animation for 0x%08x has not been updated.\n                        Skipping draw that would result in a frame of still pose.\n\n", this);

@@ -5,15 +5,28 @@
 #include <dolphin/gx/GXTransform.h>
 #include <dolphin/mtx.h>
 #include <pc/gx.h>
+#include <pc/os.h>
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
+#include <thread>
 #include <utility>
 
 namespace {
 std::atomic<PCGXCopyHook> g_copyHook;
 u8* g_redirect = nullptr;  // only game code touches it, one thread at a time
+
+std::atomic<bool> g_frameOpen = false;
+std::atomic<u32> g_drawsDone = 0;  // counted on Aurora's thread
+
+void noteDrawDone() {
+  ++g_drawsDone;
+  g_drawsDone.notify_all();
+}
+
+void waitDrawsDone(void* before) { g_drawsDone.wait(static_cast<u32>(reinterpret_cast<uintptr_t>(before))); }
 }  // namespace
 
 extern "C" {
@@ -25,6 +38,25 @@ void pcGXCopyDisp(void* dest, GXBool clear) {
     hook();
   }
   GXCopyDisp(dest, clear);
+}
+
+void pcGXSetFrameOpen(BOOL open) { g_frameOpen = open != FALSE; }
+
+void pcGXDrawDone(void) {
+  if (g_frameOpen && !pcOSIsLockstep()) {
+    GXSetDrawDoneCallback(noteDrawDone);
+    const u32 before = g_drawsDone;
+    GXSetDrawDone();
+    // Nearly always done at once: sleeping only pays for the long waits.
+    const auto soon = std::chrono::steady_clock::now() + std::chrono::microseconds(500);
+    while (g_drawsDone == before && std::chrono::steady_clock::now() < soon) {
+      std::this_thread::yield();
+    }
+    if (g_drawsDone == before) {
+      pcOSWaitHost(waitDrawsDone, reinterpret_cast<void*>(static_cast<uintptr_t>(before)));
+    }
+  }
+  GXDrawDone();  // Aurora's own end of it; with nothing left to draw it doesn't wait
 }
 
 // The GameCube's position and texture matrices share one memory, so a position matrix can be GX_IDENTITY, the last

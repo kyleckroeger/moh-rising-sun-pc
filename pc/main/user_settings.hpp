@@ -94,8 +94,9 @@ class SettingsModel {
 SettingsModel& userSettings();
 
 // The first start's choice (first_start.hpp), kept as settings.ini's experience (modern or classic): asked while it's
-// missing. Modern: the Modern picture preset, the HUD at the screen's edges, hold to crouch, no lean. Classic: the
-// GameCube preset, the HUD as in 4:3, toggle crouch, lean as on the GameCube.
+// missing. Modern: the Modern picture preset, the HUD at the screen's edges, hold to crouch, no lean, allies who stay to
+// fight. Classic: the GameCube preset, the HUD as in 4:3, toggle crouch, lean and allies as on the GameCube. One of these
+// settings that isn't in the file counts as the choice has it.
 enum class Experience { Modern, Classic };
 bool experienceChosen(const Settings& ini);
 const std::vector<std::pair<const char*, const char*>>& experienceSettings(Experience experience);

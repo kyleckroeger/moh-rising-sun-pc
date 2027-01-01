@@ -11,7 +11,8 @@
 //    threads (pcOSSandboxBegin), and GX state is saved (AuroraGXSandboxBegin).
 // 2. The scene is drawn culled for the whole screen: that is the picture shown.
 // 3. Aurora finishes processing it, and every page the pass wrote is copied back from the shadow, the globals too,
-//    GX state is put back and interrupts the pass posted are dropped. Game memory is again exactly as before it.
+//    the texture objects kept outside game memory (pc/gx_data.h) and GX state are put back, and interrupts the pass
+//    posted are dropped. Game memory is again exactly as before it.
 // 4. The game then draws its own scene as on the GameCube, with Aurora leaving its draws out (AuroraSetDiscardDraws).
 //    Its writes to game memory are the GameCube's. The 2D that follows is shown over the pass.
 //
@@ -24,6 +25,7 @@
 #include <dolphin/gx/GXAurora.h>
 #include <dolphin/os.h>
 #include <pc/game_types.h>
+#include <pc/gx_data.h>
 #include <pc/os.h>
 #include <pc/widescreen.h>
 
@@ -255,6 +257,7 @@ BOOL pcWidePassBegin(void) {
   // The OS and GX.
   pcOSSandboxBegin();
   AuroraGXSandboxBegin();
+  gxTexturesKeep();
   pcWideSceneDraw = 1;
   QueryPerformanceCounter(&g_drawStart);
   return TRUE;
@@ -267,6 +270,7 @@ void pcWidePassEnd(void) {
   LARGE_INTEGER drain;
   QueryPerformanceCounter(&drain);
   AuroraGXSandboxEnd();
+  gxTexturesPutBack();
   AuroraSetDiscardDraws(true);  // until the game's own scene is drawn (pcWideSceneDone)
   g_stats.drainUs += microseconds(drain);
   LARGE_INTEGER restore;

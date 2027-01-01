@@ -1,16 +1,17 @@
 --- a/src/game/Moh3.cpp
 +++ b/src/game/Moh3.cpp
-@@ -12,6 +12,9 @@
+@@ -12,6 +12,10 @@
  struct GameFlow;
  extern CScreenEAGL g_screen;
  
++#include <pc/journal.h> // PC
 +#include <pc/level.h> // PC
 +#include <pc/cheats.h> // PC
 +#include "ScriptRuntime.h" // PC
  #include "profile.h"
  #include <map>
  #include "DwiContainers.h"
-@@ -28,7 +31,7 @@
+@@ -28,7 +32,7 @@
  #include <dolphin/dvd.h>
  #include <dolphin/mtx.h>
  #include "BootCardHandle.h"
@@ -19,7 +20,7 @@
  #include "Bullet.h"
  #include "Camera.h"
  #include "PlayerObject.h"
-@@ -48,7 +51,6 @@
+@@ -48,7 +52,6 @@
  #include "LoopScreen.h"
  #include "MemoryCardPopup.h"
  #include "MohLoader.h"
@@ -27,7 +28,7 @@
  #include "MotionBlur.h"
  #include "MoviePlayer.h"
  #include "CardScanTask.h"
-@@ -91,7 +93,7 @@
+@@ -91,7 +94,7 @@
  void THREAD_restore();
  void THREAD_yieldticks(int);
  void SYNCTASK_init();
@@ -36,7 +37,7 @@
  void SYNCTASK_del(void (*)());
  void SYNCTASK_run(int);
  void PAD_init();
-@@ -107,10 +109,9 @@
+@@ -107,10 +110,9 @@
  void MEM_restore();
  int MEM_totalunused(int);
  int MEM_largestunused(int);
@@ -48,7 +49,7 @@
  int DVDSafeRead(DVDFileInfo *, void *, int, int);
  bool LevelExistsOnCurrentDisc(int, int);
  void GetLoadImageFileName(char *, int, int, int, int);
-@@ -138,8 +139,7 @@
+@@ -138,8 +140,7 @@
  extern int g_bMPEndLevel;
  
  // Alloc writes the result into the caller's handle and returns its address.
@@ -58,7 +59,7 @@
  
  // Notes that a card scan reached a file. Its answer isn't read here.
  class OnePassScanTask : public CMemoryCard::ScanTask {
-@@ -172,7 +172,10 @@
+@@ -172,7 +173,10 @@
  }
  
  MohLoaderGc *MohLoaderGc::m_pLoaderGc = 0;
@@ -70,7 +71,7 @@
  MohLoader *MohLoader::Instance() {
      return MohLoaderGc::InstanceGc();
  }
-@@ -269,7 +272,7 @@
+@@ -269,7 +273,7 @@
          GCPADStatus pad = *PAD_getdataptr(i);
          if (pad.error == 0) {
              if ((pad.buttons & 0x1600) == 0x1600) {
@@ -79,7 +80,7 @@
                  if (!got_reset[i])
                      reset_time[i] = now;
                  if (now - reset_time[i] > 500) {
-@@ -304,83 +307,18 @@
+@@ -304,83 +308,18 @@
  CScreenEAGL g_screen((EScreenWidth)640, (EFrameFormat)2, (EDepthFormat)1);
  GameFlow g_GameFlow;
  
@@ -171,7 +172,7 @@
  }
  
  void GcDisplayLoadingScreen(const char *name) {
-@@ -412,6 +350,25 @@
+@@ -412,6 +351,25 @@
      REAL_restore();
  }
  
@@ -197,7 +198,7 @@
  static void InitCORE() {
      LevelAllocationScope scope("InitCORE");
      SoundDisable(false);
-@@ -426,6 +383,11 @@
+@@ -426,6 +384,11 @@
      MathFunSRandom(OSGetTick());
      Game::GetSingleton()->Init();
      g_GameSettings.Init();
@@ -209,7 +210,7 @@
      int mission = g_GameSettings.profile->saveData.mission;
      if (mission == 2 || mission == 4)
          MPSetup()->flags &= ~0x08000000;
-@@ -500,19 +462,12 @@
+@@ -500,19 +463,12 @@
                                settings->language);
      MohLoaderGc *loader = (MohLoaderGc *)MohLoader::Instance();
      strncpy(loader->loadingScreen, filename, 79);
@@ -230,7 +231,7 @@
  }
  
  void TEMP_DisplayMessage(const char *first, const char *second, const char *third, const char *fourth) {
-@@ -609,6 +564,113 @@
+@@ -609,6 +565,137 @@
      }
  }
  
@@ -305,6 +306,30 @@
 +    ((IMovingSceneNode *)player)->SetTMLocalToWorld(matrix);
 +}
 +
++// PC: --goto, for tests.
++static void PCGoto() {
++    CPlayerObject *player = g_scene.GetPlayer(0);
++    CVector3 position;
++    float heading;
++    if (g_GameFlow.levelIsShell || !player || !pcGotoNow(&position.x, &heading)) return;
++    CMatrix matrix;
++    matrix.BuildRotZ(heading * 0.0174532925f);
++    matrix.SetPos(position);
++    ((IMovingSceneNode *)player)->SetTMLocalToWorld(matrix);
++}
++
++// PC: --all-weapons, for tests.
++static void PCAllWeapons() {
++    CPlayerObject *player = g_scene.GetPlayer(0);
++    if (!player || g_GameFlow.levelIsShell || !pcAllWeapons(player->currentWeapon != 0)) return;
++    for (CPlayerObject::WeaponMap::iterator it = player->weaponMap.begin(); it != player->weaponMap.end(); ++it)
++        if (it->second && it->second->weapon && !it->second->enabled) {
++            it->second->enabled = 1;
++            PCFillWeapon(it->second->weapon);
++        }
++    pcWeaponInHand(player->currentWeapon && player->currentWeapon->weapon ? player->currentWeapon->weapon->crc : 0);
++}
++
 +// PC: --health-log, for tests.
 +static void PCHealthLog() {
 +    CPlayerObject *player = g_scene.GetPlayer(0);
@@ -344,7 +369,7 @@
  void OnePassScanTask::Execute(const char *, unsigned int) {
      done = 1;
  }
-@@ -645,6 +707,7 @@
+@@ -645,6 +732,7 @@
      InitRomFont();
      InitCORE();
      RestoreCheats();
@@ -352,7 +377,7 @@
      char image[80];
      GetLoadImageFileName(image, 0, -1, -1, -1);
      SetImage(*loader, image);
-@@ -692,7 +755,12 @@
+@@ -692,7 +780,12 @@
      if (loader->gameDataValid != true) {
          OnePassScanTask scan;
          g_pScreen->SetClear(false);
@@ -366,7 +391,7 @@
              g_GameSettings.SetCurrentMissionAndLevel(mission, 16);
              g_StaticScreen.intro = intro;
          } else {
-@@ -706,8 +774,11 @@
+@@ -706,8 +799,11 @@
      g_GameSettings.PerformLevelReset();
      g_GameFlow.startingMP = false;
      g_GameFlow.levelEnding = 0;
@@ -380,14 +405,33 @@
      TLT_Init(g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level);
      if (loader->gameDataValid != true)
          GcDisplayLoadingScreen(image);
-@@ -754,8 +825,17 @@
+@@ -724,6 +820,15 @@
+     do {
+         CFader::FadeIn(CFader::BLACK, 30.0f);
+     } while (false);
++    { // PC: the journal
++        const SPlayerProfile &player = *g_GameSettings.GetProfile(0);
++        int bank;
++        SoundGetOneShotBankID(bank);
++        pcJournalLevel();
++        pcJournal("level %d_%d %s, save point %d, bank %d, effects %.2f, music %.2f, sound mode %d",
++                  g_GameSettings.profile->saveData.mission, g_GameSettings.profile->saveData.level, restarting ? "restarts" : "starts",
++                  g_GameSettings.GetCurrentSavePointID(), bank, player.volumeA, player.volumeB, g_GameSettings.GetSoundModeValue(0));
++    }
+     if (g_GameSettings.GetCurrentSavePointID())
+         g_GameSettings.RestoreLevelAudio();
+     if (!restarting && g_GameSettings.GetCurrentSavePointID())
+@@ -754,10 +859,24 @@
                          g_GameSettings.profile->profiles[player].volumeB);
          while (!g_GameFlow.levelEnding && !g_GameFlow.startingMP && !g_GameFlow.unknown_10) {
              Gameloop_Update(&g_StaticScreen);
 +            PCApplyCheats(); // PC
 +            PCWarp(); // PC
++            PCAllWeapons();
++            PCGoto(); // PC
 +            PCSavePoint(); // PC
 +            PCHealthLog(); // PC
++            pcJournalUpdate(); // PC
              GBALink::Update();
              NightRunnerLoop();
 +            if (!g_GameFlow.levelIsShell && !g_GameFlow.levelEnding && // PC: --win-after, as BIFunc_EndLevel does it
@@ -397,8 +441,12 @@
 +            }
          }
      } while (false);
++    pcJournal("level ends: won %d, health %.0f, at save point %d", (int)g_GameSettings.profile->saveData.levelWon, // PC
++              g_scene.GetPlayer(0) ? g_scene.GetPlayer(0)->GetHitpoints() : 0.0f, g_GameSettings.GetCurrentSavePointID());
      g_GameFlow.unknown_0 = 0;
-@@ -808,7 +888,7 @@
+     for (int i = 0; i < (unsigned char)GetNumDevices(g_inputMgr); ++i)
+         StopFeedback(g_inputMgr, i);
+@@ -808,7 +927,7 @@
          DVDFastOpen(DVDConvertPathToEntrynum("opening.bnr"), &file);
          // Read the first 128 bytes into an aligned range in the stack buffer.
          char buffer[160];

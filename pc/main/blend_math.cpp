@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace pc::blend {
 
@@ -244,6 +245,103 @@ bool withinLimits(const Step& step, const Limits& limits) {
   return !step.flip && step.move <= limits.move && step.turnDegrees <= limits.turnDegrees;
 }
 
+bool polar(const double m[3][3], Quat& q, double stretch[3][3]) {
+  // Higham's iteration: the mean of the matrix and its inverse transpose, over and over, ends at its rotation.
+  double r[3][3];
+  double det = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    det += m[0][i] * (m[1][(i + 1) % 3] * m[2][(i + 2) % 3] - m[1][(i + 2) % 3] * m[2][(i + 1) % 3]);
+    for (int j = 0; j < 3; ++j) {
+      r[i][j] = m[i][j];
+    }
+  }
+  if (!std::isfinite(det) || det < 1e-6) {
+    return false;
+  }
+  for (int step = 0; step < 20; ++step) {
+    double inverse[3][3], change = 0.0;
+    if (!inverseTranspose(r, inverse)) {
+      return false;
+    }
+    for (int i = 0; i < 3; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        const double next = 0.5 * (r[i][j] + inverse[i][j]);
+        change = std::max(change, std::fabs(next - r[i][j]));
+        r[i][j] = next;
+      }
+    }
+    if (change < 1e-10) {
+      break;
+    }
+  }
+  q = quatFromRotation(r);
+  rotationMatrix(q, r);
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      stretch[i][j] = r[0][i] * m[0][j] + r[1][i] * m[1][j] + r[2][i] * m[2][j];
+    }
+  }
+  return true;
+}
+
+namespace {
+void rotate(const Quat& q, const double v[3], double out[3]) {
+  double r[3][3];
+  rotationMatrix(q, r);
+  for (int i = 0; i < 3; ++i) {
+    out[i] = r[i][0] * v[0] + r[i][1] * v[1] + r[i][2] * v[2];
+  }
+}
+}  // namespace
+
+Screw prepareScrew(const Quat& a, const double ta[3], const Quat& b, const double tb[3]) {
+  Screw screw;
+  screw.turn = prepareSlerp(a, b);
+  screw.start = {a.w, -a.x, -a.y, -a.z};
+  const Quat whole = multiply(screw.turn.b, screw.start);
+  const double sine = std::sqrt(whole.x * whole.x + whole.y * whole.y + whole.z * whole.z);
+  for (int i = 0; i < 3; ++i) {
+    screw.from[i] = ta[i];
+    screw.to[i] = tb[i];
+  }
+  screw.line = sine < 0.01;  // about a degree
+  if (screw.line) {
+    return screw;
+  }
+  const double axis[3] = {whole.x / sine, whole.y / sine, whole.z / sine};
+  double turned[3], off[3], along = 0.0;
+  rotate(whole, ta, turned);
+  for (int i = 0; i < 3; ++i) {
+    off[i] = tb[i] - turned[i];
+    along += off[i] * axis[i];
+  }
+  for (int i = 0; i < 3; ++i) {
+    screw.slide[i] = along * axis[i];
+    off[i] -= screw.slide[i];
+  }
+  const double cotangent = whole.w / sine;  // of half the turn
+  for (int i = 0; i < 3; ++i) {
+    const int j = (i + 1) % 3, k = (i + 2) % 3;
+    screw.centre[i] = 0.5 * (off[i] + cotangent * (axis[j] * off[k] - axis[k] * off[j]));
+  }
+  return screw;
+}
+
+void screwAt(const Screw& screw, double alpha, Quat& q, double t[3]) {
+  q = slerpAt(screw.turn, alpha);
+  if (screw.line) {
+    for (int i = 0; i < 3; ++i) {
+      t[i] = screw.from[i] + (screw.to[i] - screw.from[i]) * alpha;
+    }
+    return;
+  }
+  const double arm[3] = {screw.from[0] - screw.centre[0], screw.from[1] - screw.centre[1], screw.from[2] - screw.centre[2]};
+  rotate(multiply(q, screw.start), arm, t);
+  for (int i = 0; i < 3; ++i) {
+    t[i] += screw.centre[i] + screw.slide[i] * alpha;
+  }
+}
+
 double alphaAt(double sinceFrameNs, double updateNs) {
   if (!(updateNs > 0.0) || !(sinceFrameNs > 0.0)) {
     return 0.0;
@@ -266,15 +364,110 @@ void multiply(const double a[3][4], const double b[3][4], double out[3][4]) {
 }
 
 void eyeChange(const double now[3][4], const double before[3][4], double out[3][4]) {
-  // V_{N-1}^-1 = [R^T | -R^T t] for a rigid V = [R | t]. The game's views are rigid up to float rounding.
+  // V_{N-1}^-1 = [A^-1 | -A^-1 t]. A isn't quite a rotation when something carries the camera: between two of its
+  // animation's poses the game averages their matrices, which shrinks them by up to 3e-4. With A^T for A^-1 that is the
+  // camera's distance from the map's origin times as much: 0.9 m in 1_9's plane, every other update.
+  double a[3][3], inverse[3][3];
+  for (int r = 0; r < 3; ++r) {
+    for (int c = 0; c < 3; ++c) {
+      a[r][c] = before[r][c];
+    }
+  }
+  if (!inverseTranspose(a, inverse)) {
+    std::copy(&a[0][0], &a[0][0] + 9, &inverse[0][0]);
+  }
   double inv[3][4];
   for (int r = 0; r < 3; ++r) {
     for (int c = 0; c < 3; ++c) {
-      inv[r][c] = before[c][r];
+      inv[r][c] = inverse[c][r];
     }
-    inv[r][3] = -(before[0][r] * before[0][3] + before[1][r] * before[1][3] + before[2][r] * before[2][3]);
+    inv[r][3] = -(inverse[0][r] * before[0][3] + inverse[1][r] * before[1][3] + inverse[2][r] * before[2][3]);
   }
   multiply(now, inv, out);
+}
+
+void invert(const double m[3][4], double out[3][4]) {
+  double a[3][3], inverse[3][3];
+  for (int r = 0; r < 3; ++r) {
+    for (int c = 0; c < 3; ++c) {
+      a[r][c] = m[r][c];
+    }
+  }
+  if (!inverseTranspose(a, inverse)) {
+    std::memset(inverse, 0, sizeof(inverse));
+  }
+  for (int r = 0; r < 3; ++r) {
+    out[r][3] = 0.0;
+    for (int c = 0; c < 3; ++c) {
+      out[r][c] = inverse[c][r];
+      out[r][3] -= inverse[c][r] * m[c][3];
+    }
+  }
+}
+
+void transform(const double m[3][4], const double v[3], double out[3]) {
+  const double x = v[0], y = v[1], z = v[2];
+  for (int r = 0; r < 3; ++r) {
+    out[r] = m[r][0] * x + m[r][1] * y + m[r][2] * z + m[r][3];
+  }
+}
+
+void prepareBone(BoneMove& bone, const double from[3][4], const double jointFrom[3], const double to[3][4],
+                 const double jointTo[3], int parent, const BoneMove* bones) {
+  bone.parent = parent;
+  std::memcpy(bone.from, from, sizeof(bone.from));
+  std::memcpy(bone.to, to, sizeof(bone.to));
+  double a[3][3], b[3][3], inverse[3][4];
+  for (int r = 0; r < 3; ++r) {
+    for (int c = 0; c < 3; ++c) {
+      a[r][c] = from[r][c];
+      b[r][c] = to[r][c];
+    }
+  }
+  Quat qa, qb;
+  bone.whole = !polar(a, qa, bone.stretchFrom) || !polar(b, qb, bone.stretchTo);
+  if (!bone.whole) {
+    bone.turn = prepareSlerp(qa, qb);
+  }
+  invert(to, inverse);
+  transform(inverse, jointTo, bone.joint);
+  if (parent < 0) {
+    std::memcpy(bone.hangFrom, jointFrom, sizeof(bone.hangFrom));
+    std::memcpy(bone.hangTo, jointTo, sizeof(bone.hangTo));
+    return;
+  }
+  invert(bones[parent].from, inverse);
+  transform(inverse, jointFrom, bone.hangFrom);
+  invert(bones[parent].to, inverse);
+  transform(inverse, jointTo, bone.hangTo);
+}
+
+void boneAt(const BoneMove& bone, const Matrix* parentNow, double alpha, Matrix& out) {
+  if (bone.whole) {
+    for (int r = 0; r < 3; ++r) {
+      for (int c = 0; c < 4; ++c) {
+        out.m[r][c] = bone.from[r][c] + (bone.to[r][c] - bone.from[r][c]) * alpha;
+      }
+    }
+    return;
+  }
+  double turn[3][3], joint[3];
+  rotationMatrix(slerpAt(bone.turn, alpha), turn);
+  for (int r = 0; r < 3; ++r) {
+    joint[r] = bone.hangFrom[r] + (bone.hangTo[r] - bone.hangFrom[r]) * alpha;
+    for (int c = 0; c < 3; ++c) {
+      out.m[r][c] = 0.0;
+      for (int k = 0; k < 3; ++k) {
+        out.m[r][c] += turn[r][k] * (bone.stretchFrom[k][c] + (bone.stretchTo[k][c] - bone.stretchFrom[k][c]) * alpha);
+      }
+    }
+  }
+  if (parentNow != nullptr) {
+    transform(parentNow->m, joint, joint);
+  }
+  for (int r = 0; r < 3; ++r) {
+    out.m[r][3] = joint[r] - out.m[r][0] * bone.joint[0] - out.m[r][1] * bone.joint[1] - out.m[r][2] * bone.joint[2];
+  }
 }
 
 }  // namespace pc::blend

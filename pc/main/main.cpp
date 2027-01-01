@@ -12,6 +12,7 @@
 #include "game_constructors.hpp"
 #include "game_keys.hpp"
 #include "game_memory.hpp"
+#include "journal.hpp"
 #include "keyboard.hpp"
 #include "menu_mouse.hpp"
 #include "mouse.hpp"
@@ -205,8 +206,8 @@ bool applySetting(const std::string& key, const std::string& value) {
     pc::setMotionBlur(value, g_options.headless);
   } else if (pc::isPresentSetting(key)) {
     pc::applyPresentFilter(pc::userSettings());
-  } else if (key == "subtitle_language") {
-    // read where it is used: kept_options.cpp
+  } else if (key == "subtitle_language" || key == "allies_stay") {
+    // read where they are used: kept_options.cpp, allies.cpp
   } else {
     return false;
   }
@@ -333,6 +334,7 @@ void beginFrame() {
     pumpEvents();
     pcOSSafePoint();
   }
+  pcGXSetFrameOpen(TRUE);
 }
 
 // The game handed VI a finished frame (VISetNextFrameBuffer), or only turned
@@ -355,11 +357,15 @@ void onFrame(void*, BOOL black) {
     const size_t turn = static_cast<size_t>(g_frames / g_options.restartEvery - 1);
     pc::requestLevel(g_options.restartLevels[turn % g_options.restartLevels.size()]);
   }
+  if (!g_black) {
+    pcGXDrawDone();  // aurora_end_frame waits for the same, but with the game's sound stopped
+  }
   pc::overlayFrame(g_frames);
   pc::endMouseFrame();
   pc::writeFingerprint(g_frames);
   pc::endWidePassFrame(g_frames);
   pc::attachFrameView();
+  pcGXSetFrameOpen(FALSE);
   aurora_end_frame();
   if (!g_black) {
     pc::restartFramePresented(pc::windowNativeHandle());
@@ -375,7 +381,24 @@ void onFrame(void*, BOOL black) {
   beginFrame();
 }
 
-void onDisplayCopy() { pc::dumpFrame(g_frames); }
+extern "C" BOOL pcAllWeapons(BOOL weaponOut) {
+  static int updates = 0;
+  updates = weaponOut ? updates + 1 : 0;
+  return g_options.allWeapons && updates >= 60;
+}
+extern "C" void pcWeaponInHand(int crc) {
+  static int last = 0;
+  if (crc != last) {
+    std::fprintf(stderr, "in hand from frame %d: %08x\n", g_frames, static_cast<unsigned>(last = crc));
+  }
+}
+
+void onDisplayCopy() {
+  // Past the end, only a picture still on its way: with --dump-every 1 there would always be another.
+  if (g_options.exitAfter == 0 || g_frames < g_options.exitAfter || pc::frameDumpPending()) {
+    pc::dumpFrame(g_frames);
+  }
+}
 
 // The in-place restart (inplace_restart.hpp). First, before anything is put back, the render worker stops redrawing the
 // program's last frame, whose textures Aurora is about to drop. Then the port's state that follows the game. The frame
@@ -393,6 +416,7 @@ void rebootHost() {
   pc::rebootPrompts();
   pc::rebootCheats();
   pc::rebootStartLevel();
+  pc::rebootJournal();
   pc::rebootWidescreen();
 }
 
@@ -416,6 +440,7 @@ void runFirstStart() {
     pc::overlayFrame(g_frames);
     pc::attachFrameView();
     pc::dumpFrame(g_frames);
+    pcGXSetFrameOpen(FALSE);
     aurora_end_frame();
     next = std::max(next + std::chrono::microseconds(8333), std::chrono::steady_clock::now());
     std::this_thread::sleep_until(next);
@@ -449,6 +474,10 @@ int main(int argc, char** argv) {
 
   if (!g_options.healthLog.empty() && !pc::setHealthLog(g_options.healthLog)) {
     std::fprintf(stderr, "--health-log: can't write %s\n", g_options.healthLog.c_str());
+    return 2;
+  }
+  if (!pc::setGoto(g_options.places)) {
+    std::fprintf(stderr, "--goto: not an UPDATE:X:Y:Z:HEADING,... list: %s\n", g_options.places.c_str());
     return 2;
   }
   pc::setWinAfter(g_options.winAfter);
@@ -567,7 +596,8 @@ int main(int argc, char** argv) {
   pc::initWidePass(g_options.widePass);
   pc::initWideStats(g_options.wideStats, g_options.dumpMemory, !g_options.restartState.empty());
   if (!g_options.parity.empty()) {
-    pc::initParity(g_options.parity, g_options.parityEvery, g_options.parityDraws);
+    pc::initParity(g_options.parity, g_options.parityEvery, g_options.parityLength, g_options.parityDraws,
+                   g_options.parityGoto);
   }
   pc::initFingerprint(g_options.fingerprint, !g_options.restartState.empty(), g_options.dumpState);
   model.setApplier(applySetting);

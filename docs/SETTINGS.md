@@ -59,8 +59,10 @@ keeps these in its profile; the file's win when a profile is made or loaded.
 | `keyboard_layout` | Lean | `classic`, `nolean` | `classic` | What moving while you aim does. |
 | `crouch_mode` | Crouch | `toggle`, `hold` | `toggle` | How the crouch key works. |
 | `crosshair` | Crosshair | `original`, `always`, `aiming` | `original` | When the crosshair is on screen. `original` follows the game's own Crosshairs option. |
+| `allies_stay` | Allies stay to fight | `on`, `off` | `off` | On: in Singapore's underground base Bromley fights beside you until the room is clear, or you go on, and then leaves. Off: he runs out as you walk in, as on the GameCube. |
 
-The first start asks for Modern or Classic, which sets the three above, the HUD's placement and the picture (`preset`).
+The first start asks for Modern or Classic, which sets the four above, the HUD's placement and the picture (`preset`).
+One of them that isn't in the file counts as that choice has it.
 Difficulty and the like are the game's options, kept in its profile on the memory card.
 
 ## What is original and what is modern
@@ -76,8 +78,9 @@ Difficulty and the like are the game's options, kept in its profile on the memor
 | `crouch_mode` | `toggle` | `hold` |
 | `keyboard_layout` | `classic` | `nolean` |
 | `crosshair` | `original` | `always` |
+| `allies_stay` | `off` | `on` |
 
-The game's own rules, speed, damage and enemies are the original's either way. Some things have no switch, because they
+Otherwise the game's own rules, speed, damage and enemies are the original's either way. Some things have no switch, because they
 only mend the picture or the PC version needs them: the movies are smoothed as they are enlarged (the disc's are 320
 pixels wide), scenery is made ready further to the sides so that none is missing as you turn, the prompts can show keys,
 and the volumes, the sound format and the subtitles keep what you chose.

@@ -99,6 +99,7 @@ struct Point {
   float x, y;
 };
 std::vector<Point> g_points;
+std::vector<int> g_sweeps;
 
 }  // namespace
 
@@ -151,6 +152,10 @@ bool setScriptedPresses(const std::string& list) {
       g_points.push_back({static_cast<int>(frame), x, y});
       continue;
     }
+    if (what == "sweep") {  // the pointer goes over every button of the menu
+      g_sweeps.push_back(static_cast<int>(frame));
+      continue;
+    }
     if (what.rfind("key=", 0) == 0) {
       if (!addScriptedKey(static_cast<int>(frame), frames, what.substr(4))) {
         return false;
@@ -185,6 +190,11 @@ void updateKeyboardPad(int frame) {
   for (const Point& point : g_points) {
     if (point.frame > g_mouseDone && point.frame <= frame) {
       pointMenuMouse(point.x, point.y);
+    }
+  }
+  for (const int sweep : g_sweeps) {
+    if (sweep > g_mouseDone && sweep <= frame) {
+      sweepMenu();
     }
   }
   g_mouseDone = std::max(g_mouseDone, frame);

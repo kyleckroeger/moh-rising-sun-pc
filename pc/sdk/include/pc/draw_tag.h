@@ -57,9 +57,16 @@ static inline u64 pcDrawTag(u32 kind, u32 object, u32 mesh, u32 part) {
   return pcDrawTagsOn ? pcDrawTagImpl(kind, object, mesh, part) : 0;
 }
 
+/* The skeleton whose mesh the next draws skin (pc/main/skin_pose.cpp): each bone's parent (-1: none) and where its joint
+ * is in the model, x, y, z. */
+void pcSkinBones(const int* parents, const f32* joints, int count);
+
 /* Particles are rebuilt by the CPU every update (pc/main/vertex_blend.cpp): each is handed over where it was at the
  * update before, worked out alike, after each generation's draw. */
 extern BOOL pcVertexFromOn;
+/* Set around a tracer's draw: EAGL's textured draw then puts the positions in the draw instead of indexing an array,
+ * which is the only way AuroraSetVertexFrom takes them. */
+extern BOOL pcDirectPositions;
 /* The particle manager's step this update (CPSManager::Update), in its ticks. */
 void pcParticleUpdate(float dt);
 /* The step back to the update before: 0 when there is none (paused). */

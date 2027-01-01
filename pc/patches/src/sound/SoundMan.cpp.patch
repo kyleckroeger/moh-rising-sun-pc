@@ -1,14 +1,16 @@
 --- a/src/sound/SoundMan.cpp
 +++ b/src/sound/SoundMan.cpp
-@@ -11,6 +11,7 @@
+@@ -11,6 +11,9 @@
  #include <stdio.h>
  #include "MathFun.h"
  #include "Toilet.h"
++#include <pc/journal.h> // PC
 +#include <pc/parity.h> // PC
++void SoundGetOneShotBankID(int &id); // PC: sound.cpp
  
  
  cSoundMan::cSoundMan()
-@@ -70,7 +71,7 @@
+@@ -70,7 +73,7 @@
      rowCount = file->rowCount;
      rowSize = file->rowSize;
      rows = (unsigned char *)file + offset;
@@ -17,7 +19,7 @@
      if (file->hasBankTable) {
          int skip = file->slotCount * sizeof(short);
          SoundBankTable *table = (SoundBankTable *)((unsigned char *)slotMap + skip);
-@@ -120,7 +121,7 @@
+@@ -120,7 +123,7 @@
      }
      unsigned int crc = 0;
      if (task == SoundUberTask_Sound)
@@ -26,7 +28,7 @@
      return crc;
  }
  
-@@ -132,7 +133,7 @@
+@@ -132,7 +135,7 @@
      }
      unsigned int crc = 0;
      if (task == SoundUberTask_Buss)
@@ -35,7 +37,7 @@
      return crc;
  }
  
-@@ -151,6 +152,8 @@
+@@ -151,6 +154,8 @@
  }
  
  int cSoundMan::SearchForAlias(unsigned int crc) {
@@ -44,7 +46,7 @@
      short low = 0;
      short high = rowCount - 1;
      short middle = 0;
-@@ -178,7 +181,7 @@
+@@ -178,7 +183,7 @@
          switch ((unsigned int)columns[i].type) {
          case 0:
          case 1: byteValue = *(signed char *)field; break;
@@ -53,7 +55,7 @@
          }
          switch (columns[i].nameCRC) {
          case 0xc016bada:
-@@ -218,7 +221,11 @@
+@@ -218,7 +223,11 @@
  int cSoundMan::GetSoundEntries(SoundEntryPool &pool, unsigned int crc) {
      pool.Clear();
      int added = 0;
@@ -66,3 +68,15 @@
      int stream = -1;
      int percent = 100;
      int row = SearchForAlias(crc);
+@@ -288,6 +297,11 @@
+             count = 0;
+         }
+     }
++    if (status == -2) { // PC: the journal
++        int pcBank;
++        SoundGetOneShotBankID(pcBank);
++        pcJournalRefused(crc, "its bank isn't loaded; one-shot bank", pcBank);
++    }
+     return status;
+ }
+ 

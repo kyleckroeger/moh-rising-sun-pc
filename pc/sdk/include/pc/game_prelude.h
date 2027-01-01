@@ -43,6 +43,8 @@ extern "C" void pcCARDInit(void);
 /* GX: the platform captures frames just before the display copy (pc/gx.h). */
 #define GXCopyDisp pcGXCopyDisp
 #define GXSetCurrentMtx pcGXSetCurrentMtx
+/* Waiting for the graphics chip sleeps, as on the GameCube (pc/gx.h). */
+#define GXDrawDone pcGXDrawDone
 /* Aurora's render mode record has no tag, so C++ names the type GXRenderModeObj.
  * Files that declare it by the original SDK's tag must mean the same type. */
 #define _GXRenderModeObj GXRenderModeObj

@@ -45,7 +45,7 @@ def script():
         presses += ["%d-%d:forward" % (at, at + 90), "%d-%d:lookright" % (at + 60, at + 85), "%d-%d:r" % (at + 100, at + 115),
                     "%d:key=R" % (at + 125), "%d-%d:strafeleft" % (at + 160, at + 190), "%d:key=C" % (at + 195),
                     "%d:key=Space" % (at + 215), "%d-%d:key=Mouse2" % (at + 230, at + 250), "%d:mousex=-300" % (at + 240),
-                    "%d:key=Q" % (at + 262), "%d:key=G" % (at + 285)]
+                    "%d:key=Q" % (at + 262), "%d:key=F" % (at + 285)]
     return ",".join(presses)
 
 

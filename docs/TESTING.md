@@ -9,8 +9,9 @@ With disc 2's image beside it, its levels are tested too. Everything runs headle
 | `python3 -m unittest discover -s tests` | The Python tools, the documents' links, the release folder | 5 s | nothing; more with a build |
 | `python3 tools/golden.py check DISC` | Play is unchanged: hashes of game memory in each level | 1 min | the disc |
 | `python3 tools/original.py check DISC` | Play is as the original program's, from traces kept in `tests/parity` | 30 s | the disc |
-| `python3 tools/checks.py DISC` | The campaign won from end to end over both discs, the nine multiplayer maps, memory over many level changes, the menus by mouse, bad discs and files | 2 min | the disc |
+| `python3 tools/checks.py DISC` | The campaign won from end to end over both discs, the nine multiplayer maps, memory over many level changes, every menu by mouse, `allies_stay`, bad discs and files | 4 min | the disc |
 | `python3 tools/soak.py --disc DISC` | Random play, for crashes | as asked | the disc |
+| `python3 tools/weapon_sweep.py DISC` | Every weapon of every level, fired, reloaded, aimed and swung: whether it moves between updates | 5 min, or name levels | the disc |
 | `python3 tools/vararg_check.py`, `python3 tools/proto_check.py` | Calls that pass a wrong type, which 64-bit Windows wouldn't forgive | 1 min | the game source |
 
 ## Which to run

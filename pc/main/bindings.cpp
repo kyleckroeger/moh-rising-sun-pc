@@ -84,7 +84,7 @@ constexpr Action kActions[] = {
     {true, "use", "Use", Kind::Key, 12, 0, "E", "open, pick up, use"},
     {true, "reload", "Reload", Kind::Key, 14, 0, "R", "reload"},
     {true, "melee", "Melee", Kind::Key, 19, 0, "Q", "hit with the weapon"},
-    {true, "grenade", "Throw grenade", Kind::Key, 22, 0, "G", "throw a grenade; hold to cook it (Z on the GameCube)"},
+    {true, "grenade", "Throw grenade", Kind::Key, 22, 0, "F", "throw a grenade; hold to cook it (Z on the GameCube)"},
     {true, "next_weapon", "Next weapon", Kind::Key, 18, 0, "Wheel Down", "next weapon"},
     {true, "previous_weapon", "Previous weapon", Kind::Pc, PC_ACTION_PREVIOUS, 0, "Wheel Up", "previous weapon"},
     {true, "weapon_1", "Main weapon", Kind::Pc, PC_ACTION_WEAPON(1), 0, "1", "a rifle or submachine gun; again: the next one carried"},
@@ -900,6 +900,9 @@ extern "C" BOOL pcInputKeys(int context, PCInputKeys* out) {
     if (axes[axis] != 0) {
       out->analog[kAxisKeys[axis]] = (axes[axis] > 0) == kAxisFalls[axis] ? 1 : 255;
     }
+  }
+  if (context != PC_INPUT_PLAY) {
+    menuListKeys(out->down);
   }
   if (context == PC_INPUT_PAUSE) {
     pauseSettingsKeys(out->down);

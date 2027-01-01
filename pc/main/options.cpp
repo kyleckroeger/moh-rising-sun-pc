@@ -77,6 +77,9 @@ Without either, the game asks once and remembers the image in settings.ini.
                      shell; mission 5 is the co-op campaign, which the original plays with another program: here
                      its levels load with one player, and some crash
   --warp N           for tests: every N updates, move the player to a random place in the level
+  --goto LIST        for tests: put the player at places at given updates of a level: UPDATE:X:Y:Z:HEADING,...
+                     (the game's coordinates, Z up; the heading in degrees)
+  --all-weapons      for tests: the player has every weapon the level has, full, and the log names the one in hand
   --cheats HEX       for tests: start with these cheats on, a bit for each of pc/cheats.h's numbers
   --save-after N     for tests: after N updates in a level, put the player beside its first save point
   --health-log FILE  for tests: write a line for each update of a level: its number, the player's health, rounds in the
@@ -88,6 +91,10 @@ Without either, the game asks once and remembers the image in settings.ini.
                      to compare with the original's (tools/original.py)
   --parity-draws     for tests: also print the callers of every random number the game takes
   --parity-every N   for tests: write a record every N updates (5)
+  --parity-length N  for tests: play N updates (1500)
+  --parity-goto UPDATE:X,Y,Z[,YAW,PITCH]  for tests: instead of playing the script, put the player there at that
+                     update of the trace (0,0: only turn it), unhurt, and record each soldier too; again for more
+                     places (original.py's --goto)
   --fingerprint FILE for tests: every 50 frames, write a hash of game state to FILE (tools/golden.py)
   --dump-state F+F...,PREFIX  for tests: write game memory and the game's globals at frames F, as the
                      fingerprint sees them, to PREFIX<F>.bin, .gdata.bin and .gbss.bin
@@ -97,7 +104,8 @@ Without either, the game asks once and remembers the image in settings.ini.
                      them from one frame through another: FROM-TO:BUTTON
                      (start a b x y z l r up down left right; forward back strafeleft straferight on the main
                      stick, lookup lookdown lookleft lookright on the C stick; key=NAME for a key or mouse
-                     button as bindings.ini names it; mousex=N, mousey=N to move the mouse N counts)
+                     button as bindings.ini names it; mousex=N, mousey=N to move the mouse N counts; point=X/Y to
+                     point at a place in a menu; sweep to point at each of its buttons in turn)
   --lockstep         for tests: game time moves only when the game waits, so the same presses give the same
                      game every time, as fast as the PC can go
   --verify-disc      check the disc image's game files against a known good dump, and quit
@@ -191,6 +199,15 @@ Options parseOptions(int argc, char** argv) {
       o.parityDraws = true;
     } else if (arg == "--parity-every") {
       o.parityEvery = std::max(1, std::atoi(value()));
+    } else if (arg == "--parity-length") {
+      o.parityLength = std::max(1, std::atoi(value()));
+    } else if (arg == "--parity-goto") {
+      std::array<float, 6> p{};
+      if (std::sscanf(value(), "%f:%f,%f,%f,%f,%f", &p[0], &p[1], &p[2], &p[3], &p[4], &p[5]) < 4) {
+        std::fprintf(stderr, "--parity-goto wants UPDATE:X,Y,Z[,YAW,PITCH]\n");
+        std::exit(2);
+      }
+      o.parityGoto.push_back(p);
     } else if (arg == "--fingerprint") {
       o.fingerprint = value();
     } else if (arg == "--dump-state") {
@@ -280,8 +297,12 @@ Options parseOptions(int argc, char** argv) {
       o.verbose = true;
     } else if (arg == "--restart-handover") {  // internal: restart.cpp passes it to the next process
       o.restartHandover = std::strtoull(value(), nullptr, 10);
+    } else if (arg == "--all-weapons") {
+      o.allWeapons = true;
     } else if (arg == "--warp") {
       o.warp = number();
+    } else if (arg == "--goto") {
+      o.places = value();
     } else if (arg == "--cheats") {
       o.cheats = static_cast<unsigned>(std::strtoul(value(), nullptr, 16));
     } else if (arg == "--verify-disc") {

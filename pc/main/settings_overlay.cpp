@@ -786,6 +786,8 @@ void drawWindow(float scale) {
           settingsSection("Controls");
           theme::heading("Moving and aiming");
           settingsSection("Layout");
+          theme::heading("Allies");
+          settingsSection("Allies");
           theme::heading("Keys while playing");
           bindingsTable(true);
           theme::heading("Keys in the menus and on the pause screen");

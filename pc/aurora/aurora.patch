@@ -1165,7 +1165,7 @@ index 1920bc8..63160c2 100644
  void encode_op(wgpu::CommandEncoder& encoder, FramePacket& frame, const FrameOp& op);
  }
 diff --git a/lib/gfx/frame.cpp b/lib/gfx/frame.cpp
-index 82e25ea..ad80344 100644
+index 82e25ea..b57623d 100644
 --- a/lib/gfx/frame.cpp
 +++ b/lib/gfx/frame.cpp
 @@ -1,5 +1,6 @@
@@ -1897,10 +1897,10 @@ index 82e25ea..ad80344 100644
 +      shown = &request;
 +    }
 +  }
-+  if (capture == nullptr || shown == nullptr || !shown->source.texture) {
++  const auto& source = shown != nullptr ? shown->source : frame.unshown;
++  if (capture == nullptr || !source.texture) {
 +    return;
 +  }
-+  const auto& source = shown->source;
 +  const bool bgra = source.format == wgpu::TextureFormat::BGRA8Unorm;
 +  if (!bgra && source.format != wgpu::TextureFormat::RGBA8Unorm) {
 +    Log.warn("capture_replay: can't read back format {}", magic_enum::enum_name(source.format));
@@ -2381,7 +2381,7 @@ index 9e1152c..a1830eb 100644
 +                        float alpha) noexcept;
  } // namespace aurora::gfx
 diff --git a/lib/gfx/frame_packet.hpp b/lib/gfx/frame_packet.hpp
-index a49f144..c5dc47b 100644
+index a49f144..7a6f99f 100644
 --- a/lib/gfx/frame_packet.hpp
 +++ b/lib/gfx/frame_packet.hpp
 @@ -5,6 +5,7 @@
@@ -2445,15 +2445,17 @@ index a49f144..c5dc47b 100644
  struct FramePacket {
    efb::State efb;
    RenderPassList renderPasses;
-@@ -215,6 +242,7 @@ struct FramePacket {
+@@ -215,7 +242,9 @@ struct FramePacket {
    std::deque<EncoderTask> encoderTasks;
    std::deque<ReadbackTask> readbackTasks;
    std::deque<ResampleTask> resampleTasks;
 +  std::deque<MotionBlurTask> motionBlurTasks;  // at most one
    std::vector<present::Request> presents;
++  webgpu::TextureWithSampler unshown;  // headless: the picture it would present, for aurora_set_replay_test
    std::deque<FrameOp> ops;
    std::deque<TextureUpload> textureUploads;
-@@ -233,6 +261,19 @@ struct FramePacket {
+ #ifdef AURORA_GFX_DEBUG_GROUPS
+@@ -233,6 +262,19 @@ struct FramePacket {
    size_t stagingBuffer = 0;
    StagingHighWater copied;
    AuroraStats stats{};
@@ -2815,7 +2817,7 @@ index ee960cb..3d7c3cb 100644
  bool replace_xfb_surface(const AuroraSurfaceDesc& desc);
  
 diff --git a/lib/gfx/recording.cpp b/lib/gfx/recording.cpp
-index c2e51f5..6fbdf93 100644
+index c2e51f5..9d12adf 100644
 --- a/lib/gfx/recording.cpp
 +++ b/lib/gfx/recording.cpp
 @@ -1,5 +1,7 @@
@@ -2923,7 +2925,15 @@ index c2e51f5..6fbdf93 100644
    pass.clearDepthValue = gx::clear_depth_value();
    g_recorder.currentRenderPass = 0;
    g_recorder.cachedViewport = gx::map_logical_viewport(gx::g_gxState.logicalViewport);
-@@ -749,6 +789,9 @@ void shutdown_recording() {
+@@ -696,6 +736,7 @@ void record_xfb_present(imgui::DrawData drawData, wgpu::BindGroup rmlBindGroup,
+   auto& frame = current_frame_packet();
+   const auto& efb = frame.efb;
+   if (!efb.xfb.state) {
++    frame.unshown = xfb_present_source();
+     return;
+   }
+ 
+@@ -749,6 +790,9 @@ void shutdown_recording() {
    for (auto& pool : g_presentPools) {
      pool = {};
    }
@@ -2933,7 +2943,7 @@ index c2e51f5..6fbdf93 100644
    g_xfb = {};
    g_recorder.currentRenderPass = UINT32_MAX;
    g_offscreenCache.clear();
-@@ -970,7 +1013,8 @@ void push_draw_command(clear::DrawData data) {
+@@ -970,7 +1014,8 @@ void push_draw_command(clear::DrawData data) {
  
  template <>
  PipelineRef pipeline_ref(const clear::PipelineConfig& config) {
@@ -2943,7 +2953,7 @@ index c2e51f5..6fbdf93 100644
  }
  
  static bool push_clear_draw(ClipRect rect, bool clearColor, bool clearAlpha, bool clearDepth,
-@@ -1312,7 +1356,47 @@ bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthO
+@@ -1312,7 +1357,47 @@ bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthO
      return false;
    }
  
@@ -2992,7 +3002,7 @@ index c2e51f5..6fbdf93 100644
    if (bytes > UINT32_MAX) {
      return false;
    }
-@@ -1326,25 +1410,68 @@ bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthO
+@@ -1326,25 +1411,68 @@ bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthO
      return false;
    }
  
@@ -3072,7 +3082,7 @@ index c2e51f5..6fbdf93 100644
  }
  
  ReadbackCapture readback_capture() noexcept {
-@@ -1452,7 +1579,8 @@ void push_draw_command(rmlui::DrawData data) {
+@@ -1452,7 +1580,8 @@ void push_draw_command(rmlui::DrawData data) {
  
  template <>
  PipelineRef pipeline_ref(const gx::PipelineConfig& config) {
@@ -3082,7 +3092,7 @@ index c2e51f5..6fbdf93 100644
  }
  
  #ifdef AURORA_ENABLE_RMLUI
-@@ -1500,6 +1628,94 @@ Range push_uniform(const uint8_t* data, size_t length) {
+@@ -1500,6 +1629,94 @@ Range push_uniform(const uint8_t* data, size_t length) {
    return push(current_frame_packet().uniforms, data, length, resources().limits.minUniformBufferOffsetAlignment);
  }
  

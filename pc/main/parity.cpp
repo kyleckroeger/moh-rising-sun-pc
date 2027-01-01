@@ -2,9 +2,11 @@
 
 #include <pc/parity.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -14,7 +16,8 @@ namespace {
 // As tools/original.py's defaults.
 int g_every = 5;
 bool g_draws = false;
-constexpr int kLength = 1500;
+int g_length = 1500;
+std::vector<std::array<float, 6>> g_places;
 constexpr unsigned kVsyncs = 2;
 constexpr unsigned kSeed = 0x1234;
 
@@ -22,8 +25,11 @@ std::FILE* g_trace = nullptr;
 
 }  // namespace
 
-void pc::initParity(const std::string& path, int every, bool draws) {
+void pc::initParity(const std::string& path, int every, int length, bool draws,
+                    std::vector<std::array<float, 6>> places) {
   g_every = every;
+  g_length = length;
+  g_places = std::move(places);
   g_draws = draws;
   g_trace = std::fopen(path.c_str(), "w");
   if (g_trace == nullptr) {
@@ -79,4 +85,13 @@ extern "C" void ParityPrint(const char* line) {
 
 extern "C" int ParityEvery(void) { return g_every; }
 
-extern "C" int ParityLength(void) { return kLength; }
+extern "C" int ParityLength(void) { return g_length; }
+
+extern "C" int ParityGoto(int update, float* place) {
+  for (const auto& p : g_places) {
+    if (static_cast<int>(p[0]) == update) {
+      std::copy(p.begin() + 1, p.end(), place);
+    }
+  }
+  return !g_places.empty();
+}

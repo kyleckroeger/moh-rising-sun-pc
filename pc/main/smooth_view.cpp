@@ -25,6 +25,7 @@
 #include "blend_math.hpp"
 #include "mouse.hpp"
 #include "object_blend.hpp"
+#include "skin_pose.hpp"
 #include "vertex_blend.hpp"
 
 #include <aurora/aurora.h>
@@ -172,10 +173,21 @@ void addRest(Mat3& shown, const f32 rest[3], double left) {
   std::memcpy(shown, m, sizeof(m));
 }
 
-Vec3 position(const View& view) {  // -R^T * t
-  return {-(view[0][0] * view[0][3] + view[1][0] * view[1][3] + view[2][0] * view[2][3]),
-          -(view[0][1] * view[0][3] + view[1][1] * view[1][3] + view[2][1] * view[2][3]),
-          -(view[0][2] * view[0][3] + view[1][2] * view[1][3] + view[2][2] * view[2][3])};
+// The inverse of the view's 3x3, transposed. Not the 3x3 itself: riding, it is no pure rotation (blend::eyeChange).
+void inverseOf(Mat3& out, const View& view) {
+  Mat3 v;
+  rotationOf(v, view);
+  if (!blend::inverseTranspose(v, out)) {
+    std::memcpy(out, v, sizeof(out));
+  }
+}
+
+Vec3 position(const View& view) {  // -A^-1 * t
+  Mat3 a;
+  inverseOf(a, view);
+  return {-(a[0][0] * view[0][3] + a[1][0] * view[1][3] + a[2][0] * view[2][3]),
+          -(a[0][1] * view[0][3] + a[1][1] * view[1][3] + a[2][1] * view[2][3]),
+          -(a[0][2] * view[0][3] + a[1][2] * view[1][3] + a[2][2] * view[2][3])};
 }
 
 double distance(const Vec3& a, const Vec3& b) {
@@ -237,7 +249,7 @@ void slerped(Mat3& out, const View& from, const View& to, double alpha) {
 // The eye-space change that shows a frame drawn from `view` as seen with rotation `shown` from `eye`: V' * V^-1.
 void eyeFix(float fix[4][4], const View& view, const Mat3& shown, const Vec3& eye) {
   Mat3 v, vt, turn;
-  rotationOf(v, view);
+  inverseOf(v, view);
   transpose(vt, v);
   multiply(turn, shown, vt);
   const Vec3 p = position(view);
@@ -603,6 +615,7 @@ void attachFrameView() {
                  pitchOf(f.next), g_mouseYaw, g_mousePitch, f.extraYaw, f.extraPitch, offPlace, offTurn, offMouse);
     std::fflush(g_viewLog);
   }
+  finishSkinFrame(f.frame);
   aurora_set_frame_user(&f, sizeof(f));
   g_last = f;
   g_lastCamera = g_camera;

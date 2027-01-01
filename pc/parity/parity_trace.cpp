@@ -7,6 +7,10 @@
 //   PT u S  the random generator, the update's length, the scene's and the AI's counts, the sound banks there are
 //   PT u P  the player: position, velocity, yaw, pitch, health, flags, weapon, rounds in it and in reserve
 //   PT u A  each AI object in the list's order: its state and position
+//   PT u M  each animated object's pose (999: the weapon in hand): its animation, facing, its rate and ten of his bones in the model, in millimetres
+// With places to go to (--goto of tools/original.py and of the port) nothing is pressed: the player is put there, kept
+// alive, and each soldier has a record of its own:
+//   PT u G  its team, health, behaviour and target, and where it and its head are
 // A float is printed as its IEEE bits. tools/original.py compares two traces.
 #include "profile.h"
 #include <map>
@@ -16,6 +20,9 @@
 #include "Scene.h"
 #include "EAPad.h"
 #include "SoundManager.h"
+#include "CAISoldierObject.h"
+#include "ScriptRuntime.h"
+#include "PlayerWeaponObject.h"
 
 extern "C" {
 int sprintf(char *, const char *, ...);
@@ -24,6 +31,7 @@ unsigned int ParityRandom(void);     // the generator's state
 void ParityPrint(const char *line);
 int ParityEvery(void);               // updates from one record to the next
 int ParityLength(void);              // the updates to play
+int ParityGoto(int update, float *place); // whether places were given; place: x, y, z, yaw, pitch, if one is for now
 void ParityPad(PADStatus *pads);
 }
 extern float g_frameDel;
@@ -86,6 +94,63 @@ static void Record(unsigned int u) {
     }
 }
 
+static void RecordPose(unsigned int u, int i, CAnimObject *anim) {
+    char line[256];
+    int count = anim->skeleton.boneCount, k, at;
+    at = sprintf(line, "PT %u M %d anim=%.40s yaw=%d step=%d bones=", u, i, anim->stateName ? anim->stateName : "-",
+                 (int)(anim->yaw * 1000.0f), (int)(anim->animRate * 1000.0f));
+    for (k = 0; k < 10 && at < 230; ++k) {
+        const float *place = anim->skeleton.matrices[(k * 2 + 1) * count / 20].m[3];
+        at += sprintf(line + at, "%s%d,%d,%d", k ? "," : "", (int)(place[0] * 1000.0f), (int)(place[1] * 1000.0f),
+                      (int)(place[2] * 1000.0f));
+    }
+    sprintf(line + at, "\n");
+    ParityPrint(line);
+}
+
+static void RecordPoses(unsigned int u) {
+    int i = 0;
+    for (CAnimObject *anim = g_scene.firstAnimObject; anim; anim = anim->nextAnim, ++i)
+        if (anim->skeleton.HasData()) RecordPose(u, i, anim);
+    CPlayerObject *p = g_pPlayers[0];
+    if (p && p->currentWeapon && p->currentWeapon->skeleton.HasData()) RecordPose(u, 999, p->currentWeapon);
+}
+
+// Puts the player where ParityGoto says: at 0,0 it stays, and at yaw 0 and pitch 0 it looks as before.
+static void Goto(const float *place) {
+    CPlayerObject *p = g_pPlayers[0];
+    if (!p) return;
+    BSObject *owner = (BSObject *)((ISceneNode *)p)->GetScriptObject();
+    if (owner && owner->nativeObject) *(float *)owner->gameObject->GetScriptData() = 100.0f;
+    if (place[3] != 0.0f || place[4] != 0.0f) {
+        p->yaw = place[3];
+        p->pitch = place[4];
+    }
+    if (place[0] == 0.0f && place[1] == 0.0f) return;
+    CMatrix matrix;
+    ((ISceneNode *)p)->GetTMLocalToWorld(matrix);
+    matrix.SetPos(CVector3(place[0], place[1], place[2]));
+    ((IMovingSceneNode *)p)->SetTMLocalToWorld(matrix);
+}
+
+static void RecordSoldiers(unsigned int u) {
+    char line[256];
+    int i = 0;
+    for (CAIObject *ai = CAIObject::GetGlobalListStart(); ai; ai = ai->nextGlobal, ++i) {
+        CAISoldierObject *soldier = ai->AsAISoldierObject();
+        if (!soldier || !soldier->GetSceneNode()) continue;
+        CVector3 at(0.0f, 0.0f, 0.0f), front, head;
+        soldier->GetSceneNode()->GetPosition(at);
+        soldier->GetLookDirection(front, head);
+        CAIObject *target = ai->targeting.GetTarget().aiObject;
+        sprintf(line, "PT %u G %d team=%d state=%d hp=%d does=%d at=%d,%d,%d head=%d,%d,%d target=%d\n", u, i, (int)ai->team,
+                (int)ai->highLevelState, (int)soldier->health, ai->currentBehavior ? ai->currentBehavior->GetType() : -1,
+                (int)(at.x * 100.0f), (int)(at.y * 100.0f), (int)(at.z * 100.0f), (int)(head.x * 100.0f),
+                (int)(head.y * 100.0f), (int)(head.z * 100.0f), target ? (int)target->team : -1);
+        ParityPrint(line);
+    }
+}
+
 // From iPAD_update, once an update: fills the pads, and prints the state as the update finds it.
 void ParityPad(PADStatus *pads) {
     PADStatus &pad = pads[0];
@@ -110,7 +175,16 @@ void ParityPad(PADStatus *pads) {
         ParityPrint("PT END\n");
         return;
     }
-    if (s_update % ParityEvery() == 0) Record(s_update);
+    if (s_update % ParityEvery() == 0) {
+        Record(s_update);
+        RecordPoses(s_update);
+    }
+    float place[5] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    if (ParityGoto(s_update, place)) {
+        Goto(place);
+        if (s_update % ParityEvery() == 0) RecordSoldiers(s_update);
+        return;
+    }
     Script(s_update, pad);
     if (pad.button & PAD_BUTTON_A) pad.analogA = 255;
     if (pad.button & PAD_BUTTON_B) pad.analogB = 255;

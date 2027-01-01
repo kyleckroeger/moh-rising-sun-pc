@@ -45,6 +45,34 @@ void pcMenuButton(const void* object, const char* name, BOOL current, BOOL accep
 void pcMenuButtonBox(const void* object, f32 x0, f32 y0, f32 x1, f32 y1);
 const void* pcMenuPointed(void);
 
+/* A slider's press of left or right: whether the mouse made it, and the value, 0 to 1, that is under the pointer. */
+BOOL pcMenuSliderValue(f32* value);
+
+/* PlayShellSound: whether to play it. */
+BOOL pcMenuSound(s32 type);
+
+/* An option with many values: a click opens a list of them. pcMenuValueStep asks, with the current button, for one more
+ * press on it now, of right (1) or left (-1), before anything is drawn; after each, pcMenuValueObject tells how each text (`text` is null
+ * for a picture) and picture of the package was left, and where. */
+int pcMenuValueStep(const void* button);
+void pcMenuValueObject(const void* object, const char* name, const char* text, BOOL hidden, f32 y);
+/* The controller's layouts are buttons that aren't drawn: a click on the name of the one shown opens the same list. Whether
+ * to tell them now, and each. */
+BOOL pcMenuLayoutsWanted(const char* package);
+void pcMenuLayout(const void* button, const char* name, BOOL current);
+/* The open list, drawn over its package: how many values, or 0; each one's text; the box round them all, given the widest
+ * text and the line's height; each one's place, and whether it is the option's now (1) or the chosen one (2); and a sound
+ * to play, or -1. */
+int pcMenuListCount(const void* package);
+const char* pcMenuListText(int value);
+void pcMenuListLayout(f32 width, f32 height, f32 panel[4]);
+int pcMenuListPlace(int value, f32* x, f32* y);
+int pcMenuListSound(void);
+
+/* A page opens another in its place: the page to open, which is `name` unless the mouse clicked another tab of the pause
+ * screen. */
+const char* pcMenuSwitchPage(const char* name);
+
 #ifdef __cplusplus
 }
 #endif
