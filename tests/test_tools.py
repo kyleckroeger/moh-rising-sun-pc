@@ -169,7 +169,7 @@ class Release(unittest.TestCase):
 class Docs(unittest.TestCase):
     """The player and release docs: links to files and headings that exist, and PLAYING.txt fit for Notepad."""
 
-    DOCS = ("README.md", "RELEASE_CHECKLIST.md", "THIRD_PARTY_NOTICES.md", "docs/PORTING.md", "docs/SETTINGS.md",
+    DOCS = ("README.md", "RELEASE_CHECKLIST.md", "THIRD_PARTY_NOTICES.md", "docs/PORTING.md", "docs/SETTINGS.md", "docs/BUILDING.md",
             "docs/TESTING.md")
 
     @staticmethod
